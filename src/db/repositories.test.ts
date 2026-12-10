@@ -1,0 +1,76 @@
+import 'fake-indexeddb/auto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createRepositories, ValidationError } from './repositories';
+import { TimeTrackerDB } from './schema';
+
+let db: TimeTrackerDB;
+let repos: ReturnType<typeof createRepositories>;
+
+beforeEach(() => {
+  db = new TimeTrackerDB(`test-${crypto.randomUUID()}`);
+  repos = createRepositories(db);
+});
+
+describe('repositories', () => {
+  it('rejects label names that differ only by case (FR-2.4)', async () => {
+    await repos.labels.create('learn_french', '#4f46e5');
+    await expect(repos.labels.create('Learn_French', '#000000')).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('rejects overlapping routine tasks (FR-2.3)', async () => {
+    const label = await repos.labels.create('study', '#000000');
+    await repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600 });
+    await expect(repos.routine.saveTask({ labelId: label.id, startMin: 570, endMin: 630 })).rejects.toThrow(
+      'Overlaps',
+    );
+  });
+
+  it('applies the routine as copies and replacing it deletes focus time (FR-1.3, FR-3.3)', async () => {
+    const label = await repos.labels.create('study', '#000000');
+    const rt = await repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600 });
+    await repos.days.applyRoutine(['2026-12-10']);
+
+    const [dayTask] = await repos.days.listTasks('2026-12-10');
+    expect(dayTask.sourceRoutineTaskId).toBe(rt.id);
+
+    // Editing the routine does not change the applied day.
+    await repos.routine.saveTask({ ...rt, endMin: 660 });
+    expect((await repos.days.listTasks('2026-12-10'))[0].endMin).toBe(600);
+
+    await repos.focus.add({
+      dayTaskId: dayTask.id,
+      date: dayTask.date,
+      labelId: label.id,
+      startedAt: 0,
+      endedAt: 1_500_000,
+      focusSec: 1500,
+    });
+    expect(await repos.days.focusMinOnDates(['2026-12-10'])).toBe(25);
+
+    await repos.days.applyRoutine(['2026-12-10']);
+    expect(await db.focusSessions.count()).toBe(0);
+    expect((await repos.days.listTasks('2026-12-10'))[0].endMin).toBe(660);
+  });
+
+  it('moves focus time to the new label when a day task is relabelled (FR-4.3)', async () => {
+    const a = await repos.labels.create('a', '#000000');
+    const b = await repos.labels.create('b', '#000000');
+    const task = await repos.days.saveTask({ date: '2026-12-10', labelId: a.id, startMin: 0, endMin: 60 });
+    await repos.focus.add({ dayTaskId: task.id, date: task.date, labelId: a.id, startedAt: 0, endedAt: 1, focusSec: 60 });
+
+    await repos.days.saveTask({ ...task, labelId: b.id });
+    expect(await repos.focus.listForLabel(b.id, '2026-12-01', '2026-12-31')).toHaveLength(1);
+    expect((await repos.days.getPlan('2026-12-10'))?.edited).toBe(true);
+  });
+
+  it('rejects overlapping goals for the same label (FR-8.3)', async () => {
+    const label = await repos.labels.create('fr', '#000000');
+    await repos.goals.save({ labelId: label.id, targetMin: 600, startDate: '2026-12-01', endDate: '2026-12-10' });
+    await expect(
+      repos.goals.save({ labelId: label.id, targetMin: 60, startDate: '2026-12-10', endDate: '2026-12-20' }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      repos.goals.save({ labelId: label.id, targetMin: 60, startDate: '2026-12-11', endDate: '2026-12-20' }),
+    ).resolves.toBeDefined();
+  });
+});
