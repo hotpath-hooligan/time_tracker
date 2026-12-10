@@ -84,6 +84,9 @@ export function createRepositories(db: TimeTrackerDB = defaultDb) {
 
     getTask: (id: string) => db.dayTasks.get(id),
 
+    /** All day tasks from `from` to `to`, inclusive. */
+    listTasksBetween: (from: ISODate, to: ISODate) => db.dayTasks.where('date').between(from, to, true, true).toArray(),
+
     /** Focus minutes that applying/removing would delete, for the FR-3.3 warning. */
     async focusMinOnDates(dates: ISODate[]): Promise<number> {
       const tasks = await db.dayTasks.where('date').anyOf(dates).toArray();
@@ -178,6 +181,8 @@ export function createRepositories(db: TimeTrackerDB = defaultDb) {
   const focus = {
     add: (s: Omit<FocusSession, 'id'>) => db.focusSessions.add({ ...s, id: newId() }),
     listForTask: (dayTaskId: string) => db.focusSessions.where('dayTaskId').equals(dayTaskId).toArray(),
+
+    listForTasks: (dayTaskIds: string[]) => db.focusSessions.where('dayTaskId').anyOf(dayTaskIds).toArray(),
 
     /** Focus seconds per day task on one date (FR-7.1). Tasks with no sessions are absent. */
     async totalsForDate(date: ISODate): Promise<Record<string, number>> {

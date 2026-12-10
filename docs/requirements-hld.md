@@ -114,7 +114,7 @@ For each active goal:
 | **Expected by today** | `target × scheduled to date / scheduled total`. The goal is spread over the days that actually have this label scheduled, so days off don't count against the user. |
 | **Ahead / behind** | `done − expected by today`. Positive is ahead. |
 | **Planned remaining** | Scheduled minutes of day tasks with this label from tomorrow to the goal's end date. |
-| **Projected total** | `done + planned remaining`. |
+| **Projected total** | `done + today's unfinished scheduled time + planned remaining`. Today's block may still be in progress, so its unfinished part counts toward the plan. |
 
 Example: goal 10h, 1 to 10 Dec. French is scheduled 2h on 6 of those days (12h total), 3 of them by today (6h). Expected by today is `10 × 6 / 12 = 5h`. With 4h done, the user is 1h behind.
 
@@ -368,14 +368,15 @@ len(t)           = t.endMin - t.startMin
 done             = Σ focusSec / 60   over sessions  with date <= today
 scheduledToDate  = Σ len(t)          over day tasks with date <= today
 scheduledTotal   = Σ len(t)          over all day tasks in the range
-plannedRemaining = scheduledTotal - scheduledToDate
+plannedRemaining = scheduledTotal - scheduledToDate   // from tomorrow
+todayRemaining   = max(0, scheduledToday - doneToday)
 
 expected = scheduledTotal > 0
   ? targetMin * scheduledToDate / scheduledTotal
   : targetMin * clamp(daysElapsed, 0, totalDays) / totalDays   // fallback, FR-9.4
 
 aheadBehind = done - expected
-projected   = done + plannedRemaining
+projected   = done + todayRemaining + plannedRemaining
 ```
 
 Data per user is small (thousands of rows per year), so stats are computed on demand with no caching.

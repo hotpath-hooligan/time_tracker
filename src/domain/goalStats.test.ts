@@ -18,8 +18,9 @@ describe('computeGoalStats', () => {
     expect(s.expectedMin).toBe(300);
     expect(s.doneMin).toBe(240);
     expect(s.aheadBehindMin).toBe(-60);
-    expect(s.plannedRemainingMin).toBe(360);
-    expect(s.projectedMin).toBe(600);
+    expect(s.plannedRemainingMin).toBe(360); // 7, 8, 9 Dec
+    expect(s.todayRemainingMin).toBe(120); // 4 Dec's block, not started yet
+    expect(s.projectedMin).toBe(720); // 4h done + 2h today + 6h later
     expect(s.shortfallMin).toBe(0);
     expect(s.nothingScheduled).toBe(false);
   });
@@ -33,6 +34,7 @@ describe('computeGoalStats', () => {
   it("counts today's scheduled block in full (FR-9.5)", () => {
     const s = computeGoalStats(goal, tasks, [], '2026-12-01');
     expect(s.scheduledToDateMin).toBe(120);
+    expect(s.scheduledTodayMin).toBe(120);
     expect(s.expectedMin).toBe(100);
   });
 
@@ -61,7 +63,18 @@ describe('computeGoalStats', () => {
 
   it('reports a shortfall when the plan cannot reach the target (FR-9.3)', () => {
     const s = computeGoalStats({ ...goal, targetMin: 900 }, tasks, [], '2026-12-01');
-    expect(s.projectedMin).toBe(600); // 0 done + 10h still planned after today
-    expect(s.shortfallMin).toBe(300);
+    expect(s.projectedMin).toBe(720); // today's 2h + 10h after today
+    expect(s.shortfallMin).toBe(180);
+  });
+
+  it("counts the unfinished part of today's block in the projection", () => {
+    // Plan is exactly 12h. 25m done today out of a 2h block: no shortfall.
+    const s = computeGoalStats({ ...goal, targetMin: 720 }, tasks, [session('2026-12-01', 25)], '2026-12-01');
+    expect(s.todayRemainingMin).toBe(95);
+    expect(s.projectedMin).toBe(720);
+    expect(s.shortfallMin).toBe(0);
+    // Over-completing today doesn't make today's remaining negative.
+    const over = computeGoalStats(goal, tasks, [session('2026-12-01', 180)], '2026-12-01');
+    expect(over.todayRemainingMin).toBe(0);
   });
 });

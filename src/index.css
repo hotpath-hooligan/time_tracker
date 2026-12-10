@@ -405,3 +405,95 @@ button.link {
 .pace.muted {
   color: var(--muted);
 }
+
+/* ---- Statistics ---- */
+.cards {
+  display: grid;
+  gap: 12px;
+}
+
+.card {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-left-width: 6px;
+  border-left-color: var(--accent);
+  border-radius: 10px;
+}
+
+.card p {
+  margin: 0;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.big-number {
+  font-size: 2.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+}
+
+.metrics dt {
+  color: var(--muted);
+}
+
+.metrics dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.warning {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgb(220 38 38 / 0.1);
+  color: #dc2626;
+  font-size: 0.9rem;
+}
+
+.small {
+  font-size: 0.8rem;
+}
+
+.chart {
+  min-height: 120px;
+}
+
+.totals {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.totals th,
+.totals td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.totals th:first-child,
+.totals td:first-child {
+  text-align: left;
+}
+
+.totals th {
+  color: var(--muted);
+  font-weight: 500;
+}
