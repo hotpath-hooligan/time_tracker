@@ -5,7 +5,7 @@ Date: 2026-12-10
 
 ## 1. Overview
 
-A time-blocking app, similar to TimeTune, with a built-in Pomodoro timer. The user defines a daily routine of time blocks, applies it to days, and tracks progress on each task only by running a Pomodoro timer on it. Goals set a target number of focus hours per label, and a dashboard shows whether the user is ahead or behind.
+A time-blocking app, similar to TimeTune, with a built-in Pomodoro timer. The user defines a daily routine of time blocks, applies it to days, and tracks progress on each task only by running a Pomodoro timer on it. Goals set a target number of focus hours per label, and a Statistics screen shows whether the user is ahead or behind.
 
 The app is one React web codebase shipped two ways:
 
@@ -101,7 +101,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-8.2 A goal has a label, a target duration, a start date, and an end date. Goals do not repeat.
 - FR-8.3 A label cannot have two goals with overlapping date ranges.
 
-### FR-9 Dashboard
+### FR-9 Statistics
 
 For each active goal:
 
@@ -200,7 +200,7 @@ The platform is detected once at startup (`Capacitor.isNativePlatform()`) and th
 | Storage | Dexie.js over IndexedDB | Works in the browser and inside the Capacitor web view |
 | State | Zustand | Small, minimal boilerplate |
 | Dates | `date-fns` | Date maths |
-| Charts | Recharts | Dashboard charts |
+| Charts | Recharts | Statistics charts |
 | Routing | React Router (hash router) | Avoids 404s on GitHub Pages, works in Capacitor |
 | Tests | Vitest, React Testing Library, Playwright | |
 | Web hosting | GitHub Pages via GitHub Actions | Free, HTTPS (required for service workers) |
@@ -389,7 +389,7 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 | **Routine** | Edit the routine's tasks and labels. |
 | **Apply** | Pick a date or range and apply the routine. |
 | **Goals** | Create, edit, delete goals. |
-| **Dashboard** | Goal cards, today's progress, 7-day chart. |
+| **Statistics** | Goal cards, today's progress, 7-day chart. |
 | **Settings** | Timer durations, notification permission status, battery instructions (Android), export/import. |
 
 ### 6.9 Project structure
@@ -404,7 +404,7 @@ src/
     routine/        routine editor, label picker
     apply/
     goals/
-    dashboard/
+    statistics/
     settings/
   domain/           pure functions: time maths, timer engine, reconciliation, goal stats, validation
   platform/
@@ -440,7 +440,7 @@ ios/                Capacitor iOS project (generated)
 
 - **Unit (`domain/`):** timer remaining-time maths, pause/resume, reconciliation when the app was closed during focus, during break, and across both; long-break counting; goal stats edge cases (goal not started, ended, last day, over-completion, nothing scheduled in range, days with no plan in the middle of the range, scheduled time added or removed after the goal was created).
 - **Component:** timer controls, task switch confirmation, day editor overlap errors.
-- **End-to-end (Playwright, web):** create routine, apply to a week, run a short focus session with a 1-minute setting, check the dashboard. Repeat with the network off.
+- **End-to-end (Playwright, web):** create routine, apply to a week, run a short focus session with a 1-minute setting, check the Statistics screen. Repeat with the network off.
 - **Manual on real devices (required before release):**
   - Android: start a 25-minute timer, lock the screen, and confirm the alert rings on time. Repeat with the device forced into Doze (`adb shell dumpsys deviceidle force-idle`), with the app swiped away, and on at least one Xiaomi or Samsung phone.
   - iOS: same, with the app swiped away, in a Focus mode, and in silent mode.

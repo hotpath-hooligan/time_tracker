@@ -73,6 +73,12 @@ export function createRepositories(db: TimeTrackerDB = defaultDb) {
   const days = {
     getPlan: (date: ISODate) => db.dayPlans.get(date),
 
+    /** Dates from `dates` that already have a day plan (FR-3.3 warning). */
+    async existingPlanDates(dates: ISODate[]): Promise<ISODate[]> {
+      const plans = await db.dayPlans.bulkGet(dates);
+      return plans.filter((p) => p !== undefined).map((p) => p.date);
+    },
+
     listTasks: (date: ISODate) => db.dayTasks.where('date').equals(date).sortBy('startMin'),
 
     /** Focus minutes that applying/removing would delete, for the FR-3.3 warning. */
@@ -161,6 +167,15 @@ export function createRepositories(db: TimeTrackerDB = defaultDb) {
   const focus = {
     add: (s: Omit<FocusSession, 'id'>) => db.focusSessions.add({ ...s, id: newId() }),
     listForTask: (dayTaskId: string) => db.focusSessions.where('dayTaskId').equals(dayTaskId).toArray(),
+
+    /** Focus seconds per day task on one date (FR-7.1). Tasks with no sessions are absent. */
+    async totalsForDate(date: ISODate): Promise<Record<string, number>> {
+      const taskIds = (await db.dayTasks.where('date').equals(date).primaryKeys()) as string[];
+      const sessions = await db.focusSessions.where('dayTaskId').anyOf(taskIds).toArray();
+      const totals: Record<string, number> = {};
+      for (const s of sessions) totals[s.dayTaskId] = (totals[s.dayTaskId] ?? 0) + s.focusSec;
+      return totals;
+    },
     listForLabel: (labelId: string, from: ISODate, to: ISODate) =>
       db.focusSessions.where('[labelId+date]').between([labelId, from], [labelId, to], true, true).toArray(),
   };

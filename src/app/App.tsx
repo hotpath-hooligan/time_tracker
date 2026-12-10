@@ -6,14 +6,14 @@ import { DayEditorScreen } from '../features/day-editor/DayEditorScreen';
 import { RoutineScreen } from '../features/routine/RoutineScreen';
 import { ApplyScreen } from '../features/apply/ApplyScreen';
 import { GoalsScreen } from '../features/goals/GoalsScreen';
-import { DashboardScreen } from '../features/dashboard/DashboardScreen';
+import { StatisticsScreen } from '../features/statistics/StatisticsScreen';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
 
 const NAV = [
   { to: '/today', label: 'Today' },
   { to: '/routine', label: 'Routine' },
   { to: '/goals', label: 'Goals' },
-  { to: '/dashboard', label: 'Dashboard' },
+  { to: '/statistics', label: 'Statistics' },
   { to: '/settings', label: 'Settings' },
 ];
 
@@ -36,7 +36,7 @@ export function App() {
           <Route path="/routine" element={<RoutineScreen />} />
           <Route path="/apply" element={<ApplyScreen />} />
           <Route path="/goals" element={<GoalsScreen />} />
-          <Route path="/dashboard" element={<DashboardScreen />} />
+          <Route path="/statistics" element={<StatisticsScreen />} />
           <Route path="/settings" element={<SettingsScreen />} />
           <Route path="*" element={<Navigate to="/today" replace />} />
         </Routes>
