@@ -392,3 +392,16 @@ button.link {
 .screen:has(+ .timer-bar) {
   padding-bottom: calc(var(--tab-height) + 80px + env(safe-area-inset-bottom));
 }
+
+/* ---- Goals ---- */
+.pace.ok {
+  color: #16a34a;
+}
+
+.pace.bad {
+  color: #dc2626;
+}
+
+.pace.muted {
+  color: var(--muted);
+}
