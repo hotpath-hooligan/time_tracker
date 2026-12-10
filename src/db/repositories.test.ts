@@ -1,5 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { startFocus } from '../domain/timer';
+import { DEFAULT_TIMER_SETTINGS } from '../domain/types';
 import { createRepositories, ValidationError } from './repositories';
 import { TimeTrackerDB } from './schema';
 
@@ -61,6 +63,38 @@ describe('repositories', () => {
     await repos.days.saveTask({ ...task, labelId: b.id });
     expect(await repos.focus.listForLabel(b.id, '2026-12-01', '2026-12-31')).toHaveLength(1);
     expect((await repos.days.getPlan('2026-12-10'))?.edited).toBe(true);
+  });
+
+  it('commits timer state and credits sessions to the task day and label (FR-5.12)', async () => {
+    const label = await repos.labels.create('fr', '#000000');
+    const task = await repos.days.saveTask({ date: '2026-12-10', labelId: label.id, startMin: 1380, endMin: 1440 });
+    const timer = startFocus(task.id, DEFAULT_TIMER_SETTINGS, Date.UTC(2026, 11, 10, 18, 20));
+
+    expect(await repos.activeTimer.commit(timer, [])).toEqual(timer);
+    expect(await repos.activeTimer.get()).toEqual(timer);
+
+    // A session that ran past midnight is still dated on the task's day.
+    await repos.activeTimer.commit(null, [{ dayTaskId: task.id, startedAt: 1, endedAt: 2, focusSec: 1500 }]);
+    const sessions = await repos.focus.listForTask(task.id);
+    expect(sessions).toMatchObject([{ date: '2026-12-10', labelId: label.id, focusSec: 1500 }]);
+    expect(await repos.activeTimer.get()).toBeNull();
+  });
+
+  it('clears the active timer when its task is deleted', async () => {
+    const label = await repos.labels.create('fr', '#000000');
+    const task = await repos.days.saveTask({ date: '2026-12-10', labelId: label.id, startMin: 0, endMin: 60 });
+    await repos.activeTimer.commit(startFocus(task.id, DEFAULT_TIMER_SETTINGS, 0), []);
+    await repos.days.deleteTask(task.id);
+    expect(await repos.activeTimer.get()).toBeNull();
+    // Committing a timer for a deleted task stores nothing.
+    expect(await repos.activeTimer.commit(startFocus(task.id, DEFAULT_TIMER_SETTINGS, 0), [])).toBeNull();
+  });
+
+  it('validates timer settings (section 7)', async () => {
+    await expect(repos.settings.setTimer({ ...DEFAULT_TIMER_SETTINGS, focusMin: 0 })).rejects.toThrow('Focus');
+    await expect(repos.settings.setTimer({ ...DEFAULT_TIMER_SETTINGS, longBreakMin: 61 })).rejects.toThrow('Breaks');
+    await repos.settings.setTimer({ ...DEFAULT_TIMER_SETTINGS, focusMin: 50 });
+    expect((await repos.settings.getTimer()).focusMin).toBe(50);
   });
 
   it('rejects overlapping goals for the same label (FR-8.3)', async () => {

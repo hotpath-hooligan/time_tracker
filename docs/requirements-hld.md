@@ -277,13 +277,14 @@ interface TimerSettings {
 // Singleton. Present only while a timer is active.
 interface ActiveTimer {
   dayTaskId: string;
-  phase: 'focus' | 'shortBreak' | 'longBreak';
+  phase: 'focus' | 'shortBreak' | 'longBreak' | 'ready';  // ready = break over, waiting for the user
   phaseStartedAt: number;      // epoch ms
   phaseLengthSec: number;      // copied from settings when the phase starts
   pausedAt: number | null;     // epoch ms, null when running
   pausedTotalMs: number;       // paused time within the current phase
   focusCountInCycle: number;   // completed focus phases since the last long break
-  notificationIds: number[];   // scheduled native notifications, for cancelling
+  nextBreakPhase: 'shortBreak' | 'longBreak';  // fixed at focus start, so alerts match the real break
+  nextBreakSec: number;
 }
 ```
 
@@ -319,9 +320,9 @@ remainingMs(t, now) = t.phaseLengthSec * 1000
 | **Start focus** | Write `ActiveTimer` with `phase = focus`. Call `alerts.schedule()` for the focus end **and** the following break end, so both ring even if the app is never reopened. |
 | **Pause** | Set `pausedAt = now`. Call `alerts.cancelAll()`. |
 | **Resume** | Add `now − pausedAt` to `pausedTotalMs`, clear `pausedAt`, reschedule both alerts from the new end times. |
-| **Stop / switch task** | If in focus, save a `FocusSession` with the focus time so far. Cancel alerts. Delete `ActiveTimer`. |
+| **Stop / switch task** | If in focus, save a `FocusSession` with the focus time so far. Cancel alerts. Delete `ActiveTimer`, which resets the cycle. |
 | **Focus ends** | Save a `FocusSession` with the full focus length, ending at the **scheduled** end time. Increment `focusCountInCycle`. Move to the short or long break. |
-| **Break ends** | Delete `ActiveTimer`. If it was a long break, reset `focusCountInCycle` (kept in settings-scoped state for the next start). Show "Start next focus". |
+| **Break ends** | Move to `phase = ready`. If it was a long break, reset `focusCountInCycle`. Show "Start next focus", which keeps the cycle count. |
 | **Skip break** | Cancel the break-end alert and treat the break as ended. |
 
 ### 6.5 Reconciliation after the app was closed

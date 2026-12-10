@@ -1,8 +1,198 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { timer } from '../../app/timerService';
+import { repos } from '../../db/repositories';
+import { formatDuration, formatHHmm } from '../../domain/time';
+import type { DayTask } from '../../domain/types';
+import { getTimerAlerts, isNative } from '../../platform';
+import { errorMessage, useLabels } from '../../ui/common';
+import { Modal } from '../../ui/Modal';
+import { formatCountdown, PHASE_LABEL, useActiveTimer } from '../../ui/useActiveTimer';
+import { useToday } from '../../ui/useToday';
+
+const WEB_NOTICE_KEY = 'webTimerNoticeSeen';
+
+function currentTask(tasks: DayTask[]): DayTask | undefined {
+  const d = new Date();
+  const nowMin = d.getHours() * 60 + d.getMinutes();
+  return tasks.find((t) => nowMin >= t.startMin && nowMin < t.endMin);
+}
+
 export function TimerScreen() {
+  const today = useToday();
+  const [params, setParams] = useSearchParams();
+  const view = useActiveTimer();
+  const labels = useLabels();
+  const tasks = useLiveQuery(() => repos.days.listTasks(today), [today]);
+  const totals = useLiveQuery(() => repos.focus.totalsForDate(today), [today]);
+  // The active task may be from yesterday if a session ran past midnight (FR-5.12).
+  const activeTask = useLiveQuery(
+    async () => (view?.timer ? ((await repos.days.getTask(view.timer.dayTaskId)) ?? null) : null),
+    [view?.timer?.dayTaskId],
+  );
+  const settings = useLiveQuery(() => repos.settings.getTimer(), []);
+  const [confirmSwitch, setConfirmSwitch] = useState(false);
+  const [showWebNotice, setShowWebNotice] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!view || !labels || !tasks || !totals || activeTask === undefined || !settings) return null;
+
+  const t = view.timer;
+  // FR-5.4: selected task = ?task param, else the active timer's task, else the task scheduled now.
+  const requestedId = params.get('task');
+  const selected =
+    tasks.find((x) => x.id === requestedId) ??
+    (t && activeTask ? activeTask : undefined) ??
+    currentTask(tasks) ??
+    tasks[0];
+
+  if (!selected) {
+    return (
+      <section>
+        <h1>Timer</h1>
+        <p className="placeholder">
+          No tasks today. <Link to="/apply">Apply your routine</Link> or <Link to={`/day/${today}`}>add a task</Link>{' '}
+          to start a focus session.
+        </p>
+      </section>
+    );
+  }
+
+  const isActiveTask = !!t && t.dayTaskId === selected.id;
+  const label = labels.byId.get(selected.labelId);
+  const lengthMin = selected.endMin - selected.startMin;
+  const doneMin = (totals[selected.id] ?? 0) / 60;
+
+  const act = async (fn: () => Promise<void>) => {
+    setError(null);
+    try {
+      await fn();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  async function start() {
+    if (t && !isActiveTask && t.phase !== 'ready' && !confirmSwitch) return setConfirmSwitch(true);
+    setConfirmSwitch(false);
+    // Ask for notification permission on first start. On the web, explain the limitation once (FR-6.3).
+    await getTimerAlerts().requestPermission();
+    if (!isNative && !localStorage.getItem(WEB_NOTICE_KEY)) setShowWebNotice(true);
+    await act(() => timer.start(selected.id));
+  }
+
+  const phase = isActiveTask ? t!.phase : null;
+  const paused = isActiveTask && t!.pausedAt !== null;
+  const countdownMs = isActiveTask && phase !== 'ready' ? view.remainingMs : settings.focusMin * 60_000;
+
   return (
-    <section>
+    <section className="timer-screen">
       <h1>Timer</h1>
-      <p className="placeholder">Not built yet. Implements FR-5, FR-6 in docs/requirements-hld.md.</p>
+
+      <label className="task-picker">
+        Task
+        <select value={selected.id} onChange={(e) => setParams({ task: e.target.value })}>
+          {tasks.map((x) => (
+            <option key={x.id} value={x.id}>
+              {formatHHmm(x.startMin)}–{formatHHmm(x.endMin)} {labels.byId.get(x.labelId)?.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <div className={`dial phase-${phase ?? 'idle'}`} style={{ borderColor: label?.color }}>
+        <span className="phase">{phase ? PHASE_LABEL[phase] : 'Ready to focus'}</span>
+        <span className="countdown" role="timer" aria-live="off">
+          {formatCountdown(countdownMs)}
+        </span>
+        {paused && <span className="phase">Paused</span>}
+        {isActiveTask && phase !== 'ready' && (
+          <span className="cycle">
+            {/* During focus the current session isn't counted yet; during a break it is. */}
+            Session {phase === 'focus' ? t!.focusCountInCycle + 1 : t!.focusCountInCycle} of{' '}
+            {settings.sessionsBeforeLongBreak}
+          </span>
+        )}
+      </div>
+
+      {/* Phase changes are announced; the per-second countdown is not (NFR-9). */}
+      <p className="sr-only" aria-live="polite">
+        {phase ? PHASE_LABEL[phase] : ''}
+      </p>
+
+      <p className="muted center">
+        {label?.name}: {formatDuration(doneMin)} of {formatDuration(lengthMin)} focused today
+        {doneMin > lengthMin && ` (${Math.round((doneMin / lengthMin) * 100)}%)`}
+      </p>
+
+      <div className="timer-controls">
+        {(!isActiveTask || phase === 'ready') && (
+          <button className="primary big" onClick={start}>
+            {phase === 'ready' ? 'Start next focus' : 'Start focus'}
+          </button>
+        )}
+        {isActiveTask && phase === 'focus' && !paused && <button onClick={() => act(timer.pause)}>Pause</button>}
+        {isActiveTask && paused && (
+          <button className="primary" onClick={() => act(timer.resume)}>
+            Resume
+          </button>
+        )}
+        {isActiveTask && (phase === 'shortBreak' || phase === 'longBreak') && (
+          <button onClick={() => act(timer.skipBreak)}>Skip break</button>
+        )}
+        {isActiveTask && <button onClick={() => act(timer.stop)}>Stop</button>}
+      </div>
+
+      {t && !isActiveTask && t.phase !== 'ready' && (
+        <p className="muted center">
+          A timer is running on another task.{' '}
+          <button className="link" onClick={() => setParams({ task: t.dayTaskId })}>
+            Show it
+          </button>
+        </p>
+      )}
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {confirmSwitch && (
+        <Modal title="Switch task?" onClose={() => setConfirmSwitch(false)}>
+          <p>This stops the current timer. Focus time so far is saved.</p>
+          <div className="actions">
+            <span className="spacer" />
+            <button onClick={() => setConfirmSwitch(false)}>Cancel</button>
+            <button className="primary" onClick={start}>
+              Switch
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {showWebNotice && (
+        <Modal title="Keep this page open" onClose={() => setShowWebNotice(false)}>
+          <p>
+            In the browser, the alert only rings while this page is open and the screen is on. The app keeps the
+            screen awake while a timer runs.
+          </p>
+          <p className="muted">Your focus time is always recorded correctly. For alerts with the screen off, use the phone app.</p>
+          <div className="actions">
+            <span className="spacer" />
+            <button
+              className="primary"
+              onClick={() => {
+                localStorage.setItem(WEB_NOTICE_KEY, '1');
+                setShowWebNotice(false);
+              }}
+            >
+              OK
+            </button>
+          </div>
+        </Modal>
+      )}
     </section>
   );
 }

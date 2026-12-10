@@ -1,3 +1,4 @@
+import type { NewFocusSession } from '../domain/timer';
 import { findOverlap, isValidRange, type TimeRange } from '../domain/time';
 import {
   DEFAULT_ROUTINE_ID,
@@ -81,6 +82,8 @@ export function createRepositories(db: TimeTrackerDB = defaultDb) {
 
     listTasks: (date: ISODate) => db.dayTasks.where('date').equals(date).sortBy('startMin'),
 
+    getTask: (id: string) => db.dayTasks.get(id),
+
     /** Focus minutes that applying/removing would delete, for the FR-3.3 warning. */
     async focusMinOnDates(dates: ISODate[]): Promise<number> {
       const tasks = await db.dayTasks.where('date').anyOf(dates).toArray();
@@ -90,7 +93,7 @@ export function createRepositories(db: TimeTrackerDB = defaultDb) {
 
     /** FR-3.2/3.3: replaces each date's plan with a copy of the current routine. */
     async applyRoutine(dates: ISODate[]) {
-      await db.transaction('rw', [db.routines, db.routineTasks, db.dayPlans, db.dayTasks, db.focusSessions], async () => {
+      await db.transaction('rw', [db.routines, db.routineTasks, db.dayPlans, db.dayTasks, db.focusSessions, db.activeTimer], async () => {
         await ensureRoutine();
         const template = await db.routineTasks.where('routineId').equals(DEFAULT_ROUTINE_ID).toArray();
         await removePlans(dates);
@@ -115,7 +118,7 @@ export function createRepositories(db: TimeTrackerDB = defaultDb) {
     },
 
     removePlans: (dates: ISODate[]) =>
-      db.transaction('rw', [db.dayPlans, db.dayTasks, db.focusSessions], () => removePlans(dates)),
+      db.transaction('rw', [db.dayPlans, db.dayTasks, db.focusSessions, db.activeTimer], () => removePlans(dates)),
 
     /** FR-4.1, FR-4.3: add or edit a task on one day. Label changes move focus time with it. */
     async saveTask(input: Omit<DayTask, 'id' | 'updatedAt' | 'sourceRoutineTaskId'> & { id?: string }) {
@@ -141,11 +144,12 @@ export function createRepositories(db: TimeTrackerDB = defaultDb) {
 
     /** FR-4.2: deletes the task and its focus sessions. Caller confirms first. */
     deleteTask: (id: string) =>
-      db.transaction('rw', [db.dayPlans, db.dayTasks, db.focusSessions], async () => {
+      db.transaction('rw', [db.dayPlans, db.dayTasks, db.focusSessions, db.activeTimer], async () => {
         const task = await db.dayTasks.get(id);
         if (!task) return;
         await db.focusSessions.where('dayTaskId').equals(id).delete();
         await db.dayTasks.delete(id);
+        await clearTimerFor([id]);
         await markEdited(task.date);
       }),
   };
@@ -155,6 +159,13 @@ export function createRepositories(db: TimeTrackerDB = defaultDb) {
     await db.focusSessions.where('dayTaskId').anyOf(taskIds).delete();
     await db.dayTasks.bulkDelete(taskIds);
     await db.dayPlans.bulkDelete(dates);
+    await clearTimerFor(taskIds);
+  }
+
+  /** A running timer on a deleted task would ring for nothing, so remove it too. */
+  async function clearTimerFor(taskIds: string[]) {
+    const timer = await db.activeTimer.get(SINGLETON_KEY);
+    if (timer && taskIds.includes(timer.dayTaskId)) await db.activeTimer.delete(SINGLETON_KEY);
   }
 
   async function markEdited(date: ISODate) {
@@ -207,18 +218,45 @@ export function createRepositories(db: TimeTrackerDB = defaultDb) {
     async getTimer(): Promise<TimerSettings> {
       return (await db.settings.get(SINGLETON_KEY))?.timer ?? DEFAULT_TIMER_SETTINGS;
     },
-    setTimer: (timer: TimerSettings) => db.settings.put({ key: SINGLETON_KEY, timer }),
+    /** Section 7: focus 1-120 min, breaks 1-60 min, long-break interval 1-10. */
+    async setTimer(timer: TimerSettings) {
+      const ok = (v: number, min: number, max: number) => Number.isInteger(v) && v >= min && v <= max;
+      if (!ok(timer.focusMin, 1, 120)) throw new ValidationError('Focus must be 1 to 120 minutes');
+      if (!ok(timer.shortBreakMin, 1, 60) || !ok(timer.longBreakMin, 1, 60))
+        throw new ValidationError('Breaks must be 1 to 60 minutes');
+      if (!ok(timer.sessionsBeforeLongBreak, 1, 10))
+        throw new ValidationError('Sessions before a long break must be 1 to 10');
+      await db.settings.put({ key: SINGLETON_KEY, timer });
+    },
   };
 
   const activeTimer = {
-    async get(): Promise<ActiveTimer | undefined> {
+    /** null when no timer is active (undefined is reserved for "still loading" in live queries). */
+    async get(): Promise<ActiveTimer | null> {
       const row = await db.activeTimer.get(SINGLETON_KEY);
-      if (!row) return undefined;
+      if (!row) return null;
       const { key: _key, ...timer } = row;
       return timer;
     },
-    set: (timer: ActiveTimer) => db.activeTimer.put({ ...timer, key: SINGLETON_KEY }),
-    clear: () => db.activeTimer.delete(SINGLETON_KEY),
+
+    /**
+     * Saves the new timer state and any finished focus sessions in one transaction.
+     * Sessions take their date and label from the day task (FR-5.12: credited to the task's day).
+     * Returns the saved state, which is null if the task has been deleted in the meantime.
+     */
+    commit: (timer: ActiveTimer | null, sessions: NewFocusSession[]) =>
+      db.transaction('rw', [db.activeTimer, db.focusSessions, db.dayTasks], async () => {
+        for (const s of sessions) {
+          const task = await db.dayTasks.get(s.dayTaskId);
+          if (task) await db.focusSessions.add({ ...s, id: newId(), date: task.date, labelId: task.labelId });
+        }
+        if (timer && (await db.dayTasks.get(timer.dayTaskId))) {
+          await db.activeTimer.put({ ...timer, key: SINGLETON_KEY });
+          return timer;
+        }
+        await db.activeTimer.delete(SINGLETON_KEY);
+        return null;
+      }),
   };
 
   return { labels, routine, days, focus, goals, settings, activeTimer };

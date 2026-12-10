@@ -8,6 +8,7 @@ import { ApplyScreen } from '../features/apply/ApplyScreen';
 import { GoalsScreen } from '../features/goals/GoalsScreen';
 import { StatisticsScreen } from '../features/statistics/StatisticsScreen';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
+import { TimerBar } from '../features/timer/TimerBar';
 
 const NAV = [
   { to: '/today', label: 'Today' },
@@ -41,6 +42,7 @@ export function App() {
           <Route path="*" element={<Navigate to="/today" replace />} />
         </Routes>
       </main>
+      <TimerBar />
       <nav className="tab-bar" aria-label="Main">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to}>

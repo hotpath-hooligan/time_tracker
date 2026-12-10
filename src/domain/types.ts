@@ -67,7 +67,9 @@ export interface TimerSettings {
   sessionsBeforeLongBreak: number;
 }
 
-export type TimerPhase = 'focus' | 'shortBreak' | 'longBreak';
+export type BreakPhase = 'shortBreak' | 'longBreak';
+/** 'ready': a break has ended and the next focus waits for the user (FR-5.7). */
+export type TimerPhase = 'focus' | BreakPhase | 'ready';
 
 export interface ActiveTimer {
   dayTaskId: string;
@@ -76,8 +78,10 @@ export interface ActiveTimer {
   phaseLengthSec: number;
   pausedAt: number | null;
   pausedTotalMs: number;
-  focusCountInCycle: number;
-  notificationIds: number[];
+  focusCountInCycle: number; // completed focus phases since the last long break
+  // Fixed when focus starts, so the alert time and the actual break always match.
+  nextBreakPhase: BreakPhase;
+  nextBreakSec: number;
 }
 
 export const DEFAULT_TIMER_SETTINGS: TimerSettings = {

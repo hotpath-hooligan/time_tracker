@@ -48,8 +48,8 @@ export function TodayScreen() {
       <DayView
         date={date}
         isToday={isToday}
-        // Timer screen is the next feature; tapping a task will open it (FR-5.3).
-        onTaskClick={isToday ? () => navigate('/timer') : undefined}
+        // FR-5.3: the timer tracks one of today's tasks.
+        onTaskClick={isToday ? (t) => navigate(`/timer?task=${t.id}`) : undefined}
       />
 
       {taskCount === 0 && (
