@@ -6,6 +6,7 @@ import { repos } from '../../db/repositories';
 import { toISODate } from '../../domain/time';
 import type { DayTask } from '../../domain/types';
 import { useLabels } from '../../ui/common';
+import { TaskForm } from '../../ui/TaskForm';
 import { TimeLog } from '../../ui/TimeLog';
 import { useToday } from '../../ui/useToday';
 import { DayView } from './DayView';
@@ -18,6 +19,7 @@ export function TodayScreen() {
   const isToday = date === today;
   const labels = useLabels();
   const [logFor, setLogFor] = useState<DayTask | null>(null);
+  const [adding, setAdding] = useState(false);
 
   const taskCount = useLiveQuery(async () => (await repos.days.listTasks(date)).length, [date]);
   const routineCount = useLiveQuery(async () => (await repos.routine.listTasks()).length, []);
@@ -62,19 +64,39 @@ export function TodayScreen() {
         <TimeLog task={logFor} label={labels?.byId.get(logFor.labelId)} today={today} onClose={() => setLogFor(null)} />
       )}
 
-      {taskCount === 0 && (
+      {/* FR-4.1: a day can be planned by hand; the routine is optional. */}
+      {taskCount === 0 ? (
         <div className="empty">
           <p className="placeholder">Nothing planned for this day.</p>
-          {routineCount ? (
-            <Link className="button primary" to="/apply">
-              Apply routine
-            </Link>
-          ) : (
-            <Link className="button primary" to="/routine">
-              Create your routine
-            </Link>
-          )}
+          <div className="actions">
+            <button className="primary" onClick={() => setAdding(true)}>
+              Add task
+            </button>
+            {routineCount ? (
+              <Link className="button" to="/apply">
+                Apply routine
+              </Link>
+            ) : (
+              <Link className="button" to="/routine">
+                Create a routine
+              </Link>
+            )}
+          </div>
         </div>
+      ) : (
+        taskCount !== undefined && (
+          <div className="actions">
+            <button onClick={() => setAdding(true)}>Add task</button>
+          </div>
+        )
+      )}
+
+      {adding && (
+        <TaskForm
+          title="Add task"
+          onSave={(v) => repos.days.saveTask({ ...v, date })}
+          onClose={() => setAdding(false)}
+        />
       )}
     </section>
   );

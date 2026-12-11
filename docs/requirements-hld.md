@@ -62,7 +62,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 
 ### FR-4 Editing a single day
 
-- FR-4.1 The user can add, edit (times, label), and delete day tasks on one date without changing the routine.
+- FR-4.1 The user can add, edit (times, label), and delete day tasks on one date without changing the routine. A day can be planned entirely by hand: no routine is needed.
 - FR-4.2 Deleting a day task that has focus sessions asks for confirmation and deletes those sessions.
 - FR-4.3 Changing a day task's label moves its focus time to the new label in goal stats.
 
@@ -454,7 +454,7 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 
 | Screen | Purpose |
 |---|---|
-| **Today** (home) | Today's tasks as a timeline with progress bars; untracked tasks greyed out. Tap a task to open the timer on it. Date picker to view other days; on a past day, tapping a task opens its time log (FR-7.3). |
+| **Today** (home) | Today's tasks as a timeline with progress bars; untracked tasks greyed out. Tap a task to open the timer on it. Date picker to view other days; on a past day, tapping a task opens its time log (FR-7.3). **Add task** adds a task to the shown day without a routine (FR-4.1); an empty day also offers **Apply routine** (or **Create a routine** if there is none). |
 | **Timer** | Countdown, phase, task name, start/pause/resume/stop/skip break, **Adjust time**. Lists tracked tasks only. A small timer bar stays visible on other screens while a timer is active. |
 | **Day editor** | Add, edit, delete tasks for one date (FR-4). |
 | **Routine** | Edit the routine's tasks and labels. |
