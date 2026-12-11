@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { findOverlap, formatDuration, formatHHmm, isValidRange, parseHHmm, rangesOverlap } from './time';
+import {
+  findOverlap,
+  formatDuration,
+  formatHHmm,
+  isValidRange,
+  parseHHmm,
+  rangesOverlap,
+  splitAtMidnight,
+} from './time';
 
 describe('time helpers', () => {
   it('parses and formats HH:mm', () => {
@@ -29,5 +37,18 @@ describe('time helpers', () => {
     expect(rangesOverlap({ startMin: 540, endMin: 610 }, { startMin: 600, endMin: 660 })).toBe(true);
     const others = [{ id: 'a', startMin: 540, endMin: 600 }];
     expect(findOverlap({ startMin: 570, endMin: 630 }, others)?.id).toBe('a');
+  });
+
+  it('splits a range that runs past midnight (FR-4.4)', () => {
+    expect(splitAtMidnight({ startMin: 1380, endMin: 120 })).toEqual({
+      thisDay: { startMin: 1380, endMin: 1440 },
+      nextDay: { startMin: 0, endMin: 120 },
+    });
+    expect(splitAtMidnight({ startMin: 1380, endMin: 0 })).toEqual({
+      thisDay: { startMin: 1380, endMin: 1440 },
+      nextDay: null,
+    });
+    expect(splitAtMidnight({ startMin: 540, endMin: 600 })).toBeNull();
+    expect(splitAtMidnight({ startMin: 540, endMin: 540 })).toBeNull();
   });
 });

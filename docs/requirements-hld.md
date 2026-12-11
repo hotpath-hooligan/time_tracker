@@ -65,6 +65,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-4.1 The user can add, edit (times, label), and delete day tasks on one date without changing the routine. A day can be planned entirely by hand: no routine is needed.
 - FR-4.2 Deleting a day task that has focus sessions asks for confirmation and deletes those sessions.
 - FR-4.3 Changing a day task's label moves its focus time to the new label in goal stats.
+- FR-4.4 A day task whose end time is before its start time runs past midnight. It is saved as two day tasks with the same label: the start time to 24:00 on that date, and 00:00 to the end time on the next date. Both are saved or neither is (for example, when the part after midnight overlaps a task). An end time of 00:00 means midnight. Routine tasks can't run past midnight, because applying the routine to one date would change the next date's plan.
 
 ### FR-5 Pomodoro timer
 
@@ -601,7 +602,7 @@ The app sends the token as a Bearer header, not a cookie. This works across orig
 
 | Rule | Where |
 |---|---|
-| `0 <= startMin < endMin <= 1440` | Routine and day task forms |
+| `0 <= startMin < endMin <= 1440` (a day task ending after midnight is split first, FR-4.4) | Routine and day task forms |
 | No overlapping tasks in the routine or within one day | Routine and day task forms |
 | Timer settings: focus 1 to 120 min, breaks 1 to 60 min, long-break interval 1 to 10 | Settings |
 | `targetMin > 0`, `startDate <= endDate` | Goal form |

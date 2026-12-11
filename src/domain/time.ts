@@ -46,6 +46,21 @@ export function isValidRange(r: TimeRange): boolean {
   );
 }
 
+/**
+ * FR-4.4: a day task whose end is before its start runs past midnight. It is split into this
+ * day's part (to 24:00) and the next day's part (from 00:00). An end of 00:00 means midnight,
+ * so it stays one task. Returns null for ranges that don't cross midnight.
+ */
+export function splitAtMidnight(r: TimeRange): { thisDay: TimeRange; nextDay: TimeRange | null } | null {
+  if (r.endMin > r.startMin) return null;
+  if (r.endMin === 0) return { thisDay: { startMin: r.startMin, endMin: MINUTES_PER_DAY }, nextDay: null };
+  if (r.endMin === r.startMin) return null; // 24 hours or a typo: let validation reject it
+  return {
+    thisDay: { startMin: r.startMin, endMin: MINUTES_PER_DAY },
+    nextDay: { startMin: 0, endMin: r.endMin },
+  };
+}
+
 /** Touching ranges (09:00-10:00 and 10:00-11:00) do not overlap. */
 export function rangesOverlap(a: TimeRange, b: TimeRange): boolean {
   return a.startMin < b.endMin && b.startMin < a.endMin;

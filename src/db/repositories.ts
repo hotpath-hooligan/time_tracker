@@ -1,6 +1,8 @@
+import { format, parseISO } from 'date-fns';
 import { dayTaskIdFor, labelIdFor, MAX_LABEL_LENGTH } from '../domain/ids';
 import type { NewFocusSession } from '../domain/timer';
-import { findOverlap, isValidRange, MINUTES_PER_DAY, type TimeRange } from '../domain/time';
+import { shiftDate } from '../domain/focusHistory';
+import { findOverlap, isValidRange, MINUTES_PER_DAY, splitAtMidnight, type TimeRange } from '../domain/time';
 import {
   DEFAULT_ROUTINE_ID,
   DEFAULT_TIMER_SETTINGS,
@@ -30,6 +32,8 @@ function assertRange(r: TimeRange) {
 }
 
 type Input<T> = Omit<T, 'updatedAt'>;
+
+const formatDateShort = (date: ISODate) => format(parseISO(date), 'EEE d MMM');
 
 /**
  * Pass a database (tests) or a getter for the signed-in account's database (the app).
@@ -89,6 +93,9 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     listTasks: () => getDb().routineTasks.where('routineId').equals(DEFAULT_ROUTINE_ID).sortBy('startMin'),
 
     async saveTask(input: Omit<Input<RoutineTask>, 'id' | 'routineId'> & { id?: string }) {
+      if (input.endMin < input.startMin) {
+        throw new ValidationError("Routine tasks can't cross midnight. Make two: one ending at 23:59, one starting at 00:00.");
+      }
       assertRange(input);
       const db = getDb();
       return db.transaction('rw', tracked(db, db.routines, db.routineTasks), async () => {
@@ -177,22 +184,24 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       return db.transaction('rw', dayTables(db), () => removePlans(db, dates));
     },
 
-    /** FR-4.1, FR-4.3: add or edit a task on one day. Label changes move focus time with it. */
+    /**
+     * FR-4.1, FR-4.3: add or edit a task on one day. Label changes move focus time with it.
+     * FR-4.4: a task that runs past midnight is saved as two tasks, this day's part and the next
+     * day's, in one transaction: if either part overlaps another task, neither is saved.
+     * Returns this day's task.
+     */
     async saveTask(input: Omit<Input<DayTask>, 'id' | 'sourceRoutineTaskId'> & { id?: string }) {
-      assertRange(input);
+      const split = splitAtMidnight(input);
+      const thisDay = split ? { ...input, ...split.thisDay } : input;
+      assertRange(thisDay);
       const db = getDb();
       return db.transaction('rw', dayTables(db), async () => {
-        const others = (await db.dayTasks.where('date').equals(input.date).toArray()).filter((t) => t.id !== input.id);
-        if (findOverlap(input, others)) throw new ValidationError('Overlaps another task on this day');
-        const existing = input.id ? await db.dayTasks.get(input.id) : undefined;
-        const [task] = await putTracked<DayTask>(db, 'dayTask', [
-          { ...input, id: input.id ?? newId(), sourceRoutineTaskId: existing?.sourceRoutineTaskId ?? null },
-        ]);
-        if (existing && existing.labelId !== task.labelId) {
-          const sessions = await db.focusSessions.where('dayTaskId').equals(task.id).toArray();
-          await putTracked<FocusSession>(db, 'focusSession', sessions.map((s) => ({ ...s, labelId: task.labelId })));
+        const task = await putDayTask(db, thisDay, 'Overlaps another task on this day');
+        if (split?.nextDay) {
+          const nextDate = shiftDate(input.date, 1);
+          const nextPart = { date: nextDate, labelId: input.labelId, ...split.nextDay };
+          await putDayTask(db, nextPart, `The part after midnight overlaps a task on ${formatDateShort(nextDate)}`);
         }
-        await markEdited(db, input.date);
         return task;
       });
     },
@@ -211,6 +220,25 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       });
     },
   };
+
+  async function putDayTask(
+    db: TimeTrackerDB,
+    input: Omit<Input<DayTask>, 'id' | 'sourceRoutineTaskId'> & { id?: string },
+    overlapMessage: string,
+  ) {
+    const others = (await db.dayTasks.where('date').equals(input.date).toArray()).filter((t) => t.id !== input.id);
+    if (findOverlap(input, others)) throw new ValidationError(overlapMessage);
+    const existing = input.id ? await db.dayTasks.get(input.id) : undefined;
+    const [task] = await putTracked<DayTask>(db, 'dayTask', [
+      { ...input, id: input.id ?? newId(), sourceRoutineTaskId: existing?.sourceRoutineTaskId ?? null },
+    ]);
+    if (existing && existing.labelId !== task.labelId) {
+      const sessions = await db.focusSessions.where('dayTaskId').equals(task.id).toArray();
+      await putTracked<FocusSession>(db, 'focusSession', sessions.map((s) => ({ ...s, labelId: task.labelId })));
+    }
+    await markEdited(db, input.date);
+    return task;
+  }
 
   async function removePlans(db: TimeTrackerDB, dates: ISODate[]) {
     const taskIds = (await db.dayTasks.where('date').anyOf(dates).primaryKeys()) as string[];

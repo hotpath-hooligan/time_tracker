@@ -17,11 +17,13 @@ interface Props {
   onSave: (value: TaskFormValue) => Promise<unknown>;
   onDelete?: () => Promise<unknown>;
   onClose: () => void;
+  /** FR-4.4: day tasks may end after midnight; onSave then gets an end before the start. */
+  allowOvernight?: boolean;
 }
 
 const NEW_LABEL = '__new__';
 
-export function TaskForm({ title, initial, onSave, onDelete, onClose }: Props) {
+export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvernight = false }: Props) {
   const labels = useLabels();
   const [start, setStart] = useState(initial ? formatHHmm(initial.startMin) : '09:00');
   // "24:00" isn't a valid <input type="time"> value; show 23:59 and save it as end of day.
@@ -31,6 +33,10 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose }: Props) {
   const [newLabelTracked, setNewLabelTracked] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // "HH:mm" strings compare in time order. An end of 00:00 or 23:59 means midnight.
+  const endsAtMidnight = end === '00:00' || end === '23:59';
+  const overnight = allowOvernight && !endsAtMidnight && end < start;
 
   const creatingLabel = labelId === NEW_LABEL || (labels !== undefined && labels.list.length === 0);
 
@@ -46,7 +52,7 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose }: Props) {
         setLabelId(id); // if the task save fails, don't try to create the label again
       }
       if (!id) throw new Error('No label selected');
-      const endMin = end === '23:59' ? 1440 : parseHHmm(end);
+      const endMin = endsAtMidnight ? 1440 : parseHHmm(end);
       await onSave({ labelId: id, startMin: parseHHmm(start), endMin });
       onClose();
     } catch (err) {
@@ -81,6 +87,11 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose }: Props) {
             <input type="time" required value={end} onChange={(e) => setEnd(e.target.value)} />
           </label>
         </div>
+        {overnight && (
+          <p className="muted small">
+            Runs past midnight: saved as {start}–24:00 on this day and 00:00–{end} on the next day.
+          </p>
+        )}
 
         {labels && labels.list.length > 0 && (
           <label>

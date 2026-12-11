@@ -65,6 +65,29 @@ describe('repositories', () => {
     expect((await repos.days.getPlan('2026-12-10'))?.edited).toBe(true);
   });
 
+  it('saves a task that runs past midnight as two tasks, or neither (FR-4.4)', async () => {
+    const label = await repos.labels.create('maths', '#000000');
+    const task = await repos.days.saveTask({ date: '2026-12-31', labelId: label.id, startMin: 1380, endMin: 120 });
+
+    expect(task).toMatchObject({ date: '2026-12-31', startMin: 1380, endMin: 1440 });
+    expect(await repos.days.listTasks('2027-01-01')).toMatchObject([{ labelId: label.id, startMin: 0, endMin: 120 }]);
+    expect((await repos.days.getPlan('2027-01-01'))?.edited).toBe(true);
+
+    // The next day's 01:00 is taken, so the whole save fails and nothing new is written.
+    await repos.days.saveTask({ date: '2027-01-02', labelId: label.id, startMin: 30, endMin: 90 });
+    await expect(
+      repos.days.saveTask({ date: '2027-01-01', labelId: label.id, startMin: 1320, endMin: 60 }),
+    ).rejects.toThrow('The part after midnight overlaps a task on Sat 2 Jan');
+    expect(await repos.days.listTasks('2027-01-01')).toHaveLength(1);
+  });
+
+  it('refuses routine tasks that run past midnight (FR-4.4)', async () => {
+    const label = await repos.labels.create('maths', '#000000');
+    await expect(repos.routine.saveTask({ labelId: label.id, startMin: 1380, endMin: 120 })).rejects.toThrow(
+      "Routine tasks can't cross midnight",
+    );
+  });
+
   it('commits timer state and credits sessions to the task day and label (FR-5.12)', async () => {
     const label = await repos.labels.create('fr', '#000000');
     const task = await repos.days.saveTask({ date: '2026-12-10', labelId: label.id, startMin: 1380, endMin: 1440 });

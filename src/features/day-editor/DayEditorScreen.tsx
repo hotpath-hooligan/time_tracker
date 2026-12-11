@@ -72,6 +72,7 @@ export function DayEditorScreen() {
         <TaskForm
           title={editing.task ? 'Edit task' : 'Add task'}
           initial={editing.task}
+          allowOvernight
           onSave={(v) => repos.days.saveTask({ ...v, date, id: editing.task?.id })}
           onDelete={editing.task ? () => requestDelete(editing.task!) : undefined}
           onClose={() => setEditing(null)}

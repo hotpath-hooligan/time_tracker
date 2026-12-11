@@ -94,6 +94,7 @@ export function TodayScreen() {
       {adding && (
         <TaskForm
           title="Add task"
+          allowOvernight
           onSave={(v) => repos.days.saveTask({ ...v, date })}
           onClose={() => setAdding(false)}
         />
