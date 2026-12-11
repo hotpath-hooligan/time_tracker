@@ -1,4 +1,5 @@
 import { App as CapacitorApp } from '@capacitor/app';
+import { hasCurrentDb } from '../db/current';
 import { repos } from '../db/repositories';
 import * as engine from '../domain/timer';
 import type { ActiveTimer, BreakPhase } from '../domain/types';
@@ -19,6 +20,8 @@ let queue: Promise<unknown> = Promise.resolve();
  */
 function run(action: (t: ActiveTimer | null, now: number) => engine.TimerUpdate | null): Promise<void> {
   const next = queue.then(async () => {
+    // Signed out: there's no account database, so nothing to do (listeners stay registered).
+    if (!hasCurrentDb()) return;
     const current = await repos.activeTimer.get();
     const now = Date.now();
     // Always bring the state up to date first, so actions apply to the real current phase.
@@ -78,12 +81,15 @@ export const timer = {
 
 let initialised = false;
 
-/** Call once at startup. Reconciles now, on resume, and whenever an alert fires in the foreground. */
+/**
+ * Call after an account's database is opened. Reconciles now; the first call also registers
+ * reconciling on resume and whenever an alert fires in the foreground.
+ */
 export function initTimer() {
+  void timer.reconcile();
   if (initialised) return;
   initialised = true;
 
-  void timer.reconcile();
   getTimerAlerts().onForegroundAlert(() => void timer.reconcile());
 
   if (isNative) {
@@ -93,4 +99,11 @@ export function initTimer() {
       if (document.visibilityState === 'visible') void timer.reconcile();
     });
   }
+}
+
+/** On sign-out: the timer belonged to that account, so its alerts must not fire. */
+export function cancelTimerAlerts(): Promise<void> {
+  const next = queue.then(() => getTimerAlerts().cancelAll());
+  queue = next.catch((err) => console.error('Cancelling alerts failed', err));
+  return next;
 }

@@ -580,9 +580,11 @@ The app sends the token as a Bearer header, not a cookie. This works across orig
 
 **Google Cloud setup (done once by the developer):**
 - OAuth consent screen with the `openid`, `email`, and `profile` scopes.
-- A **Web** client ID, with the GitHub Pages origin and `http://localhost:5173` as authorized JavaScript origins. Used on the web and as the server audience on Android.
+- A **Web** client ID, with the GitHub Pages origin and `http://localhost:5173` as authorized JavaScript origins, and the app's URLs (`https://<user>.github.io/<repo>/`, `http://localhost:5173/`) as authorized redirect URIs: on the web, the plugin's Google popup redirects back to the app, which hands the ID token to the main window and closes. Used on the web and as the server audience on Android.
 - An **Android** client ID for package `com.earykap.timetracker` with the SHA-1 of each signing key (debug, release, Play signing).
 - An **iOS** client ID for the iOS bundle ID.
+
+**Development sign-in.** For local testing without Google, `POST /auth/dev` with `{ email }` signs in as a user whose `google_sub` is `dev:<email>`. The Worker serves it only when `DEV_SIGN_IN` is `"true"`, which only the local `npm run dev` script sets; a deployed Worker answers `404`. The app shows the email field only in Vite dev builds (`import.meta.env.DEV`), so production bundles don't contain it.
 
 **Request limits:** request bodies over 1 MB are rejected. Each record's `data` must be at most 64 KB, `kind` must be one of the record kinds, and `id` at most 200 characters.
 

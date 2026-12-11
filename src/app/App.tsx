@@ -1,5 +1,9 @@
+import { useState } from 'react';
 import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { useAuth } from '../auth/auth';
 import { usePwaUpdate } from './pwa';
+import { SignInForm, SignInScreen } from '../features/auth/SignInScreen';
+import { Modal } from '../ui/Modal';
 import { TodayScreen } from '../features/today/TodayScreen';
 import { TimerScreen } from '../features/timer/TimerScreen';
 import { DayEditorScreen } from '../features/day-editor/DayEditorScreen';
@@ -20,14 +24,27 @@ const NAV = [
 
 export function App() {
   const applyUpdate = usePwaUpdate();
+  const auth = useAuth();
 
   return (
-    <HashRouter>
+    <>
       {applyUpdate && (
         <div className="update-banner" role="status">
           Update available. <button onClick={applyUpdate}>Reload</button>
         </div>
       )}
+      {auth.status === 'loading' && <main className="screen" aria-busy="true" />}
+      {auth.status === 'signedOut' && <SignInScreen />}
+      {/* Keyed by account, so nothing from one account's screens carries over to the next. */}
+      {auth.status === 'signedIn' && <SignedInApp key={auth.session.user.id} expired={auth.session.expired} />}
+    </>
+  );
+}
+
+function SignedInApp({ expired }: { expired: boolean }) {
+  return (
+    <HashRouter>
+      {expired && <SessionEndedBanner />}
       <main className="screen">
         <Routes>
           <Route path="/" element={<Navigate to="/today" replace />} />
@@ -51,5 +68,26 @@ export function App() {
         ))}
       </nav>
     </HashRouter>
+  );
+}
+
+/** FR-10.4: the app keeps working on local data and asks the user to sign in again to sync. */
+function SessionEndedBanner() {
+  const [open, setOpen] = useState(false);
+  // Signing in again clears `expired`, which unmounts this banner and its dialog.
+  return (
+    <div className="update-banner" role="status">
+      Your session ended. Changes are saved on this device and will sync after you sign in.{' '}
+      <button onClick={() => setOpen(true)}>Sign in</button>
+      {open && (
+        <Modal title="Sign in to sync" onClose={() => setOpen(false)}>
+          <SignInForm />
+          <div className="actions">
+            <span className="spacer" />
+            <button onClick={() => setOpen(false)}>Not now</button>
+          </div>
+        </Modal>
+      )}
+    </div>
   );
 }

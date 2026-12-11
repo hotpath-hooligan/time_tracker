@@ -17,6 +17,6 @@
     // Comma-separated. Capacitor web views use https://localhost (Android) and capacitor://localhost (iOS).
     "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:4173,https://localhost,capacitor://localhost",
     // Comma-separated Google OAuth client IDs accepted as the ID token audience (web, and iOS).
-    "GOOGLE_CLIENT_IDS": ""
+    "GOOGLE_CLIENT_IDS": "264261382684-o5ps62qjhkkkr43oecrgs3lrqgsbqkl0.apps.googleusercontent.com"
   }
 }

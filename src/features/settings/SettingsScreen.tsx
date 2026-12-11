@@ -1,8 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type FormEvent } from 'react';
+import { AuthError, deleteAccount, signOut, unsyncedChanges, useAuth } from '../../auth/auth';
+import type { StoredSession } from '../../auth/session';
 import { repos } from '../../db/repositories';
 import { DEFAULT_TIMER_SETTINGS, type TimerSettings } from '../../domain/types';
+import { syncNow } from '../../sync/service';
 import { errorMessage } from '../../ui/common';
+import { Modal } from '../../ui/Modal';
+import { useSyncInfo } from '../../ui/useSyncInfo';
 
 const FIELDS: { key: keyof TimerSettings; label: string; min: number; max: number; unit: string }[] = [
   { key: 'focusMin', label: 'Focus', min: 1, max: 120, unit: 'min' },
@@ -13,15 +18,165 @@ const FIELDS: { key: keyof TimerSettings; label: string; min: number; max: numbe
 
 export function SettingsScreen() {
   const saved = useLiveQuery(() => repos.settings.getTimer(), []);
+  const auth = useAuth();
   return (
     <section>
       <h1>Settings</h1>
       <h2>Timer</h2>
       {/* Rendered once settings have loaded, so the form starts from stored values. */}
       {saved && <TimerSettingsForm saved={saved} />}
-      <h2>Backup</h2>
-      <p className="placeholder">Export and import are not built yet (FR-10).</p>
+      {auth.status === 'signedIn' && (
+        <>
+          <h2>Sync</h2>
+          <SyncSection expired={auth.session.expired} />
+          <h2>Account</h2>
+          <AccountSection session={auth.session} />
+        </>
+      )}
     </section>
+  );
+}
+
+/** FR-11.7: last synced time, pending changes, the last error, and Sync now. */
+function SyncSection({ expired }: { expired: boolean }) {
+  const { status, state, pending } = useSyncInfo();
+  if (!state || pending === undefined) return null;
+
+  let line: string;
+  if (expired) line = 'Paused until you sign in again.';
+  else if (status === 'syncing') line = 'Syncing…';
+  else if (status === 'offline') line = 'Offline. Changes will sync when you reconnect.';
+  else line = state.lastSyncedAt ? `Last synced ${formatWhen(state.lastSyncedAt)}.` : 'Not synced yet.';
+
+  return (
+    <div className="form">
+      <p role="status">{line}</p>
+      <p className="muted">
+        {pending === 0 ? 'All changes uploaded.' : `${pending} ${pending === 1 ? 'change' : 'changes'} waiting to upload.`}
+      </p>
+      {state.lastError && status !== 'syncing' && status !== 'offline' && !expired && (
+        <p className="error">Last sync failed: {state.lastError}</p>
+      )}
+      <div className="actions">
+        <button onClick={() => void syncNow()} disabled={expired || status === 'syncing'}>
+          Sync now
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function formatWhen(t: number): string {
+  const d = new Date(t);
+  const sameDay = d.toDateString() === new Date().toDateString();
+  const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  return sameDay ? `at ${time}` : `on ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} at ${time}`;
+}
+
+type Confirm = { kind: 'signOut'; unsynced: number } | { kind: 'delete' };
+
+/** FR-10.5 to FR-10.7. */
+function AccountSection({ session }: { session: StoredSession }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+
+  async function act(label: string, action: () => Promise<void>) {
+    setBusy(label);
+    setError(null);
+    try {
+      await action();
+    } catch (err) {
+      setError(err instanceof AuthError ? err.message : errorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // FR-10.6: sign out at once if everything has uploaded; otherwise say how much would be lost.
+  const startSignOut = () =>
+    act('Checking for changes that haven’t synced…', async () => {
+      const unsynced = await unsyncedChanges();
+      if (unsynced > 0) setConfirm({ kind: 'signOut', unsynced });
+      else await signOut();
+    });
+
+  return (
+    <div className="form">
+      <p>
+        Signed in as <strong>{session.user.email}</strong>
+        {session.user.name && <span className="muted"> ({session.user.name})</span>}
+      </p>
+      <p className="muted small">Signing out removes your data from this device. It stays in your account.</p>
+      {busy && (
+        <p className="muted" role="status">
+          {busy}
+        </p>
+      )}
+      {error && !confirm && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="actions">
+        <button onClick={() => void startSignOut()} disabled={!!busy}>
+          Sign out
+        </button>
+        <span className="spacer" />
+        <button className="danger" onClick={() => setConfirm({ kind: 'delete' })} disabled={!!busy}>
+          Delete account
+        </button>
+      </div>
+
+      {confirm?.kind === 'signOut' && (
+        <Modal title="Sign out?" onClose={() => setConfirm(null)}>
+          <p className="warning">
+            {confirm.unsynced} {confirm.unsynced === 1 ? 'change hasn’t' : 'changes haven’t'} synced and will be lost if
+            you sign out now. Connect to the internet and sync first to keep {confirm.unsynced === 1 ? 'it' : 'them'}.
+          </p>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="actions">
+            <button onClick={() => setConfirm(null)}>Cancel</button>
+            <span className="spacer" />
+            <button className="danger" onClick={() => void act('Signing out…', signOut)}>
+              Sign out and lose changes
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {confirm?.kind === 'delete' && (
+        <Modal title="Delete account?" onClose={() => setConfirm(null)}>
+          <p>
+            This permanently deletes your routine, tasks, focus sessions, goals and settings from the server and from this
+            device. Other devices stop syncing and keep their copy until you sign out on them.
+          </p>
+          {busy && (
+            <p className="muted" role="status">
+              {busy}
+            </p>
+          )}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="actions">
+            <button onClick={() => setConfirm(null)} disabled={!!busy}>
+              Cancel
+            </button>
+            <span className="spacer" />
+            <button className="danger" disabled={!!busy} onClick={() => void act('Deleting account…', deleteAccount)}>
+              Delete account
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
   );
 }
 
