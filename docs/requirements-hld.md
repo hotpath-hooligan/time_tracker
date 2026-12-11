@@ -1,7 +1,7 @@
 # Time Tracker: Requirements and High-Level Design
 
-Status: Draft v0.3
-Date: 2026-12-10
+Status: Draft v0.4
+Date: 2026-12-11
 
 ## 1. Overview
 
@@ -11,6 +11,8 @@ The app is one React web codebase shipped two ways:
 
 - **Web (PWA):** runs in any modern browser, installable, works offline. Hosted on GitHub Pages.
 - **Android and iOS (Capacitor):** the same web code wrapped as native apps, so the Pomodoro alert can ring with the screen off.
+
+Every user signs in with Google. Data is stored on the device first, so the app works offline, and syncs through a Cloudflare Worker backed by a D1 (SQLite) database, so the same account sees the same data on the web, Android, and iOS.
 
 ### Why mobile needs Capacitor
 
@@ -28,6 +30,11 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 | **Focus session** | A recorded period of Pomodoro focus time on one day task. The only source of progress. |
 | **Active timer** | The single Pomodoro timer currently running, paused, or on a break. |
 | **Goal** | A target focus duration for a label within a date range, e.g. `learn_french`, 10 hours, 1 to 31 Dec. |
+| **Account** | A user identified by their Google account (the ID token's `sub` claim). |
+| **Session token** | A random token the Worker issues after sign-in. The app sends it with every API request. |
+| **Synced record** | Any stored item that syncs: label, routine, routine task, day plan, day task, focus session, goal, timer settings. |
+| **Tombstone** | A record marked as deleted, kept so other devices learn about the delete. |
+| **Pending change** | A local change not yet accepted by the server. |
 
 ## 3. Functional requirements
 
@@ -43,6 +50,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-2.2 `end` must be after `start` on the same day. Tasks crossing midnight are not supported in v1.
 - FR-2.3 Tasks in the routine must not overlap. The same applies to day tasks within one day.
 - FR-2.4 The user picks an existing label or creates one inline. A label has a unique name (case-insensitive) and a color.
+- FR-2.5 Labels cannot be renamed or deleted in v1. (Label IDs are derived from the name, 6.3.)
 
 ### FR-3 Applying the routine to days
 
@@ -130,23 +138,39 @@ Also:
 - FR-9.2 Per-label focus vs scheduled minutes for the last 7 days, as a bar chart.
 - FR-9.3 A warning on a goal when the projected total is below target ("Plan falls short by 3h 20m").
 
-### FR-10 Data portability
+### FR-10 Accounts and sign-in
 
-- FR-10.1 Export all data as a JSON file.
-- FR-10.2 Import a JSON export, replacing existing data after confirmation.
+- FR-10.1 The app requires a Google account. Until the user signs in, it shows only the sign-in screen. There is no anonymous or local-only mode.
+- FR-10.2 Sign-in uses Google only: Google Identity Services on the web, and the native Google sign-in on Android and iOS.
+- FR-10.3 The first sign-in on a device needs a network connection. After that, the app opens and works offline (NFR-1).
+- FR-10.4 The user stays signed in until they sign out or the session expires (90 days without use). When the session expires, the app keeps working on local data and asks the user to sign in again before syncing.
+- FR-10.5 Settings shows the signed-in email, a **Sign out** button, and a **Delete account** button.
+- FR-10.6 **Sign out** removes the account's data from the device. If there are pending changes that cannot be uploaded (for example, offline), the app says how many will be lost and asks for confirmation.
+- FR-10.7 **Delete account** asks for confirmation, then deletes all of the user's data on the server and on the device.
+- FR-10.8 Signing in with a different Google account on the same device shows only that account's data.
 
-Data stays on the device in v1, so export is the user's backup and the only way to move data between the web and mobile versions.
+### FR-11 Sync
+
+- FR-11.1 All synced records sync between every device signed in to the same account. The active timer does not sync: it stays on the device where it runs (HLD 6.11).
+- FR-11.2 Every change is saved locally first. Syncing happens in the background and never blocks the UI.
+- FR-11.3 Sync runs when the app starts, when it returns to the foreground, when the network comes back, a few seconds after any local change, and every 5 minutes while the app is open.
+- FR-11.4 If two devices change the same record, the change made last (by device clock) wins for the whole record.
+- FR-11.5 Deletes sync. A record deleted on one device is deleted on the others.
+- FR-11.6 Applying the routine to the same day on two devices gives the same tasks, not duplicates. Creating a label with the same name on two devices gives one label.
+- FR-11.7 Settings shows the sync status: last synced time, number of pending changes, and an error message if the last sync failed. A **Sync now** button runs a sync immediately.
 
 ## 4. Non-functional requirements
 
-- NFR-1 **Offline:** every feature works with no network after install or first load.
+- NFR-1 **Offline:** after the first sign-in, every feature except sign-in and account deletion works with no network. Changes sync when the network returns.
 - NFR-2 **Alert timing (mobile):** the focus-end alert fires within 5 seconds of the scheduled time with the screen off, on a device that has granted the required permissions.
 - NFR-3 **Timer accuracy:** recorded focus time is computed from timestamps, never from counting ticks, so it stays correct when the app is paused or killed by the OS.
 - NFR-4 **Platforms:** Android 10+, iOS 16+, and the latest two versions of Chrome, Safari, Firefox, and Edge.
 - NFR-5 **Responsive:** mobile first, usable from 360px wide up to desktop.
 - NFR-6 **Performance:** first load under 3 seconds on a mid-range phone. Interactions under 100 ms.
 - NFR-7 **Storage durability:** the web version calls `navigator.storage.persist()` on first run.
-- NFR-8 **Privacy:** no data leaves the device. No analytics.
+- NFR-8 **Privacy:** the user's data is stored on the device and in Cloudflare D1, linked to their Google account ID and email. It is used only to sync the user's own devices. No analytics, no sharing. Deleting the account deletes the server copy (FR-10.7).
+- NFR-10 **Security:** the server verifies every Google ID token's signature, issuer, audience, and expiry. Session tokens are random and stored only as SHA-256 hashes. Every database query is scoped to the user from the session, never to an ID sent by the client.
+- NFR-11 **Sync cost:** stays within the Cloudflare Workers free plan for a single user (each sync request uses at most a few D1 queries, using `batch()`).
 - NFR-9 **Accessibility:** all timer controls work with a keyboard and screen reader. The remaining time is announced at phase changes, not every second.
 
 ## 5. Out of scope for v1
@@ -157,7 +181,12 @@ Data stays on the device in v1, so export is the user's backup and the only way 
 - Logging time for a label that is not in that day's plan
 - Manual progress entry
 - Custom alert sounds, widgets, device calendar integration
-- Accounts, sync between devices, server push
+- Server push reminders (web)
+- Sign-in providers other than Google, and using the app without an account
+- Real-time sync (changes appear on other devices at the next sync, within about 5 minutes or on resume)
+- Sharing data between accounts
+- Showing or resolving sync conflicts in the UI (last write wins, FR-11.4)
+- Moving data saved before sign-in into an account
 - Running timers on past or future days' tasks
 
 ## 6. High-level design
@@ -168,24 +197,28 @@ Data stays on the device in v1, so export is the user's backup and the only way 
 ┌──────────────────────── Shared web app (React + TS) ────────────────────────┐
 │  UI screens                                                                  │
 │      │                                                                       │
-│  State store (Zustand)                                                       │
-│      │                                                                       │
 │  Domain services: routine, day plans, timer engine, goal stats               │
 │      │                                  │                                    │
 │  Repository layer (Dexie → IndexedDB)   TimerAlerts interface                │
-└─────────────────────────────────────────┬───────────────────────────────────┘
-                                          │
-                   ┌──────────────────────┴──────────────────────┐
-                   │                                             │
-        WebTimerAlerts (browser / PWA)            NativeTimerAlerts (Capacitor)
-        - in-app sound + Notification API         - @capacitor/local-notifications
-        - Screen Wake Lock                        - scheduled with the OS at start
-        - service worker for offline              - fires with screen off / app killed
-                   │                                             │
-            GitHub Pages                          Android APK/AAB, iOS app
+│      │  every write also records a pending change                            │
+│  Sync engine ── push pending / pull changes ──┐                              │
+│  Auth (Google sign-in → session token)        │                              │
+└───────────────────────────────────────────────┼──────────────────────────────┘
+                                                │ HTTPS, Bearer session token
+                                                ▼
+                         Cloudflare Worker (server/)
+                         - POST /auth/google: verify Google ID token, issue session
+                         - POST /sync/push, GET /sync/pull
+                         - DELETE /account
+                                                │
+                                         Cloudflare D1 (SQLite)
+                                         users, sessions, records
+
+   WebTimerAlerts (browser / PWA)          NativeTimerAlerts (Capacitor)
+   GitHub Pages                            Android APK/AAB, iOS app
 ```
 
-The platform is detected once at startup (`Capacitor.isNativePlatform()`) and the matching `TimerAlerts` implementation is injected. No other code checks the platform.
+The platform is detected once at startup (`Capacitor.isNativePlatform()`) and the matching `TimerAlerts` implementation is injected. No other code checks the platform, except the sign-in plugin setup.
 
 ### 6.2 Tech stack
 
@@ -204,6 +237,11 @@ The platform is detected once at startup (`Capacitor.isNativePlatform()`) and th
 | Routing | React Router (hash router) | Avoids 404s on GitHub Pages, works in Capacitor |
 | Tests | Vitest, React Testing Library, Playwright | |
 | Web hosting | GitHub Pages via GitHub Actions | Free, HTTPS (required for service workers) |
+| Sign-in | `@capgo/capacitor-social-login` (Google) | One API for web, Android (Credential Manager), and iOS. Returns a Google ID token |
+| API | Cloudflare Workers, TypeScript | Small HTTP API close to users, generous free plan |
+| Server database | Cloudflare D1 (SQLite) | Managed SQLite. `batch()` runs many statements as one transaction |
+| Token verification | `jose` | Verifies Google ID tokens against Google's published keys, runs on Workers |
+| Server tooling | `wrangler`, `@cloudflare/vitest-pool-workers` | Local dev with a local D1, migrations, deploy, and tests inside the Workers runtime |
 
 **IndexedDB on mobile:** iOS can clear web view storage under storage pressure. If this becomes a problem, move the repository layer to `@capacitor-community/sqlite` on native. The repository interface keeps that change local to `db/`.
 
@@ -211,42 +249,47 @@ The platform is detected once at startup (`Capacitor.isNativePlatform()`) and th
 
 Times of day are **minutes since midnight** (0 to 1440). Dates are local **`YYYY-MM-DD` strings**. Timer timestamps are **epoch milliseconds**.
 
+Every synced record also has `updatedAt: number` (epoch ms, set on every local write) for last-write-wins. Deleted records are removed from their table and remembered in a local `tombstones` store (6.11).
+
 ```ts
 interface Label {
-  id: string;              // UUID
+  id: string;              // derived from the name: "lbl:" + lower-cased name (FR-11.6)
   name: string;            // unique, case-insensitive
   color: string;           // hex
+  updatedAt: number;
 }
 
 interface Routine {
-  id: string;              // v1: one fixed routine
+  id: string;              // v1: one fixed routine, id "default"
   name: string;
-  updatedAt: string;
+  updatedAt: number;
 }
 
 interface RoutineTask {
-  id: string;
+  id: string;              // UUID
   routineId: string;
   labelId: string;
   startMin: number;        // 0..1439
   endMin: number;          // startMin < endMin <= 1440
+  updatedAt: number;
 }
 
 interface DayPlan {
   date: string;            // "YYYY-MM-DD", primary key
   routineId: string;
-  appliedAt: string;
+  appliedAt: number;
   edited: boolean;         // true once a day task is changed by hand (FR-4)
+  updatedAt: number;
 }
 
 interface DayTask {
-  id: string;
+  id: string;              // from the routine: date + ":" + routineTaskId (FR-11.6). Added by hand: UUID
   date: string;
   labelId: string;
   startMin: number;
   endMin: number;
   sourceRoutineTaskId: string | null;   // null if added by hand
-  updatedAt: string;
+  updatedAt: number;
 }
 
 interface FocusSession {
@@ -257,6 +300,7 @@ interface FocusSession {
   startedAt: number;       // epoch ms
   endedAt: number;         // epoch ms
   focusSec: number;        // endedAt - startedAt minus paused time
+  updatedAt: number;
 }
 
 interface Goal {
@@ -265,6 +309,7 @@ interface Goal {
   targetMin: number;
   startDate: string;       // inclusive
   endDate: string;         // inclusive
+  updatedAt: number;
 }
 
 interface TimerSettings {
@@ -272,9 +317,16 @@ interface TimerSettings {
   shortBreakMin: number;            // default 5
   longBreakMin: number;             // default 15
   sessionsBeforeLongBreak: number;  // default 4
+  updatedAt: number;                // stored as a synced record with id "timer"
 }
 
-// Singleton. Present only while a timer is active.
+// Device-local, not synced.
+interface PendingChange { kind: RecordKind; id: string; updatedAt: number; deleted: boolean }
+interface Tombstone     { kind: RecordKind; id: string; updatedAt: number }
+interface SyncState     { lastRev: number; lastSyncedAt: number | null; lastError: string | null }
+type RecordKind = 'label' | 'routine' | 'routineTask' | 'dayPlan' | 'dayTask' | 'focusSession' | 'goal' | 'settings';
+
+// Singleton. Present only while a timer is active. Device-local, not synced.
 interface ActiveTimer {
   dayTaskId: string;
   phase: 'focus' | 'shortBreak' | 'longBreak' | 'ready';  // ready = break over, waiting for the user
@@ -292,7 +344,7 @@ interface ActiveTimer {
 
 | Store | Key | Indexes |
 |---|---|---|
-| `labels` | `id` | `name` (unique) |
+| `labels` | `id` | `name` |
 | `routines` | `id` | |
 | `routineTasks` | `id` | `routineId` |
 | `dayPlans` | `date` | |
@@ -301,8 +353,15 @@ interface ActiveTimer {
 | `goals` | `id` | `labelId` |
 | `settings` | key | |
 | `activeTimer` | key | |
+| `pendingChanges` | `[kind+id]` | |
+| `tombstones` | `[kind+id]` | |
+| `syncState` | key | |
+
+**One local database per account.** The IndexedDB database is named `time-tracker-<userId>`. Signing out deletes it (FR-10.6), and a different account on the same device opens its own database (FR-10.8). The session token and user profile are stored in a small separate database, `time-tracker-auth`.
 
 **Why day tasks are copies of routine tasks:** past days must keep the schedule they actually had, so routine edits don't change past stats (FR-1.3), and single-day edits don't change the routine (FR-4).
+
+**Why some IDs are derived instead of random (FR-11.6):** two offline devices that apply the routine to the same day, or create the same label, must produce the same records. Otherwise sync would merge them into duplicates. Day tasks copied from the routine use `date:routineTaskId`, and labels use their lower-cased name. Labels cannot be renamed in v1, so a name-based ID is stable. Day plans already use the date as their key.
 
 **Why focus is stored as sessions, not a running total:** sessions keep an audit trail with timestamps, allow progress over 100% with no special case, and make goal stats a sum over one index.
 
@@ -359,7 +418,7 @@ interface TimerAlerts {
 
 ### 6.7 Key flows
 
-**Apply routine (FR-3):** in one Dexie transaction, delete existing day tasks and their focus sessions for confirmed dates, write `DayPlan` rows, and copy each routine task into a day task.
+**Apply routine (FR-3):** in one Dexie transaction, delete existing day tasks and their focus sessions for confirmed dates, write `DayPlan` rows, and copy each routine task into a day task with ID `date:routineTaskId`. Deletes and new rows are recorded as pending changes in the same transaction.
 
 **Goal stats (FR-9):** for each goal, query `focusSessions` and `dayTasks` by `[labelId+date]` between `[labelId, startDate]` and `[labelId, endDate]`:
 
@@ -392,7 +451,8 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 | **Apply** | Pick a date or range and apply the routine. |
 | **Goals** | Create, edit, delete goals. |
 | **Statistics** | Goal cards, today's progress, 7-day chart. |
-| **Settings** | Timer durations, notification permission status, battery instructions (Android), export/import. |
+| **Sign in** | Shown until the user signs in. App name and a **Sign in with Google** button. |
+| **Settings** | Timer durations, account (email, sign out, delete account), sync status and **Sync now**. |
 
 ### 6.9 Project structure
 
@@ -412,7 +472,10 @@ src/
   platform/
     alerts/         TimerAlerts interface, web and native implementations
   db/               Dexie schema, repositories, migrations
+  auth/             Google sign-in, session storage, sign-in screen
+  sync/             sync engine, API client
   store/            Zustand stores
+server/             Cloudflare Worker: auth, sync, D1 migrations, tests
 public/             manifest, icons, alert sound
 android/            Capacitor Android project (generated)
 ios/                Capacitor iOS project (generated)
@@ -422,9 +485,105 @@ ios/                Capacitor iOS project (generated)
 
 ### 6.10 Build and release
 
-- **Web:** GitHub Actions builds with Vite and deploys to GitHub Pages.
+- **Web:** GitHub Actions builds with Vite and deploys to GitHub Pages. The API URL and Google client ID are build-time variables (`VITE_API_URL`, `VITE_GOOGLE_WEB_CLIENT_ID`).
+- **Server:** `wrangler d1 migrations apply` then `wrangler deploy` from `server/`. Configuration (allowed origins, Google client IDs) is in `wrangler.jsonc` vars. No secrets are needed, because the server only verifies Google's public signatures.
 - **Android:** `npx cap sync android`, then build an APK or AAB with Gradle. Can be done on Linux.
 - **iOS:** needs Xcode on a Mac (or a macOS CI runner) and an Apple Developer account to install on devices or publish.
+
+### 6.11 Sync
+
+**Server storage.** The server stores every synced record as JSON in one generic table, so changing the app's record shape does not need a server migration:
+
+```sql
+CREATE TABLE users (
+  id          TEXT PRIMARY KEY,           -- UUID
+  google_sub  TEXT NOT NULL UNIQUE,       -- stable Google account ID
+  email       TEXT NOT NULL,
+  name        TEXT,
+  rev         INTEGER NOT NULL DEFAULT 0, -- per-user change counter
+  created_at  INTEGER NOT NULL
+);
+CREATE TABLE sessions (
+  token_hash   TEXT PRIMARY KEY,          -- SHA-256 of the session token
+  user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at   INTEGER NOT NULL,
+  expires_at   INTEGER NOT NULL,          -- extended on use, 90 days
+  last_used_at INTEGER NOT NULL
+);
+CREATE TABLE records (
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL,
+  id         TEXT NOT NULL,
+  data       TEXT,                        -- JSON; NULL for tombstones
+  updated_at INTEGER NOT NULL,            -- client epoch ms, for last write wins
+  deleted    INTEGER NOT NULL DEFAULT 0,
+  rev        INTEGER NOT NULL,            -- user's rev when this version was stored
+  PRIMARY KEY (user_id, kind, id)
+);
+CREATE INDEX records_by_rev ON records (user_id, rev);
+```
+
+**API.** All endpoints except sign-in need `Authorization: Bearer <session token>`.
+
+| Endpoint | Body / query | Result |
+|---|---|---|
+| `POST /auth/google` | `{ idToken }` | Verifies the token, creates the user on first sign-in, returns `{ token, user: { id, email, name } }` |
+| `POST /auth/logout` | | Deletes the session |
+| `GET /me` | | `{ user }`. Used to check the session |
+| `POST /sync/push` | `{ changes: [{ kind, id, updatedAt, deleted, data }] }`, at most 200 | `{ results: [{ kind, id, applied }], rev }` |
+| `GET /sync/pull` | `?since=<rev>&limit=<n>` (n at most 500) | `{ changes: [...], rev, hasMore }`, ordered by rev |
+| `DELETE /account` | | Deletes the user, sessions, and records |
+
+**Push.** For each change, in one D1 `batch()` (a single transaction):
+1. `UPDATE users SET rev = rev + 1` for the user.
+2. Upsert the record with the new rev, but only if `updatedAt` is newer than the stored one: `INSERT ... ON CONFLICT (user_id, kind, id) DO UPDATE ... WHERE excluded.updated_at > records.updated_at`.
+
+An older change is ignored, and the client learns the newer version on its next pull. `updatedAt` values more than 5 minutes in the future (by server clock) are clamped to server time plus 5 minutes, so one device with a wrong clock cannot win every conflict forever.
+
+**Pull.** Returns records with `rev > since`, oldest first. The client stores the highest rev it has applied as `lastRev`.
+
+**Client sync loop.** Runs one at a time:
+1. **Push:** send pending changes in batches of 200. A pending change is read from the record's current local value, or sent as a tombstone if the record is gone. After the server accepts a batch, remove each pending change whose `updatedAt` has not changed since it was read.
+2. **Pull:** request changes since `lastRev` until `hasMore` is false. For each change, compare with the local copy (or the local tombstone):
+   - If a pending local change for the same record is newer, keep the local one.
+   - Otherwise, if the remote `updatedAt` is newer than the local record or tombstone, apply it: write the record, or delete it and store a tombstone.
+3. Save `lastRev`, `lastSyncedAt`, and clear `lastError`. On failure, save the error and retry later with backoff (30 s, doubling up to 5 min).
+
+Remote changes are applied with the same Dexie transaction rules as local writes, but without creating pending changes.
+
+**Recording changes.** Every repository write sets `updatedAt = Date.now()` and writes a `pendingChanges` row in the same Dexie transaction. Every delete removes the row, writes a tombstone, and writes a pending change with `deleted: true`. Cascading deletes (a day task's focus sessions) record a tombstone for each removed record.
+
+**What is not synced:** the active timer, the sync state, pending changes, and tombstones. Two devices can run timers at the same time. Each device's finished focus sessions sync normally.
+
+**Known limits:**
+- Validation rules (section 7), such as no overlapping tasks, are checked on the device that makes the change. Two offline devices can create tasks that overlap after sync. The app shows them as they are.
+- Last write wins uses device clocks. A device with a clock several minutes off can lose or win a conflict it should not. This is acceptable for one person's own devices.
+- Tombstones are kept forever on the server in v1. They are small.
+
+### 6.12 Sign-in and sessions
+
+1. The app calls `SocialLogin.login({ provider: 'google' })` and gets a Google ID token.
+2. It sends the token to `POST /auth/google`.
+3. The Worker verifies it with `jose` against Google's keys (`https://www.googleapis.com/oauth2/v3/certs`):
+   - signature valid,
+   - `iss` is `accounts.google.com` or `https://accounts.google.com`,
+   - `aud` is one of the app's Google client IDs (web, and iOS),
+   - `exp` has not passed.
+4. The user is identified by `sub`, not email, because email can change. The email and name are stored for display only.
+5. The Worker creates a session: 32 random bytes, returned once to the app, stored as a SHA-256 hash with a 90-day expiry that is extended on use.
+6. The app stores the session token and profile in the `time-tracker-auth` database and opens `time-tracker-<userId>`.
+
+The app sends the token as a Bearer header, not a cookie. This works across origins (GitHub Pages, `workers.dev`, and the Capacitor web views) without cross-site cookie rules or CSRF protection. A `401` response means the session ended: the app keeps local data and shows the sign-in screen for the same account before syncing again (FR-10.4).
+
+**CORS.** The Worker allows only the configured origins: the GitHub Pages origin, `http://localhost:5173` for development, `https://localhost` (Capacitor Android), and `capacitor://localhost` (Capacitor iOS).
+
+**Google Cloud setup (done once by the developer):**
+- OAuth consent screen with the `openid`, `email`, and `profile` scopes.
+- A **Web** client ID, with the GitHub Pages origin and `http://localhost:5173` as authorized JavaScript origins. Used on the web and as the server audience on Android.
+- An **Android** client ID for package `com.earykap.timetracker` with the SHA-1 of each signing key (debug, release, Play signing).
+- An **iOS** client ID for the iOS bundle ID.
+
+**Request limits:** request bodies over 1 MB are rejected. Each record's `data` must be at most 64 KB, `kind` must be one of the record kinds, and `id` at most 200 characters.
 
 ## 7. Validation rules
 
@@ -441,8 +600,10 @@ ios/                Capacitor iOS project (generated)
 ## 8. Testing
 
 - **Unit (`domain/`):** timer remaining-time maths, pause/resume, reconciliation when the app was closed during focus, during break, and across both; long-break counting; goal stats edge cases (goal not started, ended, last day, over-completion, nothing scheduled in range, days with no plan in the middle of the range, scheduled time added or removed after the goal was created).
+- **Sync (`src/sync`):** pending changes recorded in the same transaction as writes; push removes only unchanged pending changes; pull applies newer remote changes, ignores older ones, respects local tombstones and newer pending changes; two simulated devices converge after applying the routine to the same day.
+- **Server (`server/`, in the Workers runtime with a local D1):** ID token checks (bad signature, wrong `aud`, wrong `iss`, expired) using a test key set; session expiry and logout; push last-write-wins and future-timestamp clamping; pull paging by rev; one user cannot read or write another user's records; account deletion removes everything; CORS allows only configured origins.
 - **Component:** timer controls, task switch confirmation, day editor overlap errors.
-- **End-to-end (Playwright, web):** create routine, apply to a week, run a short focus session with a 1-minute setting, check the Statistics screen. Repeat with the network off.
+- **End-to-end (Playwright, web):** create routine, apply to a week, run a short focus session with a 1-minute setting, check the Statistics screen. Repeat with the network off. Run two browser profiles against a local Worker and check that changes made in one appear in the other.
 - **Manual on real devices (required before release):**
   - Android: start a 25-minute timer, lock the screen, and confirm the alert rings on time. Repeat with the device forced into Doze (`adb shell dumpsys deviceidle force-idle`), with the app swiped away, and on at least one Xiaomi or Samsung phone.
   - iOS: same, with the app swiped away, in a Focus mode, and in silent mode.
@@ -451,7 +612,8 @@ ios/                Capacitor iOS project (generated)
 
 - Server push for web reminders (Cloudflare Worker + Durable Object alarm), if browser alerts prove insufficient.
 - iOS AlarmKit (iOS 26+) so alerts ring through silent mode.
-- Sync between devices, which needs accounts and conflict handling. Every record already has a UUID, and writes go through the repository layer.
+- Pruning old tombstones on the server.
+- Real-time sync (for example, WebSockets through a Durable Object per user).
 
 ## 10. Decisions
 
@@ -461,5 +623,10 @@ ios/                Capacitor iOS project (generated)
 | Break auto-start | The break starts automatically when focus ends. The next focus waits for the user to tap start (FR-5.7). |
 | Expected pace | Based on scheduled hours for the label, with a calendar-day fallback when nothing is scheduled (FR-9, FR-9.4). |
 | Timer across midnight | Credited in full to the day the session started (FR-5.12). |
+| Backup and moving data between devices | Cloud sync replaces the planned JSON export/import (FR-11). |
+| Backend | Cloudflare Workers with D1 (SQLite), one database with a `user_id` on every row (6.11). |
+| Sign-in | Google only. The app cannot be used without an account (FR-10.1). |
+| Conflicts | Last write wins per record, by device clock, with future timestamps clamped (6.11). |
+| Data saved before accounts existed | Not migrated. The app was not released, so the old local database is left unused (6.3). |
 
 No open questions remain.
