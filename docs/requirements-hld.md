@@ -595,8 +595,6 @@ The app sends the token as a Bearer header, not a cookie. This works across orig
 - An **Android** client ID for package `com.earykap.timetracker` with the SHA-1 of each signing key (debug, release, Play signing).
 - An **iOS** client ID for the iOS bundle ID.
 
-**Development sign-in.** For local testing without Google, `POST /auth/dev` with `{ email }` signs in as a user whose `google_sub` is `dev:<email>`. The Worker serves it only when `DEV_SIGN_IN` is `"true"`, which only the local `npm run dev` script sets; a deployed Worker answers `404`. The app shows the email field only in Vite dev builds (`import.meta.env.DEV`), so production bundles don't contain it.
-
 **Request limits:** request bodies over 1 MB are rejected. Each record's `data` must be at most 64 KB, `kind` must be one of the record kinds, and `id` at most 200 characters.
 
 ## 7. Validation rules

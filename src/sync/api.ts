@@ -49,11 +49,6 @@ async function request<T>(method: string, path: string, token: string | null, bo
 
 export const api = {
   signIn: (idToken: string) => request<{ token: string; user: AuthUser }>('POST', '/auth/google', null, { idToken }),
-  /** Local development only; the Worker answers 404 unless it runs with DEV_SIGN_IN (server/src/env.ts). */
-  devSignIn: (email: string) =>
-    import.meta.env.DEV
-      ? request<{ token: string; user: AuthUser }>('POST', '/auth/dev', null, { email })
-      : Promise.reject(new Error('Development sign-in is not in production builds')),
   signOut: (token: string) => request<void>('POST', '/auth/logout', token),
   me: (token: string) => request<{ user: AuthUser }>('GET', '/me', token),
   deleteAccount: (token: string) => request<void>('DELETE', '/account', token),

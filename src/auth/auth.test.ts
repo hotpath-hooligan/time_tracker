@@ -6,7 +6,6 @@ import { userDbName } from '../db/schema';
 // The network, sync loop, timer and Google plugin are replaced; the databases are real (fake-indexeddb).
 const apiMock = vi.hoisted(() => ({
   signIn: vi.fn(),
-  devSignIn: vi.fn(),
   signOut: vi.fn(),
   me: vi.fn(),
   deleteAccount: vi.fn(),
@@ -48,7 +47,6 @@ beforeEach(async () => {
   useAuth.setState({ status: 'loading' });
   vi.clearAllMocks();
   apiMock.signOut.mockResolvedValue(undefined);
-  apiMock.devSignIn.mockResolvedValue({ token: 'token-ana', user: ana });
   apiMock.signIn.mockResolvedValue({ token: 'token-ana', user: ana });
 });
 
@@ -61,7 +59,7 @@ describe('auth', () => {
 
   it('signs in, opens the account database, and starts sync', async () => {
     await bootAuth();
-    await signIn({ kind: 'google' });
+    await signIn();
 
     expect(apiMock.signIn).toHaveBeenCalledWith('google-id-token');
     expect(signedInSession()).toMatchObject({ token: 'token-ana', user: ana, expired: false });
@@ -72,7 +70,7 @@ describe('auth', () => {
   });
 
   it('opens the stored account at startup without the network (FR-10.3)', async () => {
-    await signIn({ kind: 'dev', email: ana.email });
+    await signIn();
     useAuth.setState({ status: 'loading' });
     vi.clearAllMocks();
 
@@ -86,14 +84,14 @@ describe('auth', () => {
 
   it('reports a network failure on sign-in in plain words', async () => {
     apiMock.signIn.mockRejectedValue(new NetworkError('Failed to fetch'));
-    await expect(signIn({ kind: 'google' })).rejects.toThrow("Can't reach the server");
+    await expect(signIn()).rejects.toThrow("Can't reach the server");
     expect(useAuth.getState().status).toBe('loading');
     expect(hasCurrentDb()).toBe(false);
   });
 
   describe('when the session expires (FR-10.4)', () => {
     beforeEach(async () => {
-      await signIn({ kind: 'google' });
+      await signIn();
       await repos.labels.create('learn_french', '#4f46e5');
       lastOnAuthExpired()();
       await vi.waitFor(() => expect(signedInSession().expired).toBe(true));
@@ -114,7 +112,7 @@ describe('auth', () => {
       apiMock.signIn.mockResolvedValue({ token: 'token-ana-2', user: ana });
       syncMock.startSync.mockClear();
 
-      await signIn({ kind: 'google' });
+      await signIn();
 
       expect(signedInSession()).toMatchObject({ token: 'token-ana-2', expired: false });
       expect(syncMock.startSync).toHaveBeenCalledWith(expect.objectContaining({ token: 'token-ana-2' }));
@@ -124,7 +122,7 @@ describe('auth', () => {
     it('refuses a different account, ending its new server session, and keeps local data', async () => {
       apiMock.signIn.mockResolvedValue({ token: 'token-bo', user: bo });
 
-      await expect(signIn({ kind: 'google' })).rejects.toThrow(/This device has data for ana@example.com/);
+      await expect(signIn()).rejects.toThrow(/This device has data for ana@example.com/);
 
       expect(apiMock.signOut).toHaveBeenCalledWith('token-bo');
       expect(signedInSession()).toMatchObject({ user: ana, expired: true });
@@ -140,7 +138,7 @@ describe('auth', () => {
 
   describe('sign out (FR-10.6)', () => {
     it('counts changes that have not uploaded, after trying to sync', async () => {
-      await signIn({ kind: 'google' });
+      await signIn();
       await repos.labels.create('learn_french', '#4f46e5');
 
       expect(await unsyncedChanges()).toBe(1);
@@ -148,7 +146,7 @@ describe('auth', () => {
     });
 
     it('removes the account data and session from the device', async () => {
-      await signIn({ kind: 'google' });
+      await signIn();
       await repos.labels.create('learn_french', '#4f46e5');
 
       await signOut();
@@ -163,7 +161,7 @@ describe('auth', () => {
     });
 
     it('still signs out when the server cannot be reached', async () => {
-      await signIn({ kind: 'google' });
+      await signIn();
       apiMock.signOut.mockRejectedValue(new NetworkError('offline'));
 
       await signOut();
@@ -173,12 +171,12 @@ describe('auth', () => {
     });
 
     it('then a different account sees only its own data (FR-10.8)', async () => {
-      await signIn({ kind: 'google' });
+      await signIn();
       await repos.labels.create('learn_french', '#4f46e5');
       await signOut();
 
       apiMock.signIn.mockResolvedValue({ token: 'token-bo', user: bo });
-      await signIn({ kind: 'google' });
+      await signIn();
 
       expect(currentDb().name).toBe(userDbName(bo.id));
       expect(await repos.labels.list()).toEqual([]);
@@ -187,7 +185,7 @@ describe('auth', () => {
 
   describe('delete account (FR-10.7)', () => {
     it('deletes on the server, then removes the local data', async () => {
-      await signIn({ kind: 'google' });
+      await signIn();
       apiMock.deleteAccount.mockResolvedValue(undefined);
 
       await deleteAccount();
@@ -198,7 +196,7 @@ describe('auth', () => {
     });
 
     it('keeps everything when the server cannot be reached', async () => {
-      await signIn({ kind: 'google' });
+      await signIn();
       await repos.labels.create('learn_french', '#4f46e5');
       apiMock.deleteAccount.mockRejectedValue(new NetworkError('offline'));
 
@@ -209,7 +207,7 @@ describe('auth', () => {
     });
 
     it('marks the session expired when the server rejects it', async () => {
-      await signIn({ kind: 'google' });
+      await signIn();
       apiMock.deleteAccount.mockRejectedValue(new AuthExpiredError('Session ended'));
 
       await expect(deleteAccount()).rejects.toThrow(/Sign in again/);
@@ -219,7 +217,7 @@ describe('auth', () => {
     });
 
     it('shows the server error message', async () => {
-      await signIn({ kind: 'google' });
+      await signIn();
       apiMock.deleteAccount.mockRejectedValue(new ApiError(500, 'Internal error'));
       await expect(deleteAccount()).rejects.toThrow('Could not delete your account: Internal error');
     });

@@ -27,16 +27,14 @@ export async function bootAuth(): Promise<void> {
   else useAuth.setState({ status: 'signedOut' });
 }
 
-export type SignInMethod = { kind: 'google' } | { kind: 'dev'; email: string };
-
 /**
  * FR-10.2. Signs in from the sign-in screen, or again after the session expired (FR-10.4). Signing
  * in again must use the same account: this device holds that account's unsynced changes.
  */
-export async function signIn(method: SignInMethod): Promise<void> {
+export async function signIn(): Promise<void> {
   let result: { token: string; user: AuthUser };
   try {
-    result = method.kind === 'google' ? await api.signIn(await getGoogleIdToken()) : await api.devSignIn(method.email);
+    result = await api.signIn(await getGoogleIdToken());
   } catch (err) {
     throw toAuthError(err, 'Sign-in failed');
   }

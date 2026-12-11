@@ -48,12 +48,12 @@ cd server && npm install && npm run migrate:local && npm run dev   # Worker at h
 npm run dev                                                        # app at http://localhost:5173
 ```
 
-The dev build shows a **Development sign-in** field under the Google button. It signs in by email without Google, so you can try sign-in and sync with no Google setup. It works only against `npm run dev` in `server/` (which sets `DEV_SIGN_IN`). Production builds don't include the field, and a deployed Worker answers `404`.
+Sign-in uses Google only, so set up a Web client ID first (see [Google sign-in setup](#google-sign-in-setup)) and put it in `VITE_GOOGLE_WEB_CLIENT_ID`.
 
-To try sync between two "devices" in one browser, open http://localhost:5173 and http://127.0.0.1:5173 (each origin has its own local database), and allow both origins for that run:
+To try sync between two "devices" in one browser, open http://localhost:5173 and http://127.0.0.1:5173 (each origin has its own local database). Add `http://127.0.0.1:5173` to the Web client's authorized JavaScript origins and redirect URIs in Google Cloud Console, and allow both origins on the Worker for that run:
 
 ```sh
-cd server && npx wrangler dev --var DEV_SIGN_IN:true --var "ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173"
+cd server && npx wrangler dev --var "ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173"
 npm run dev -- --host 127.0.0.1
 ```
 
