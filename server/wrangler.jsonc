@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "time-tracker-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-15",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "time-tracker",
+      // Replace with the id printed by `npx wrangler d1 create time-tracker` before deploying.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // Comma-separated. Capacitor web views use https://localhost (Android) and capacitor://localhost (iOS).
+    "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:4173,https://localhost,capacitor://localhost",
+    // Comma-separated Google OAuth client IDs accepted as the ID token audience (web, and iOS).
+    "GOOGLE_CLIENT_IDS": ""
+  }
+}

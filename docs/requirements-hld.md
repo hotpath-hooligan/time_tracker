@@ -530,7 +530,7 @@ CREATE INDEX records_by_rev ON records (user_id, rev);
 | `POST /auth/google` | `{ idToken }` | Verifies the token, creates the user on first sign-in, returns `{ token, user: { id, email, name } }` |
 | `POST /auth/logout` | | Deletes the session |
 | `GET /me` | | `{ user }`. Used to check the session |
-| `POST /sync/push` | `{ changes: [{ kind, id, updatedAt, deleted, data }] }`, at most 200 | `{ results: [{ kind, id, applied }], rev }` |
+| `POST /sync/push` | `{ changes: [{ kind, id, updatedAt, deleted, data }] }`, at most 200 | `{ results: [{ kind, id, applied, current? }], rev }`. `current` is the stored copy when a change was rejected |
 | `GET /sync/pull` | `?since=<rev>&limit=<n>` (n at most 500) | `{ changes: [...], rev, hasMore }`, ordered by rev |
 | `DELETE /account` | | Deletes the user, sessions, and records |
 
@@ -538,13 +538,14 @@ CREATE INDEX records_by_rev ON records (user_id, rev);
 1. `UPDATE users SET rev = rev + 1` for the user.
 2. Upsert the record with the new rev, but only if `updatedAt` is newer than the stored one: `INSERT ... ON CONFLICT (user_id, kind, id) DO UPDATE ... WHERE excluded.updated_at > records.updated_at`.
 
-An older change is ignored, and the client learns the newer version on its next pull. `updatedAt` values more than 5 minutes in the future (by server clock) are clamped to server time plus 5 minutes, so one device with a wrong clock cannot win every conflict forever.
+An older change is not stored. The response includes the stored copy (`current`), and the client applies it immediately. Waiting for the next pull is not enough: if the device's clock went backwards, it may already have pulled past that record's rev and would never see it again. `updatedAt` values more than 5 minutes in the future (by server clock) are clamped to server time plus 5 minutes, so one device with a wrong clock cannot win every conflict forever.
 
 **Pull.** Returns records with `rev > since`, oldest first. The client stores the highest rev it has applied as `lastRev`.
 
 **Client sync loop.** Runs one at a time:
 1. **Push:** send pending changes in batches of 200. A pending change is read from the record's current local value, or sent as a tombstone if the record is gone. After the server accepts a batch, remove each pending change whose `updatedAt` has not changed since it was read.
 2. **Pull:** request changes since `lastRev` until `hasMore` is false. For each change, compare with the local copy (or the local tombstone):
+   - For push results with `current`, apply `current` the same way as a pulled change.
    - If a pending local change for the same record is newer, keep the local one.
    - Otherwise, if the remote `updatedAt` is newer than the local record or tombstone, apply it: write the record, or delete it and store a tombstone.
 3. Save `lastRev`, `lastSyncedAt`, and clear `lastError`. On failure, save the error and retry later with backoff (30 s, doubling up to 5 min).
