@@ -4,6 +4,11 @@ export interface Env {
   ALLOWED_ORIGINS: string;
   /** Comma-separated Google OAuth client IDs accepted as the ID token audience. */
   GOOGLE_CLIENT_IDS: string;
+  /**
+   * "true" enables POST /auth/dev, which signs in by email with no Google check. Only the local
+   * `npm run dev` script sets it (`--var DEV_SIGN_IN:true`); it must never be set on a deployed Worker.
+   */
+  DEV_SIGN_IN?: string;
 }
 
 export const list = (value: string | undefined): string[] =>

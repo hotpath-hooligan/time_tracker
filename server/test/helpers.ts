@@ -54,7 +54,7 @@ export async function googleToken(opts: TokenOptions = {}): Promise<string> {
 export async function call(
   method: string,
   path: string,
-  init: { token?: string; body?: unknown; origin?: string | null } = {},
+  init: { token?: string; body?: unknown; origin?: string | null; env?: Partial<Env> } = {},
 ): Promise<Response> {
   const headers = new Headers({ 'Content-Type': 'application/json' });
   const origin = init.origin === undefined ? ORIGIN : init.origin;
@@ -65,7 +65,7 @@ export async function call(
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
-  return handle(request, testEnv());
+  return handle(request, { ...testEnv(), ...init.env });
 }
 
 /** Signs in a Google user and returns the session token. */

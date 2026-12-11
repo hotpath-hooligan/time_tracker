@@ -98,3 +98,40 @@ it('returns 404 for unknown routes', async () => {
   const token = await signIn();
   expect((await call('GET', '/nope', { token })).status).toBe(404);
 });
+
+describe('POST /auth/dev (local development only)', () => {
+  const devEnv = { DEV_SIGN_IN: 'true' };
+
+  it('does not exist unless DEV_SIGN_IN is "true"', async () => {
+    const body = { email: 'ana@example.com' };
+    expect((await call('POST', '/auth/dev', { body })).status).toBe(404);
+    expect((await call('POST', '/auth/dev', { body, env: { DEV_SIGN_IN: '1' } })).status).toBe(404);
+  });
+
+  it('signs in by email and returns the same account each time', async () => {
+    const first = await call('POST', '/auth/dev', { body: { email: 'Ana@Example.com' }, env: devEnv });
+    expect(first.status).toBe(200);
+    const a = (await first.json()) as { token: string; user: { id: string; email: string } };
+    expect(a.user.email).toBe('ana@example.com');
+    expect((await call('GET', '/me', { token: a.token })).status).toBe(200);
+
+    const again = (await (await call('POST', '/auth/dev', { body: { email: 'ana@example.com' }, env: devEnv })).json()) as {
+      user: { id: string };
+    };
+    expect(again.user.id).toBe(a.user.id);
+  });
+
+  it('keeps dev accounts separate from Google accounts with the same email', async () => {
+    const google = await signIn('google-sub-ana', 'ana@example.com');
+    const googleUser = ((await (await call('GET', '/me', { token: google })).json()) as { user: { id: string } }).user;
+    const dev = (await (await call('POST', '/auth/dev', { body: { email: 'ana@example.com' }, env: devEnv })).json()) as {
+      user: { id: string };
+    };
+    expect(dev.user.id).not.toBe(googleUser.id);
+  });
+
+  it('rejects a missing or invalid email', async () => {
+    expect((await call('POST', '/auth/dev', { body: {}, env: devEnv })).status).toBe(400);
+    expect((await call('POST', '/auth/dev', { body: { email: 'not an email' }, env: devEnv })).status).toBe(400);
+  });
+});

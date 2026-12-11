@@ -51,6 +51,17 @@ async function route(request: Request, env: Env, deps: Deps, now: number): Promi
     return json({ token, user });
   }
 
+  // Local development only: sign in by email without Google (see Env.DEV_SIGN_IN).
+  if (key === 'POST /auth/dev' && env.DEV_SIGN_IN === 'true') {
+    const body = await readJson(request);
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    if (!/^[^\s@]+@[^\s@]+$/.test(email) || email.length > 200) throw new HttpError(400, 'A valid `email` is required');
+    // The "dev:" prefix keeps these apart from Google subs, which are numeric.
+    const user = await upsertUser(env, { sub: `dev:${email}`, email, name: null }, now);
+    const token = await createSession(env, user.id, now);
+    return json({ token, user });
+  }
+
   // Everything below needs a session.
   if (!['POST /auth/logout', 'GET /me', 'POST /sync/push', 'GET /sync/pull', 'DELETE /account'].includes(key)) {
     throw new HttpError(404, 'Not found');
