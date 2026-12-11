@@ -98,6 +98,19 @@ npx cap open android    # opens Android Studio; run on a device from there
 
 On the phone, allow notifications and **Alarms & reminders** (exact alarms) when asked. Without exact alarms, timer alerts can be minutes late when the screen is off. On Xiaomi, Oppo, Vivo, and some Samsung phones, also turn off battery optimisation for the app.
 
+### Releases and updates (Obtainium)
+
+`.github/workflows/android-release.yml` builds a signed release APK on every push to `main` that changes the app (not `server/`, `docs/` or Markdown), and publishes it as a GitHub release tagged `v1.0.<run number>`. The run number is also the `versionCode`, so each release installs over the previous one. To update the phone automatically, install [Obtainium](https://github.com/ImranR98/Obtainium) and add the repository URL as an app.
+
+Signing uses a release key, not the debug key. It needs two repository secrets (**Secrets and variables → Actions → Secrets**):
+
+- `ANDROID_KEYSTORE_BASE64`: the keystore file, base64-encoded (`base64 -w0 release.jks`)
+- `ANDROID_KEYSTORE_PASSWORD`: its password (the key uses the same password; alias `timetracker`)
+
+For a signed release build on your own machine, create `android/keystore.properties` (git-ignored) with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`, then run `./gradlew assembleRelease` in `android/`. **Back up the keystore and its password.** Android only installs an update signed with the same key, so if the key is lost, every phone has to uninstall the app and reinstall it.
+
+The release key has its own SHA-1, so Google sign-in needs a second Android OAuth client with it (see [Google sign-in setup](#google-sign-in-setup)).
+
 ## iOS
 
 Not added yet. On a Mac: `npm install @capacitor/ios && npx cap add ios && npx cap open ios`.
