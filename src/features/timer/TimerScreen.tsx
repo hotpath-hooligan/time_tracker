@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { timer } from '../../app/timerService';
 import { repos } from '../../db/repositories';
@@ -19,6 +19,9 @@ function currentTask(tasks: DayTask[]): DayTask | undefined {
   const nowMin = d.getHours() * 60 + d.getMinutes();
   return tasks.find((t) => nowMin >= t.startMin && nowMin < t.endMin);
 }
+
+const DIAL_R = 45;
+const DIAL_LEN = 2 * Math.PI * DIAL_R;
 
 export function TimerScreen() {
   const today = useToday();
@@ -90,6 +93,9 @@ export function TimerScreen() {
   const phase = isActiveTask ? t!.phase : null;
   const paused = isActiveTask && t!.pausedAt !== null;
   const countdownMs = isActiveTask && phase !== 'ready' ? view.remainingMs : settings.focusMin * 60_000;
+  // How much of the current phase has passed, for the ring.
+  const elapsedFraction =
+    isActiveTask && phase !== 'ready' ? Math.min(1, Math.max(0, 1 - view.remainingMs / (t!.phaseLengthSec * 1000))) : 0;
 
   return (
     <section className="timer-screen">
@@ -106,7 +112,18 @@ export function TimerScreen() {
         </select>
       </label>
 
-      <div className={`dial phase-${phase ?? 'idle'}`} style={{ borderColor: label?.color }}>
+      <div className={`dial phase-${phase ?? 'idle'}`} style={{ '--c': label?.color ?? 'var(--accent)' } as CSSProperties}>
+        <svg className="dial-ring" viewBox="0 0 100 100" aria-hidden>
+          <circle className="dial-track" cx="50" cy="50" r={DIAL_R} />
+          <circle
+            className="dial-fill"
+            cx="50"
+            cy="50"
+            r={DIAL_R}
+            strokeDasharray={DIAL_LEN}
+            strokeDashoffset={DIAL_LEN * (1 - elapsedFraction)}
+          />
+        </svg>
         <span className="phase">{phase ? PHASE_LABEL[phase] : 'Ready to focus'}</span>
         <span className="countdown" role="timer" aria-live="off">
           {formatCountdown(countdownMs)}

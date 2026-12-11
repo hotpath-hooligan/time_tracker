@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { repos } from '../../db/repositories';
 import { formatDuration } from '../../domain/time';
 import type { Goal, ISODate, Label } from '../../domain/types';
@@ -63,7 +63,7 @@ function GoalRow({ goal, label, today, onClick }: { goal: Goal; label?: Label; t
   const pace = stats ? paceText(goal, stats, today) : null;
 
   return (
-    <li className="task-row">
+    <li className="task-row" style={{ '--c': label?.color ?? '#9ca3af' } as CSSProperties}>
       <button type="button" className="task-button" onClick={onClick}>
         <span className="swatch" style={{ background: label?.color ?? '#9ca3af' }} aria-hidden />
         <span className="task-main">

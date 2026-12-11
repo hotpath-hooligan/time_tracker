@@ -14,13 +14,14 @@ import { LabelScreen } from '../features/statistics/LabelScreen';
 import { StatisticsScreen } from '../features/statistics/StatisticsScreen';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { TimerBar } from '../features/timer/TimerBar';
+import { GoalsIcon, RoutineIcon, SettingsIcon, StatsIcon, TodayIcon } from '../ui/icons';
 
 const NAV = [
-  { to: '/today', label: 'Today' },
-  { to: '/routine', label: 'Routine' },
-  { to: '/goals', label: 'Goals' },
-  { to: '/statistics', label: 'Statistics' },
-  { to: '/settings', label: 'Settings' },
+  { to: '/today', label: 'Today', icon: <TodayIcon /> },
+  { to: '/routine', label: 'Routine', icon: <RoutineIcon /> },
+  { to: '/goals', label: 'Goals', icon: <GoalsIcon /> },
+  { to: '/statistics', label: 'Stats', icon: <StatsIcon /> },
+  { to: '/settings', label: 'Settings', icon: <SettingsIcon /> },
 ];
 
 export function App() {
@@ -65,7 +66,8 @@ function SignedInApp({ expired }: { expired: boolean }) {
       <nav className="tab-bar" aria-label="Main">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to}>
-            {n.label}
+            {n.icon}
+            <span>{n.label}</span>
           </NavLink>
         ))}
       </nav>
@@ -78,7 +80,7 @@ function SessionEndedBanner() {
   const [open, setOpen] = useState(false);
   // Signing in again clears `expired`, which unmounts this banner and its dialog.
   return (
-    <div className="update-banner" role="status">
+    <div className="update-banner warn" role="status">
       Your session ended. Changes are saved on this device and will sync after you sign in.{' '}
       <button onClick={() => setOpen(true)}>Sign in</button>
       {open && (

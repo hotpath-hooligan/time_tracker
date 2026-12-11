@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { formatHHmm } from '../domain/time';
 import type { Label } from '../domain/types';
 
@@ -18,7 +18,10 @@ export function TaskRow({ startMin, endMin, label, onClick, highlight, dimmed, c
     <>
       <span className="swatch" style={{ background: label?.color ?? '#9ca3af' }} aria-hidden />
       <span className="task-main">
-        <span className="task-label">{label?.name ?? 'Unknown label'}</span>
+        <span className="task-label">
+          {label?.name ?? 'Unknown label'}
+          {highlight && <span className="badge">Now</span>}
+        </span>
         <span className="task-time">
           {formatHHmm(startMin)}–{formatHHmm(endMin)}
         </span>
@@ -28,7 +31,10 @@ export function TaskRow({ startMin, endMin, label, onClick, highlight, dimmed, c
   );
 
   return (
-    <li className={['task-row', highlight && 'now', dimmed && 'dimmed'].filter(Boolean).join(' ')}>
+    <li
+      className={['task-row', highlight && 'now', dimmed && 'dimmed'].filter(Boolean).join(' ')}
+      style={{ '--c': label?.color ?? '#9ca3af' } as CSSProperties}
+    >
       {onClick ? (
         <button type="button" className="task-button" onClick={onClick}>
           {content}

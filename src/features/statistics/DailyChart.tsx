@@ -22,7 +22,7 @@ export default function DailyChart({ rows, color, description }: { rows: DailyRo
           <YAxis tickFormatter={(h: number) => `${h}h`} stroke="var(--muted)" fontSize={11} allowDecimals={false} />
           <Tooltip
             formatter={(v) => (v === null ? '–' : formatDuration(Number(v) * 60))}
-            contentStyle={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 8 }}
+            contentStyle={{ background: 'var(--surface)', boxShadow: 'var(--shadow-lg)', border: '1px solid var(--border)', borderRadius: 8 }}
           />
           <Legend wrapperStyle={{ fontSize: 12 }} formatter={(v) => <span style={{ color: 'var(--muted)' }}>{v}</span>} />
           <Bar dataKey="focusH" name="Focused" fill={color} radius={[3, 3, 0, 0]} />

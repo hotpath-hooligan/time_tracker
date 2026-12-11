@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useLocation } from 'react-router-dom';
 import { repos } from '../../db/repositories';
@@ -18,7 +19,7 @@ export function TimerBar() {
   const label = labels.byId.get(task.labelId);
 
   return (
-    <Link className="timer-bar" to={`/timer?task=${task.id}`} style={{ borderColor: label?.color }}>
+    <Link className="timer-bar" to={`/timer?task=${task.id}`} style={{ '--c': label?.color } as CSSProperties}>
       <span>
         <strong>{label?.name}</strong> · {PHASE_LABEL[t.phase]}
         {t.pausedAt !== null && ' (paused)'}

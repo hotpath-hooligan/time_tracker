@@ -19,10 +19,10 @@ export default function LabelChart({ rows, period }: { rows: ChartRow[]; period:
           <YAxis type="category" dataKey="name" width={96} stroke="var(--muted)" fontSize={12} />
           <Tooltip
             formatter={(v) => formatDuration(Number(v) * 60)}
-            contentStyle={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 8 }}
+            contentStyle={{ background: 'var(--surface)', boxShadow: 'var(--shadow-lg)', border: '1px solid var(--border)', borderRadius: 8 }}
           />
           <Legend wrapperStyle={{ fontSize: 12 }} formatter={(v) => <span style={{ color: 'var(--muted)' }}>{v}</span>} />
-          <Bar dataKey="scheduledH" name="Scheduled" fill="var(--border)" radius={[0, 4, 4, 0]} />
+          <Bar dataKey="scheduledH" name="Scheduled" fill="var(--surface-2)" radius={[0, 4, 4, 0]} />
           <Bar dataKey="focusH" name="Focused" radius={[0, 4, 4, 0]} fill="var(--accent)">
             {rows.map((r) => (
               <Cell key={r.name} fill={r.color} />
