@@ -4,10 +4,11 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { timer } from '../../app/timerService';
 import { repos } from '../../db/repositories';
 import { formatDuration, formatHHmm } from '../../domain/time';
-import type { DayTask } from '../../domain/types';
+import { isTracked, type DayTask } from '../../domain/types';
 import { getTimerAlerts, isNative } from '../../platform';
 import { errorMessage, useLabels } from '../../ui/common';
 import { Modal } from '../../ui/Modal';
+import { TimeLog } from '../../ui/TimeLog';
 import { formatCountdown, PHASE_LABEL, useActiveTimer } from '../../ui/useActiveTimer';
 import { useToday } from '../../ui/useToday';
 
@@ -24,7 +25,7 @@ export function TimerScreen() {
   const [params, setParams] = useSearchParams();
   const view = useActiveTimer();
   const labels = useLabels();
-  const tasks = useLiveQuery(() => repos.days.listTasks(today), [today]);
+  const allTasks = useLiveQuery(() => repos.days.listTasks(today), [today]);
   const totals = useLiveQuery(() => repos.focus.totalsForDate(today), [today]);
   // The active task may be from yesterday if a session ran past midnight (FR-5.12).
   const activeTask = useLiveQuery(
@@ -35,8 +36,12 @@ export function TimerScreen() {
   const [confirmSwitch, setConfirmSwitch] = useState(false);
   const [showWebNotice, setShowWebNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showLog, setShowLog] = useState(false);
 
-  if (!view || !labels || !tasks || !totals || activeTask === undefined || !settings) return null;
+  if (!view || !labels || !allTasks || !totals || activeTask === undefined || !settings) return null;
+
+  // FR-2.6: untracked labels (lunch, commute) can't be timed.
+  const tasks = allTasks.filter((x) => isTracked(labels.byId.get(x.labelId)));
 
   const t = view.timer;
   // FR-5.4: selected task = ?task param, else the active timer's task, else the task scheduled now.
@@ -52,7 +57,7 @@ export function TimerScreen() {
       <section>
         <h1>Timer</h1>
         <p className="placeholder">
-          No tasks today. <Link to="/apply">Apply your routine</Link> or <Link to={`/day/${today}`}>add a task</Link>{' '}
+          No tracked tasks today. <Link to="/apply">Apply your routine</Link> or <Link to={`/day/${today}`}>add a task</Link>{' '}
           to start a focus session.
         </p>
       </section>
@@ -123,7 +128,11 @@ export function TimerScreen() {
 
       <p className="muted center">
         {label?.name}: {formatDuration(doneMin)} of {formatDuration(lengthMin)} focused today
-        {doneMin > lengthMin && ` (${Math.round((doneMin / lengthMin) * 100)}%)`}
+        {doneMin > lengthMin && ` (${Math.round((doneMin / lengthMin) * 100)}%)`} ·{' '}
+        {/* FR-7.3: fix time the timer missed. */}
+        <button className="link" onClick={() => setShowLog(true)}>
+          Adjust time
+        </button>
       </p>
 
       <div className="timer-controls">
@@ -158,6 +167,8 @@ export function TimerScreen() {
           {error}
         </p>
       )}
+
+      {showLog && <TimeLog task={selected} label={label} today={today} onClose={() => setShowLog(false)} />}
 
       {confirmSwitch && (
         <Modal title="Switch task?" onClose={() => setConfirmSwitch(false)}>

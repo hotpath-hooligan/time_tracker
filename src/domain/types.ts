@@ -13,7 +13,14 @@ export interface Label extends Synced {
   id: string; // labelIdFor(name), so two devices creating the same label agree (FR-11.6)
   name: string; // unique, case-insensitive
   color: string; // hex
+  /**
+   * FR-2.6: whether time on this label is tracked. Untracked labels (lunch, commute) get no timer
+   * and are left out of every total. Missing on labels created before the setting: use isTracked().
+   */
+  tracked?: boolean;
 }
+
+export const isTracked = (label: Pick<Label, 'tracked'> | undefined): boolean => label?.tracked !== false;
 
 export interface Routine extends Synced {
   id: string;
@@ -52,6 +59,8 @@ export interface FocusSession extends Synced {
   startedAt: number;
   endedAt: number;
   focusSec: number;
+  /** FR-7.3: added by hand to make up for a missed timer. startedAt = endedAt = when it was added. */
+  manual?: boolean;
 }
 
 export interface Goal extends Synced {

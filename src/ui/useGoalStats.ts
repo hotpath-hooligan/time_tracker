@@ -1,17 +1,27 @@
 import { format, parseISO } from 'date-fns';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useMemo } from 'react';
 import { repos } from '../db/repositories';
 import { computeGoalStats, type GoalStats } from '../domain/goalStats';
 import { formatDuration } from '../domain/time';
 import type { Goal, ISODate } from '../domain/types';
+import { useNowMin } from './useNowMin';
 
-/** Live stats for one goal (FR-9). Recomputes when tasks, sessions, or the goal change. */
+/**
+ * Live stats for one goal (FR-9). Recomputes when tasks, sessions or the goal change, and as
+ * the day goes on, since today's blocks count once they end (FR-9.5).
+ */
 export function useGoalStats(goal: Goal, today: ISODate): GoalStats | undefined {
-  return useLiveQuery(async () => {
+  const nowMin = useNowMin();
+  const data = useLiveQuery(async () => {
     const tasks = await repos.goals.listDayTasksForLabel(goal.labelId, goal.startDate, goal.endDate);
     const sessions = await repos.focus.listForLabel(goal.labelId, goal.startDate, goal.endDate);
-    return computeGoalStats(goal, tasks, sessions, today);
-  }, [goal.id, goal.labelId, goal.startDate, goal.endDate, goal.targetMin, today]);
+    return { tasks, sessions };
+  }, [goal.labelId, goal.startDate, goal.endDate]);
+  return useMemo(
+    () => (data ? computeGoalStats(goal, data.tasks, data.sessions, today, nowMin) : undefined),
+    [data, goal, today, nowMin],
+  );
 }
 
 export type GoalTiming = 'upcoming' | 'active' | 'ended';

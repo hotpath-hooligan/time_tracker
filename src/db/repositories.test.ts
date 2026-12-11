@@ -170,3 +170,86 @@ describe('change tracking for sync (HLD 6.11)', () => {
     expect(again.updatedAt).toBeGreaterThan(rt.updatedAt);
   });
 });
+
+describe('label time tracking (FR-2.6)', () => {
+  it('tracks new labels unless told not to; older labels without the field count as tracked', async () => {
+    const study = await repos.labels.create('study', '#000000');
+    const lunch = await repos.labels.create('lunch', '#000000', false);
+    expect(study.tracked).toBe(true);
+    expect(lunch.tracked).toBe(false);
+
+    const { isTracked } = await import('../domain/types');
+    await db.labels.put({ id: 'lbl:old', name: 'old', color: '#000000', updatedAt: 1 });
+    expect(isTracked(await db.labels.get('lbl:old'))).toBe(true);
+  });
+
+  it('switches tracking and records the change for sync', async () => {
+    const lunch = await repos.labels.create('lunch', '#000000');
+    await repos.labels.setTracked(lunch.id, false);
+    expect((await db.labels.get(lunch.id))?.tracked).toBe(false);
+    expect(await db.pendingChanges.get(['label', lunch.id])).toBeDefined();
+  });
+
+  it('refuses to stop tracking a label that has goals', async () => {
+    const study = await repos.labels.create('study', '#000000');
+    await repos.goals.save({ labelId: study.id, targetMin: 600, startDate: '2026-12-01', endDate: '2026-12-31' });
+    await expect(repos.labels.setTracked(study.id, false)).rejects.toThrow('has goals');
+    expect((await db.labels.get(study.id))?.tracked).toBe(true);
+  });
+});
+
+describe('adjusting time by hand (FR-7.3)', () => {
+  const today = '2026-12-11';
+
+  async function taskOn(date: string, track = true) {
+    const label = await repos.labels.create(track ? 'study' : 'lunch', '#000000', track);
+    return repos.days.saveTask({ date, labelId: label.id, startMin: 540, endMin: 600 });
+  }
+
+  it('adds time to a past day, credited to that day and label', async () => {
+    const task = await taskOn('2026-12-09');
+    const s = await repos.focus.addManual(task.id, 45, today);
+    expect(s).toMatchObject({ dayTaskId: task.id, date: '2026-12-09', labelId: task.labelId, focusSec: 2700, manual: true });
+    expect(await repos.focus.totalsForDate('2026-12-09')).toEqual({ [task.id]: 2700 });
+    expect(await db.pendingChanges.get(['focusSession', s.id])).toBeDefined();
+  });
+
+  it('allows today but not a future day', async () => {
+    await expect(repos.focus.addManual((await taskOn(today)).id, 10, today)).resolves.toBeDefined();
+    const future = await repos.days.saveTask({ date: '2026-12-12', labelId: 'lbl:study', startMin: 540, endMin: 600 });
+    await expect(repos.focus.addManual(future.id, 10, today)).rejects.toThrow('future');
+  });
+
+  it('rejects untracked labels and bad minute values', async () => {
+    const lunch = await taskOn('2026-12-09', false);
+    await expect(repos.focus.addManual(lunch.id, 30, today)).rejects.toThrow('not tracked');
+    const task = await repos.days.saveTask({ date: '2026-12-10', labelId: 'lbl:lunch', startMin: 0, endMin: 60 });
+    await repos.labels.create('study', '#000000');
+    await repos.days.saveTask({ ...task, labelId: 'lbl:study' });
+    for (const bad of [0, -5, 1.5, 1441]) {
+      await expect(repos.focus.addManual(task.id, bad, today)).rejects.toThrow('1 to 1440');
+    }
+  });
+
+  it('removes a session and leaves a tombstone so the delete syncs', async () => {
+    const task = await taskOn('2026-12-09');
+    const s = await repos.focus.addManual(task.id, 30, today);
+    await repos.focus.remove(s.id);
+    expect(await repos.focus.totalsForDate('2026-12-09')).toEqual({});
+    expect(await db.tombstones.get(['focusSession', s.id])).toBeDefined();
+  });
+});
+
+describe('focus.listBetween', () => {
+  it('returns every session dated within the range, across labels', async () => {
+    const a = await repos.labels.create('a', '#000000');
+    const b = await repos.labels.create('b', '#000000');
+    const ta = await repos.days.saveTask({ date: '2026-12-09', labelId: a.id, startMin: 0, endMin: 60 });
+    const tb = await repos.days.saveTask({ date: '2026-12-10', labelId: b.id, startMin: 0, endMin: 60 });
+    const out = await repos.days.saveTask({ date: '2026-12-12', labelId: a.id, startMin: 0, endMin: 60 });
+    for (const t of [ta, tb, out]) await repos.focus.addManual(t.id, 10, '2026-12-31');
+
+    const sessions = await repos.focus.listBetween('2026-12-09', '2026-12-11');
+    expect(sessions.map((s) => s.dayTaskId).sort()).toEqual([ta.id, tb.id].sort());
+  });
+});

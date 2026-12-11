@@ -8,10 +8,12 @@ interface Props {
   label: Label | undefined;
   onClick?: () => void;
   highlight?: boolean;
+  /** Greyed out, e.g. a label whose time isn't tracked (FR-2.6). */
+  dimmed?: boolean;
   children?: ReactNode; // extra content, e.g. a progress bar
 }
 
-export function TaskRow({ startMin, endMin, label, onClick, highlight, children }: Props) {
+export function TaskRow({ startMin, endMin, label, onClick, highlight, dimmed, children }: Props) {
   const content = (
     <>
       <span className="swatch" style={{ background: label?.color ?? '#9ca3af' }} aria-hidden />
@@ -26,7 +28,7 @@ export function TaskRow({ startMin, endMin, label, onClick, highlight, children 
   );
 
   return (
-    <li className={highlight ? 'task-row now' : 'task-row'}>
+    <li className={['task-row', highlight && 'now', dimmed && 'dimmed'].filter(Boolean).join(' ')}>
       {onClick ? (
         <button type="button" className="task-button" onClick={onClick}>
           {content}

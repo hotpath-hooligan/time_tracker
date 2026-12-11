@@ -1,9 +1,10 @@
 import { dayTaskIdFor, labelIdFor, MAX_LABEL_LENGTH } from '../domain/ids';
 import type { NewFocusSession } from '../domain/timer';
-import { findOverlap, isValidRange, type TimeRange } from '../domain/time';
+import { findOverlap, isValidRange, MINUTES_PER_DAY, type TimeRange } from '../domain/time';
 import {
   DEFAULT_ROUTINE_ID,
   DEFAULT_TIMER_SETTINGS,
+  isTracked,
   TIMER_SETTINGS_ID,
   type ActiveTimer,
   type DayPlan,
@@ -43,7 +44,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
   const labels = {
     list: () => getDb().labels.orderBy('name').toArray(),
 
-    async create(name: string, color: string): Promise<Label> {
+    async create(name: string, color: string, track = true): Promise<Label> {
       const db = getDb();
       const trimmed = name.trim();
       if (!trimmed) throw new ValidationError('Label name is required');
@@ -52,8 +53,21 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       return db.transaction('rw', tracked(db, db.labels), async () => {
         const clash = await db.labels.get(id);
         if (clash) throw new ValidationError(`Label "${clash.name}" already exists`);
-        const [label] = await putTracked<Label>(db, 'label', [{ id, name: trimmed, color }]);
+        const [label] = await putTracked<Label>(db, 'label', [{ id, name: trimmed, color, tracked: track }]);
         return label;
+      });
+    },
+
+    /** FR-2.6. A label with goals stays tracked: its goals would silently stop counting. */
+    async setTracked(id: string, track: boolean): Promise<void> {
+      const db = getDb();
+      await db.transaction('rw', tracked(db, db.labels, db.goals), async () => {
+        const label = await db.labels.get(id);
+        if (!label) throw new ValidationError('Label not found');
+        if (!track && (await db.goals.where('labelId').equals(id).count()) > 0) {
+          throw new ValidationError(`"${label.name}" has goals. Delete them before turning off time tracking.`);
+        }
+        await putTracked<Label>(db, 'label', [{ ...label, tracked: track }]);
       });
     },
   };
@@ -235,6 +249,13 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
 
     listForTasks: (dayTaskIds: string[]) => getDb().focusSessions.where('dayTaskId').anyOf(dayTaskIds).toArray(),
 
+    /** Every focus session dated `from` to `to`, inclusive. A session's date is its task's date. */
+    async listBetween(from: ISODate, to: ISODate): Promise<FocusSession[]> {
+      const db = getDb();
+      const taskIds = (await db.dayTasks.where('date').between(from, to, true, true).primaryKeys()) as string[];
+      return db.focusSessions.where('dayTaskId').anyOf(taskIds).toArray();
+    },
+
     /** Focus seconds per day task on one date (FR-7.1). Tasks with no sessions are absent. */
     async totalsForDate(date: ISODate): Promise<Record<string, number>> {
       const db = getDb();
@@ -243,6 +264,43 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       const totals: Record<string, number> = {};
       for (const s of sessions) totals[s.dayTaskId] = (totals[s.dayTaskId] ?? 0) + s.focusSec;
       return totals;
+    },
+
+    /**
+     * FR-7.3: add time missed by the timer, on today or a past day. `today` comes from the caller
+     * so the screen and the check agree on the date.
+     */
+    async addManual(dayTaskId: string, minutes: number, today: ISODate): Promise<FocusSession> {
+      if (!Number.isInteger(minutes) || minutes < 1 || minutes > MINUTES_PER_DAY) {
+        throw new ValidationError('Enter 1 to 1440 minutes');
+      }
+      const db = getDb();
+      return db.transaction('rw', tracked(db, db.focusSessions, db.dayTasks, db.labels), async () => {
+        const task = await db.dayTasks.get(dayTaskId);
+        if (!task) throw new ValidationError('Task not found');
+        if (task.date > today) throw new ValidationError("You can't add time to a future day");
+        if (!isTracked(await db.labels.get(task.labelId))) throw new ValidationError('Time is not tracked for this label');
+        const now = Date.now();
+        const [session] = await putTracked<FocusSession>(db, 'focusSession', [
+          {
+            id: newId(),
+            dayTaskId,
+            date: task.date,
+            labelId: task.labelId,
+            startedAt: now,
+            endedAt: now,
+            focusSec: minutes * 60,
+            manual: true,
+          },
+        ]);
+        return session;
+      });
+    },
+
+    /** FR-7.3: remove a wrong session, from the timer or added by hand. */
+    remove(id: string) {
+      const db = getDb();
+      return db.transaction('rw', tracked(db, db.focusSessions), () => deleteTracked(db, 'focusSession', [id]));
     },
 
     listForLabel: (labelId: string, from: ISODate, to: ISODate) =>
@@ -257,7 +315,10 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       if (!(input.targetMin > 0)) throw new ValidationError('Target must be more than 0');
       if (input.startDate > input.endDate) throw new ValidationError('Start date must be on or before end date');
       const db = getDb();
-      return db.transaction('rw', tracked(db, db.goals), async () => {
+      return db.transaction('rw', tracked(db, db.goals, db.labels), async () => {
+        if (!isTracked(await db.labels.get(input.labelId))) {
+          throw new ValidationError('Goals need a label whose time is tracked');
+        }
         const clash = (await db.goals.where('labelId').equals(input.labelId).toArray()).find(
           (g) => g.id !== input.id && g.startDate <= input.endDate && input.startDate <= g.endDate,
         );

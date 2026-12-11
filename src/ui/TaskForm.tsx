@@ -28,6 +28,7 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose }: Props) {
   const [end, setEnd] = useState(initial ? formatHHmm(Math.min(initial.endMin, 1439)) : '10:00');
   const [labelId, setLabelId] = useState(initial?.labelId ?? '');
   const [newLabelName, setNewLabelName] = useState('');
+  const [newLabelTracked, setNewLabelTracked] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -41,7 +42,7 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose }: Props) {
       let id = labelId;
       if (creatingLabel) {
         const color = LABEL_COLORS[(labels?.list.length ?? 0) % LABEL_COLORS.length];
-        id = (await repos.labels.create(newLabelName, color)).id;
+        id = (await repos.labels.create(newLabelName, color, newLabelTracked)).id;
         setLabelId(id); // if the task save fails, don't try to create the label again
       }
       if (!id) throw new Error('No label selected');
@@ -108,6 +109,13 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose }: Props) {
               value={newLabelName}
               onChange={(e) => setNewLabelName(e.target.value)}
             />
+          </label>
+        )}
+        {creatingLabel && (
+          <label className="checkbox">
+            <input type="checkbox" checked={newLabelTracked} onChange={(e) => setNewLabelTracked(e.target.checked)} />
+            Track time for this label
+            <span className="muted small">Turn off for breaks like lunch or commute. You can change it in Settings.</span>
           </label>
         )}
 

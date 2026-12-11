@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useMemo } from 'react';
 import { repos, ValidationError } from '../db/repositories';
 import type { Label } from '../domain/types';
 
@@ -9,11 +10,13 @@ export function errorMessage(err: unknown): string {
   return 'Something went wrong. Please try again.';
 }
 
-/** Live list of labels plus an id -> label map. `undefined` while loading. */
+/**
+ * Live list of labels plus an id -> label map. `undefined` while loading. The result keeps its
+ * identity until the labels change, so it is safe to use as a hook dependency.
+ */
 export function useLabels(): { list: Label[]; byId: Map<string, Label> } | undefined {
   const list = useLiveQuery(() => repos.labels.list(), []);
-  if (!list) return undefined;
-  return { list, byId: new Map(list.map((l) => [l.id, l])) };
+  return useMemo(() => (list ? { list, byId: new Map(list.map((l) => [l.id, l])) } : undefined), [list]);
 }
 
 export const LABEL_COLORS = ['#4f46e5', '#0891b2', '#16a34a', '#ca8a04', '#ea580c', '#dc2626', '#db2777', '#7c3aed'];

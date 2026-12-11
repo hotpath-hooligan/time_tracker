@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { formatDuration } from '../../domain/time';
-import type { RoutineTask } from '../../domain/types';
+import { isTracked, type RoutineTask } from '../../domain/types';
 import { useLabels } from '../../ui/common';
 import { TaskForm } from '../../ui/TaskForm';
 import { TaskRow } from '../../ui/TaskRow';
@@ -16,7 +16,13 @@ export function RoutineScreen() {
   const [editing, setEditing] = useState<Editing>(null);
 
   if (!tasks || !labels) return null;
-  const totalMin = tasks.reduce((sum, t) => sum + t.endMin - t.startMin, 0);
+  // FR-2.6: untracked blocks (lunch, commute) are listed but not counted as planned work.
+  const minutes = (tracked: boolean) =>
+    tasks
+      .filter((t) => isTracked(labels.byId.get(t.labelId)) === tracked)
+      .reduce((sum, t) => sum + t.endMin - t.startMin, 0);
+  const trackedMin = minutes(true);
+  const untrackedMin = minutes(false);
 
   return (
     <section>
@@ -32,8 +38,9 @@ export function RoutineScreen() {
       ) : (
         <>
           <p className="muted">
-            {tasks.length} tasks, {formatDuration(totalMin)} scheduled. Changes apply to days you apply the routine
-            to from now on.
+            {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}, {formatDuration(trackedMin)} tracked
+            {untrackedMin > 0 && ` (plus ${formatDuration(untrackedMin)} untracked)`}. Changes apply to days you apply
+            the routine to from now on.
           </p>
           <ul className="task-list">
             {tasks.map((t) => (
@@ -42,6 +49,7 @@ export function RoutineScreen() {
                 startMin={t.startMin}
                 endMin={t.endMin}
                 label={labels.byId.get(t.labelId)}
+                dimmed={!isTracked(labels.byId.get(t.labelId))}
                 onClick={() => setEditing({ task: t })}
               />
             ))}

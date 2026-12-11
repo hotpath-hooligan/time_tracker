@@ -51,6 +51,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-2.3 Tasks in the routine must not overlap. The same applies to day tasks within one day.
 - FR-2.4 The user picks an existing label or creates one inline. A label has a unique name (case-insensitive) and a color.
 - FR-2.5 Labels cannot be renamed or deleted in v1. (Label IDs are derived from the name, 6.3.)
+- FR-2.6 Each label has a **Track time** setting, on by default. It is chosen when the label is created and can be changed in Settings. Tasks with an untracked label (lunch, commute) appear on the day greyed out, cannot be timed, and are left out of all progress, goal and statistics totals. A label with goals cannot be made untracked; its goals must be deleted first. Focus time already recorded on a label that becomes untracked is kept, and counts again if tracking is turned back on.
 
 ### FR-3 Applying the routine to days
 
@@ -67,7 +68,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 
 ### FR-5 Pomodoro timer
 
-- FR-5.1 Progress on a task is recorded only through the Pomodoro timer. There is no manual tick or manual duration entry.
+- FR-5.1 Progress on a task is recorded through the Pomodoro timer. There is no done checkbox. Time the timer missed can be corrected by hand afterwards (FR-7.3).
 - FR-5.2 Timer durations are configured globally in Settings:
 
   | Setting | Default |
@@ -102,6 +103,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 
 - FR-7.1 A day task's progress is the sum of its focus sessions.
 - FR-7.2 Progress can exceed the task's scheduled length. It is shown as, for example, "1h 20m of 1h (133%)".
+- FR-7.3 **Adjusting time.** For a tracked task dated today or earlier, the user can open its time log, which lists the task's focus sessions. There they can add minutes that the timer missed (1 to 1440 per entry, saved as a session marked "added by hand") and remove a wrong session, from the timer or added by hand. Future days cannot be adjusted. The time log opens from a task on a past day (Today screen, earlier date) and from **Adjust time** on the Timer screen.
 
 ### FR-8 Goals
 
@@ -117,26 +119,31 @@ For each active goal:
 |---|---|
 | **Done** | Sum of focus session minutes on day tasks with the goal's label, dated within the goal range, up to today. |
 | **Target** | The goal's target duration. |
-| **Scheduled to date** | Scheduled minutes of day tasks with this label from the goal's start date up to and including today. |
+| **Scheduled to date** | Scheduled minutes of day tasks with this label from the goal's start date up to now: earlier days in full, and today's tasks that have ended (FR-9.5). |
 | **Scheduled total** | Scheduled minutes of day tasks with this label across the whole goal range. |
 | **Expected by today** | `target × scheduled to date / scheduled total`. The goal is spread over the days that actually have this label scheduled, so days off don't count against the user. |
 | **Ahead / behind** | `done − expected by today`. Positive is ahead. |
 | **Planned remaining** | Scheduled minutes of day tasks with this label from tomorrow to the goal's end date. |
 | **Projected total** | `done + today's unfinished scheduled time + planned remaining`. Today's block may still be in progress, so its unfinished part counts toward the plan. |
 
-Example: goal 10h, 1 to 10 Dec. French is scheduled 2h on 6 of those days (12h total), 3 of them by today (6h). Expected by today is `10 × 6 / 12 = 5h`. With 4h done, the user is 1h behind.
+The goal card shows only **Done** of **Target** with a percentage, **Ahead / behind** ("2h behind", "On track"), and the FR-9.3 and FR-9.4 warnings. The other values are used to work these out and are not shown.
+
+Example: goal 10h, 1 to 10 Dec. French is scheduled 2h on 6 of those days (12h total), and 3 of those blocks have ended by now (6h). Expected by today is `10 × 6 / 12 = 5h`. With 4h done, the user is 1h behind.
 
 Rules for "expected by today":
 
-- FR-9.4 If **scheduled total is 0** (nothing planned for this label in the range), expected falls back to an even spread over calendar days: `target × days elapsed / total days`. The goal card shows "Nothing scheduled for this goal" so the user knows the plan is missing.
-- FR-9.5 Today's scheduled minutes count in full toward "scheduled to date", so the target for today appears in the morning. The goal card can say "1h behind, including today's 2h block" while today's task is still to come.
-- FR-9.6 The value is recalculated whenever the routine is applied, a day is edited, or a focus session is saved. Adding or removing scheduled time changes the expected value for the whole goal.
+- FR-9.4 If **scheduled total is 0** (nothing planned for this label in the range), expected falls back to an even spread over calendar days: `target × days elapsed / total days`, with today counted by the time of day. The goal card shows "Nothing scheduled for this goal" so the user knows the plan is missing.
+- FR-9.5 A task of today counts toward "scheduled to date" only once its end time has passed. Before then it isn't expected yet, so the card never says "behind" for a block that is still to come. If the user skips the block, they are behind from its end time.
+- FR-9.6 The value is recalculated whenever the routine is applied, a day is edited, a focus session is saved, and as the time of day passes the end of a task. Adding or removing scheduled time changes the expected value for the whole goal.
 
 Also:
 
-- FR-9.1 Today's progress: focus minutes / scheduled minutes across today's tasks. Can exceed 100%.
-- FR-9.2 Per-label focus vs scheduled minutes for the last 7 days, as a bar chart.
-- FR-9.3 A warning on a goal when the projected total is below target ("Plan falls short by 3h 20m").
+- FR-9.1 Today's progress: focus minutes / scheduled minutes across today's tracked tasks. Can exceed 100%.
+- FR-9.2 **Time by label:** focus vs scheduled minutes for every tracked label, with or without a goal, over the last 7 days, the last 30 days, or all time. Shown as a bar chart and a table with a total row, most-focused label first.
+- FR-9.3 A warning on a goal when the projected total is below target, with the extra time a day that closes the gap: "Plan falls short by 11h. Add about 30m a day to reach 50h." The extra time is `shortfall / days left`, where days left are the days from today to the end date with this label scheduled, not counting today once its tasks are done. If none are scheduled, the calendar days from today to the end date are used. The hint is left out when no days are left.
+- FR-9.8 **Labels without a goal:** a card for each tracked label that has no active goal and was scheduled or focused in the last 14 days. It shows today and yesterday, this week (Monday to today) and last week (Monday to Sunday), the average a day over the 7 days before today, and a 14-day bar sparkline. Cards are ordered by this week's time. These are open-ended goals: time spent, with no target or pace.
+- FR-9.9 **Daily focus:** focus time per day across all tracked labels, as a bar chart with a 7-day average trend line, over the last 14, 30 or 90 days, with the period's total and daily average.
+- FR-9.10 **Label page:** every goal card, label card, and label in the Time by label table opens the label's page. It shows the label's goal card (if it has an active goal), the FR-9.8 figures, and the FR-9.9 chart for that label alone.
 
 ### FR-10 Accounts and sign-in
 
@@ -179,7 +186,7 @@ Also:
 - Tasks that cross midnight
 - Repeating goals
 - Logging time for a label that is not in that day's plan
-- Manual progress entry
+- A done checkbox, or entering time for a day that hasn't started (time can only be corrected afterwards, FR-7.3)
 - Custom alert sounds, widgets, device calendar integration
 - Server push reminders (web)
 - Sign-in providers other than Google, and using the app without an account
@@ -256,6 +263,7 @@ interface Label {
   id: string;              // derived from the name: "lbl:" + lower-cased name (FR-11.6)
   name: string;            // unique, case-insensitive
   color: string;           // hex
+  tracked?: boolean;       // FR-2.6; missing (older labels) means tracked
   updatedAt: number;
 }
 
@@ -300,6 +308,7 @@ interface FocusSession {
   startedAt: number;       // epoch ms
   endedAt: number;         // epoch ms
   focusSec: number;        // endedAt - startedAt minus paused time
+  manual?: boolean;        // FR-7.3: added by hand; startedAt = endedAt = when it was added
   updatedAt: number;
 }
 
@@ -444,15 +453,16 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 
 | Screen | Purpose |
 |---|---|
-| **Today** (home) | Today's tasks as a timeline with progress bars. Tap a task to open the timer on it. Date picker to view other days. |
-| **Timer** | Countdown, phase, task name, start/pause/resume/stop/skip break. A small timer bar stays visible on other screens while a timer is active. |
+| **Today** (home) | Today's tasks as a timeline with progress bars; untracked tasks greyed out. Tap a task to open the timer on it. Date picker to view other days; on a past day, tapping a task opens its time log (FR-7.3). |
+| **Timer** | Countdown, phase, task name, start/pause/resume/stop/skip break, **Adjust time**. Lists tracked tasks only. A small timer bar stays visible on other screens while a timer is active. |
 | **Day editor** | Add, edit, delete tasks for one date (FR-4). |
 | **Routine** | Edit the routine's tasks and labels. |
 | **Apply** | Pick a date or range and apply the routine. |
 | **Goals** | Create, edit, delete goals. |
-| **Statistics** | Goal cards, today's progress, 7-day chart. |
+| **Statistics** | Today's progress, goal cards, cards for labels without a goal, daily focus chart with trend, time by label (7 days, 30 days, all time). |
+| **Label** | One label: its goal card, today / yesterday / this week / last week / 7-day average, and daily history with trend (FR-9.10). |
 | **Sign in** | Shown until the user signs in. App name and a **Sign in with Google** button. |
-| **Settings** | Timer durations, account (email, sign out, delete account), sync status and **Sync now**. |
+| **Settings** | Timer durations, labels with their **Track time** setting, account (email, sign out, delete account), sync status and **Sync now**. |
 
 ### 6.9 Project structure
 
@@ -599,6 +609,9 @@ The app sends the token as a Bearer header, not a cookie. This works across orig
 | No two goals for one label with overlapping ranges | Goal form |
 | Label name not empty and unique | Label picker |
 | Timer can only start on a day task dated today | Timer |
+| Timer and goals only for tracked labels | Timer, goal form |
+| Time added by hand: 1 to 1440 min, on a tracked task dated today or earlier | Time log |
+| A label with goals stays tracked | Settings |
 
 ## 8. Testing
 

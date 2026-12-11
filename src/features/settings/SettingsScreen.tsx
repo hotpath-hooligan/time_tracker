@@ -3,9 +3,9 @@ import { useState, type FormEvent } from 'react';
 import { AuthError, deleteAccount, signOut, unsyncedChanges, useAuth } from '../../auth/auth';
 import type { StoredSession } from '../../auth/session';
 import { repos } from '../../db/repositories';
-import { DEFAULT_TIMER_SETTINGS, type TimerSettings } from '../../domain/types';
+import { DEFAULT_TIMER_SETTINGS, isTracked, type Label, type TimerSettings } from '../../domain/types';
 import { syncNow } from '../../sync/service';
-import { errorMessage } from '../../ui/common';
+import { errorMessage, useLabels } from '../../ui/common';
 import { Modal } from '../../ui/Modal';
 import { useSyncInfo } from '../../ui/useSyncInfo';
 
@@ -25,6 +25,8 @@ export function SettingsScreen() {
       <h2>Timer</h2>
       {/* Rendered once settings have loaded, so the form starts from stored values. */}
       {saved && <TimerSettingsForm saved={saved} />}
+      <h2>Labels</h2>
+      <LabelsSection />
       {auth.status === 'signedIn' && (
         <>
           <h2>Sync</h2>
@@ -34,6 +36,50 @@ export function SettingsScreen() {
         </>
       )}
     </section>
+  );
+}
+
+/** FR-2.6: choose which labels count as tracked time. */
+function LabelsSection() {
+  const labels = useLabels();
+  const [error, setError] = useState<string | null>(null);
+  if (!labels) return null;
+  if (labels.list.length === 0) return <p className="placeholder">Labels you create on tasks appear here.</p>;
+
+  async function toggle(label: Label, track: boolean) {
+    setError(null);
+    try {
+      await repos.labels.setTracked(label.id, track);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  return (
+    <>
+      <p className="muted small">
+        Untracked labels (lunch, commute) have no timer and are left out of progress, goals and statistics.
+      </p>
+      <ul className="label-list">
+        {labels.list.map((l) => (
+          <li key={l.id}>
+            <span>
+              <span className="swatch" style={{ background: l.color }} aria-hidden />
+              {l.name}
+            </span>
+            <label>
+              <input type="checkbox" checked={isTracked(l)} onChange={(e) => void toggle(l, e.target.checked)} />
+              Track time
+            </label>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
   );
 }
 

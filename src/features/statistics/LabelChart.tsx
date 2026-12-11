@@ -8,11 +8,11 @@ export interface ChartRow {
   scheduledH: number;
 }
 
-/** FR-9.2: focus vs scheduled hours per label. Default export for React.lazy. */
-export default function WeekChart({ rows }: { rows: ChartRow[] }) {
+/** FR-9.2: focus vs scheduled hours per label. `period` completes the description, e.g. "last 7 days". Default export for React.lazy. */
+export default function LabelChart({ rows, period }: { rows: ChartRow[]; period: string }) {
   const height = 48 + rows.length * 56;
   return (
-    <div className="chart" role="img" aria-label="Focused and scheduled hours per label, last 7 days">
+    <div className="chart" role="img" aria-label={`Focused and scheduled hours per label, ${period}`}>
       <ResponsiveContainer width="100%" height={height}>
         <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 12, bottom: 0, left: 0 }} barGap={2}>
           <XAxis type="number" tickFormatter={(h: number) => `${h}h`} stroke="var(--muted)" fontSize={12} />

@@ -10,6 +10,7 @@ import { DayEditorScreen } from '../features/day-editor/DayEditorScreen';
 import { RoutineScreen } from '../features/routine/RoutineScreen';
 import { ApplyScreen } from '../features/apply/ApplyScreen';
 import { GoalsScreen } from '../features/goals/GoalsScreen';
+import { LabelScreen } from '../features/statistics/LabelScreen';
 import { StatisticsScreen } from '../features/statistics/StatisticsScreen';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { TimerBar } from '../features/timer/TimerBar';
@@ -55,6 +56,7 @@ function SignedInApp({ expired }: { expired: boolean }) {
           <Route path="/apply" element={<ApplyScreen />} />
           <Route path="/goals" element={<GoalsScreen />} />
           <Route path="/statistics" element={<StatisticsScreen />} />
+          <Route path="/labels/:labelId" element={<LabelScreen />} />
           <Route path="/settings" element={<SettingsScreen />} />
           <Route path="*" element={<Navigate to="/today" replace />} />
         </Routes>

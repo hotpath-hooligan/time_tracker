@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { toISODate } from '../../domain/time';
-import type { Goal } from '../../domain/types';
+import { isTracked, type Goal } from '../../domain/types';
 import { errorMessage, useLabels } from '../../ui/common';
 import { Modal } from '../../ui/Modal';
 import { useToday } from '../../ui/useToday';
@@ -56,13 +56,16 @@ export function GoalForm({ initial, onClose }: Props) {
   }
 
   if (!labels) return null;
+  // FR-2.6: goals count tracked time, so only tracked labels can have one.
+  const choices = labels.list.filter((l) => isTracked(l));
 
   return (
     <Modal title={initial ? 'Edit goal' : 'New goal'} onClose={onClose}>
-      {labels.list.length === 0 ? (
+      {choices.length === 0 ? (
         <>
           <p>
-            Goals are set per label. <Link to="/routine">Add a task to your routine</Link> to create your first label.
+            Goals are set per tracked label. <Link to="/routine">Add a task to your routine</Link> to create a label, or
+            turn on time tracking for one in Settings.
           </p>
           <div className="actions">
             <span className="spacer" />
@@ -77,7 +80,7 @@ export function GoalForm({ initial, onClose }: Props) {
               <option value="" disabled>
                 Choose a label
               </option>
-              {labels.list.map((l) => (
+              {choices.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
                 </option>

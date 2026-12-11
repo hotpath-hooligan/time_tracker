@@ -1,8 +1,12 @@
 import { addDays, format, parseISO } from 'date-fns';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { toISODate } from '../../domain/time';
+import type { DayTask } from '../../domain/types';
+import { useLabels } from '../../ui/common';
+import { TimeLog } from '../../ui/TimeLog';
 import { useToday } from '../../ui/useToday';
 import { DayView } from './DayView';
 
@@ -12,6 +16,8 @@ export function TodayScreen() {
   const today = useToday();
   const date = params.get('date') ?? today;
   const isToday = date === today;
+  const labels = useLabels();
+  const [logFor, setLogFor] = useState<DayTask | null>(null);
 
   const taskCount = useLiveQuery(async () => (await repos.days.listTasks(date)).length, [date]);
   const routineCount = useLiveQuery(async () => (await repos.routine.listTasks()).length, []);
@@ -48,9 +54,13 @@ export function TodayScreen() {
       <DayView
         date={date}
         isToday={isToday}
-        // FR-5.3: the timer tracks one of today's tasks.
-        onTaskClick={isToday ? (t) => navigate(`/timer?task=${t.id}`) : undefined}
+        // FR-5.3: today's tasks open the timer. FR-7.3: past days open the time log to fix missed time.
+        onTaskClick={isToday ? (t) => navigate(`/timer?task=${t.id}`) : date < today ? setLogFor : undefined}
       />
+
+      {logFor && (
+        <TimeLog task={logFor} label={labels?.byId.get(logFor.labelId)} today={today} onClose={() => setLogFor(null)} />
+      )}
 
       {taskCount === 0 && (
         <div className="empty">

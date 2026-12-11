@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { formatDuration } from '../../domain/time';
-import type { DayTask } from '../../domain/types';
+import { isTracked, type DayTask } from '../../domain/types';
 import { useLabels } from '../../ui/common';
 import { Modal } from '../../ui/Modal';
 import { TaskForm } from '../../ui/TaskForm';
@@ -61,6 +61,7 @@ export function DayEditorScreen() {
               startMin={t.startMin}
               endMin={t.endMin}
               label={labels.byId.get(t.labelId)}
+              dimmed={!isTracked(labels.byId.get(t.labelId))}
               onClick={() => setEditing({ task: t })}
             />
           ))}
