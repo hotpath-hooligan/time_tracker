@@ -8,14 +8,14 @@
     {
       "binding": "DB",
       "database_name": "time-tracker",
-      // Replace with the id printed by `npx wrangler d1 create time-tracker` before deploying.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // From `npx wrangler d1 create time-tracker`. Local dev (`npm run dev`) uses a local copy, not this database.
+      "database_id": "c7233b8d-da2d-4235-9fb2-08875b5baa45",
       "migrations_dir": "migrations"
     }
   ],
   "vars": {
     // Comma-separated. Capacitor web views use https://localhost (Android) and capacitor://localhost (iOS).
-    "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:4173,https://localhost,capacitor://localhost",
+    "ALLOWED_ORIGINS": "https://hotpath-hooligan.github.io,http://localhost:5173,http://localhost:4173,https://localhost,capacitor://localhost",
     // Comma-separated Google OAuth client IDs accepted as the ID token audience (web, and iOS).
     "GOOGLE_CLIENT_IDS": "264261382684-o5ps62qjhkkkr43oecrgs3lrqgsbqkl0.apps.googleusercontent.com"
   }
