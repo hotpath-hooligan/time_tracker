@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pause, reconcile, remainingMs, resume, skipBreak, startFocus, stop, upcomingAlerts } from './timer';
+import { msUntilNextSecond, pause, reconcile, remainingMs, resume, skipBreak, startFocus, stop, upcomingAlerts } from './timer';
 import type { TimerSettings } from './types';
 
 const S: TimerSettings = { focusMin: 25, shortBreakMin: 5, longBreakMin: 15, sessionsBeforeLongBreak: 4 };
@@ -99,5 +99,14 @@ describe('timer engine', () => {
     const t = startFocus('task', S, T0);
     const brk = reconcile(t, T0 + 25 * MIN).timer!;
     expect(brk.phaseLengthSec).toBe(5 * 60);
+  });
+});
+
+describe('msUntilNextSecond', () => {
+  it('waits until just past the next whole second of the countdown', () => {
+    expect(msUntilNextSecond(25 * 60_000)).toBe(1005); // 25:00 → 24:59 in one second
+    expect(msUntilNextSecond(1_499_250)).toBe(255); // 24:59.25 shows 25:00 → 24:59 in 250 ms
+    expect(msUntilNextSecond(400)).toBe(405); // 00:01 → 00:00
+    expect(msUntilNextSecond(0)).toBe(0);
   });
 });

@@ -630,7 +630,7 @@ section > .label-list {
 .dial-fill {
   stroke: var(--c);
   stroke-linecap: round;
-  transition: stroke-dashoffset 0.25s linear;
+  transition: stroke-dashoffset 1s linear;
 }
 
 /* Nothing elapsed yet: hide the round cap that would otherwise show as a dot. */

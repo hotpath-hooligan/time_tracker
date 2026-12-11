@@ -13,6 +13,15 @@ export interface TimerUpdate {
   sessions: NewFocusSession[];
 }
 
+/**
+ * How long until a countdown showing whole seconds (rounded up) next changes: the time to the
+ * next whole-second boundary of `remaining`, plus a few ms so the tick lands just past it.
+ */
+export function msUntilNextSecond(remaining: number): number {
+  if (remaining <= 0) return 0;
+  return (remaining % 1000 || 1000) + 5;
+}
+
 /** Active (non-paused) time elapsed in the current phase, in ms. */
 export function elapsedMs(t: ActiveTimer, now: number): number {
   const pausedNow = t.pausedAt !== null ? now - t.pausedAt : 0;
