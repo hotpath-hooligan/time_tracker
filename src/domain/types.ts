@@ -1,23 +1,26 @@
 // Data model from docs/requirements-hld.md section 6.3.
 // Times of day are minutes since midnight (0..1440).
-// Dates are local "YYYY-MM-DD" strings. Timer timestamps are epoch milliseconds.
+// Dates are local "YYYY-MM-DD" strings. Timestamps are epoch milliseconds.
 
 export type ISODate = string; // "YYYY-MM-DD"
-export type ISODateTime = string; // full ISO timestamp
 
-export interface Label {
-  id: string;
+/** Every synced record carries the time of its last local write, for last write wins (HLD 6.11). */
+export interface Synced {
+  updatedAt: number;
+}
+
+export interface Label extends Synced {
+  id: string; // labelIdFor(name), so two devices creating the same label agree (FR-11.6)
   name: string; // unique, case-insensitive
   color: string; // hex
 }
 
-export interface Routine {
+export interface Routine extends Synced {
   id: string;
   name: string;
-  updatedAt: ISODateTime;
 }
 
-export interface RoutineTask {
+export interface RoutineTask extends Synced {
   id: string;
   routineId: string;
   labelId: string;
@@ -25,24 +28,23 @@ export interface RoutineTask {
   endMin: number; // startMin < endMin <= 1440
 }
 
-export interface DayPlan {
+export interface DayPlan extends Synced {
   date: ISODate;
   routineId: string;
-  appliedAt: ISODateTime;
+  appliedAt: number;
   edited: boolean;
 }
 
-export interface DayTask {
-  id: string;
+export interface DayTask extends Synced {
+  id: string; // from the routine: dayTaskIdFor(date, routineTaskId). Added by hand: UUID
   date: ISODate;
   labelId: string;
   startMin: number;
   endMin: number;
   sourceRoutineTaskId: string | null;
-  updatedAt: ISODateTime;
 }
 
-export interface FocusSession {
+export interface FocusSession extends Synced {
   id: string;
   dayTaskId: string;
   date: ISODate;
@@ -52,7 +54,7 @@ export interface FocusSession {
   focusSec: number;
 }
 
-export interface Goal {
+export interface Goal extends Synced {
   id: string;
   labelId: string;
   targetMin: number;
@@ -67,10 +69,18 @@ export interface TimerSettings {
   sessionsBeforeLongBreak: number;
 }
 
+export const TIMER_SETTINGS_ID = 'timer';
+
+/** Timer settings as stored and synced. */
+export interface SettingsRecord extends TimerSettings, Synced {
+  id: typeof TIMER_SETTINGS_ID;
+}
+
 export type BreakPhase = 'shortBreak' | 'longBreak';
 /** 'ready': a break has ended and the next focus waits for the user (FR-5.7). */
 export type TimerPhase = 'focus' | BreakPhase | 'ready';
 
+/** Device-local, never synced (FR-11.1). */
 export interface ActiveTimer {
   dayTaskId: string;
   phase: TimerPhase;
@@ -82,6 +92,43 @@ export interface ActiveTimer {
   // Fixed when focus starts, so the alert time and the actual break always match.
   nextBreakPhase: BreakPhase;
   nextBreakSec: number;
+}
+
+// ---- Sync bookkeeping (device-local) ----
+
+/** Must match RECORD_KINDS in server/src/sync.ts. */
+export type RecordKind = 'label' | 'routine' | 'routineTask' | 'dayPlan' | 'dayTask' | 'focusSession' | 'goal' | 'settings';
+
+export const RECORD_KINDS: readonly RecordKind[] = [
+  'label',
+  'routine',
+  'routineTask',
+  'dayPlan',
+  'dayTask',
+  'focusSession',
+  'goal',
+  'settings',
+];
+
+/** A local change the server hasn't accepted yet. The value is read from the record at push time. */
+export interface PendingChange {
+  kind: RecordKind;
+  id: string;
+  updatedAt: number;
+  deleted: boolean;
+}
+
+/** Remembers a deleted record, so an older remote copy can't bring it back. */
+export interface Tombstone {
+  kind: RecordKind;
+  id: string;
+  updatedAt: number;
+}
+
+export interface SyncState {
+  lastRev: number;
+  lastSyncedAt: number | null;
+  lastError: string | null;
 }
 
 export const DEFAULT_TIMER_SETTINGS: TimerSettings = {

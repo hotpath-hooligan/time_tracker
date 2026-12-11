@@ -1,4 +1,4 @@
-import Dexie, { type EntityTable } from 'dexie';
+import Dexie, { type EntityTable, type Table } from 'dexie';
 import type {
   ActiveTimer,
   DayPlan,
@@ -6,22 +6,28 @@ import type {
   FocusSession,
   Goal,
   Label,
+  PendingChange,
+  RecordKind,
   Routine,
   RoutineTask,
-  TimerSettings,
+  SettingsRecord,
+  SyncState,
+  Tombstone,
 } from '../domain/types';
 
-// Singleton rows (settings, active timer) are stored under a fixed key.
+// Device-local singleton rows (active timer, sync state) are stored under a fixed key.
 export const SINGLETON_KEY = 'singleton';
-
-export interface SettingsRow {
-  key: typeof SINGLETON_KEY;
-  timer: TimerSettings;
-}
 
 export interface ActiveTimerRow extends ActiveTimer {
   key: typeof SINGLETON_KEY;
 }
+
+export interface SyncStateRow extends SyncState {
+  key: typeof SINGLETON_KEY;
+}
+
+/** HLD 6.3: one database per account. */
+export const userDbName = (userId: string) => `time-tracker-${userId}`;
 
 export class TimeTrackerDB extends Dexie {
   labels!: EntityTable<Label, 'id'>;
@@ -31,24 +37,29 @@ export class TimeTrackerDB extends Dexie {
   dayTasks!: EntityTable<DayTask, 'id'>;
   focusSessions!: EntityTable<FocusSession, 'id'>;
   goals!: EntityTable<Goal, 'id'>;
-  settings!: EntityTable<SettingsRow, 'key'>;
+  settings!: EntityTable<SettingsRecord, 'id'>;
   activeTimer!: EntityTable<ActiveTimerRow, 'key'>;
+  pendingChanges!: Table<PendingChange, [RecordKind, string]>;
+  tombstones!: Table<Tombstone, [RecordKind, string]>;
+  syncState!: EntityTable<SyncStateRow, 'key'>;
 
-  constructor(name = 'time-tracker') {
+  constructor(name: string) {
     super(name);
     // Only indexed fields are listed. Add new versions below; never edit a released one.
+    // (The pre-account "time-tracker" database used an older schema and is no longer opened.)
     this.version(1).stores({
-      labels: 'id, name', // uniqueness is case-insensitive, enforced in repositories
+      labels: 'id, name', // case-insensitive uniqueness is enforced in repositories
       routines: 'id',
       routineTasks: 'id, routineId',
       dayPlans: 'date',
       dayTasks: 'id, date, [labelId+date]',
       focusSessions: 'id, dayTaskId, [labelId+date]',
       goals: 'id, labelId',
-      settings: 'key',
+      settings: 'id',
       activeTimer: 'key',
+      pendingChanges: '[kind+id]',
+      tombstones: '[kind+id]',
+      syncState: 'key',
     });
   }
 }
-
-export const db = new TimeTrackerDB();

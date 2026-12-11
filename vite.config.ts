@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
@@ -7,6 +7,8 @@ export default defineConfig({
   // Relative base so the same build works at https://<user>.github.io/<repo>/ and inside Capacitor.
   // Routing uses a hash router, so no server rewrites are needed.
   base: './',
+  // server/ has its own tests that run in the Workers runtime (cd server && npm test).
+  test: { include: ['src/**/*.test.ts'] },
   plugins: [
     react(),
     VitePWA({

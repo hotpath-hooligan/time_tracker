@@ -4,7 +4,7 @@
 
 import type { ActiveTimer, BreakPhase, FocusSession, TimerSettings } from './types';
 
-export type NewFocusSession = Omit<FocusSession, 'id' | 'date' | 'labelId'>;
+export type NewFocusSession = Omit<FocusSession, 'id' | 'date' | 'labelId' | 'updatedAt'>;
 
 export interface TimerUpdate {
   /** Next state, or null when the timer stops. */

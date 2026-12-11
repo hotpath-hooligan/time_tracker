@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { computeGoalStats } from './goalStats';
 import type { Goal } from './types';
 
-const goal: Goal = { id: 'g', labelId: 'fr', targetMin: 600, startDate: '2026-12-01', endDate: '2026-12-10' };
+const goal: Goal = { id: 'g', labelId: 'fr', targetMin: 600, startDate: '2026-12-01', endDate: '2026-12-10', updatedAt: 1 };
 
 // 2h of French on 6 days (12h total).
 const scheduledDays = ['2026-12-01', '2026-12-02', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09'];

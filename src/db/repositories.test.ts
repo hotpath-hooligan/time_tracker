@@ -108,3 +108,65 @@ describe('repositories', () => {
     ).resolves.toBeDefined();
   });
 });
+
+describe('change tracking for sync (HLD 6.11)', () => {
+  const pending = async () =>
+    (await db.pendingChanges.toArray()).map((p) => `${p.kind}:${p.id}${p.deleted ? ' (deleted)' : ''}`).sort();
+
+  it('records a pending change in the same transaction as each write', async () => {
+    const label = await repos.labels.create('Learn_French', '#000000');
+    expect(label.id).toBe('lbl:learn_french');
+    const rt = await repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600 });
+    await repos.settings.setTimer({ ...DEFAULT_TIMER_SETTINGS, focusMin: 50 });
+
+    expect(await pending()).toEqual(['label:lbl:learn_french', `routineTask:${rt.id}`, 'settings:timer']);
+    // The fixed routine container is created locally and not synced.
+    expect(await db.routines.get('default')).toMatchObject({ updatedAt: 0 });
+  });
+
+  it('gives routine-derived day tasks deterministic ids (FR-11.6)', async () => {
+    const label = await repos.labels.create('fr', '#000000');
+    const rt = await repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600 });
+    await repos.days.applyRoutine(['2026-12-10']);
+    expect((await repos.days.listTasks('2026-12-10')).map((t) => t.id)).toEqual([`2026-12-10:${rt.id}`]);
+  });
+
+  it('leaves tombstones and pending deletes for deleted records, including cascades', async () => {
+    const label = await repos.labels.create('fr', '#000000');
+    const task = await repos.days.saveTask({ date: '2026-12-10', labelId: label.id, startMin: 0, endMin: 60 });
+    const session = await repos.focus.add({
+      dayTaskId: task.id,
+      date: task.date,
+      labelId: label.id,
+      startedAt: 0,
+      endedAt: 1,
+      focusSec: 60,
+    });
+    await db.pendingChanges.clear(); // as if already synced
+
+    await repos.days.deleteTask(task.id);
+    // The day plan was already marked edited when the task was added, so it isn't written again.
+    expect(await pending()).toEqual([`dayTask:${task.id} (deleted)`, `focusSession:${session.id} (deleted)`]);
+    expect(await db.tombstones.count()).toBe(2);
+  });
+
+  it('orders successive edits even within one millisecond', async () => {
+    const label = await repos.labels.create('fr', '#000000');
+    const a = await repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600 });
+    const b = await repos.routine.saveTask({ ...a, endMin: 610 });
+    const c = await repos.routine.saveTask({ ...b, endMin: 620 });
+    expect(b.updatedAt).toBeGreaterThan(a.updatedAt);
+    expect(c.updatedAt).toBeGreaterThan(b.updatedAt);
+    expect((await db.pendingChanges.get(['routineTask', a.id]))?.updatedAt).toBe(c.updatedAt);
+  });
+
+  it('clears the tombstone when a deleted record is written again', async () => {
+    const label = await repos.labels.create('fr', '#000000');
+    const rt = await repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600 });
+    await repos.routine.deleteTask(rt.id);
+    expect(await db.tombstones.get(['routineTask', rt.id])).toBeDefined();
+    const again = await repos.routine.saveTask({ ...rt });
+    expect(await db.tombstones.get(['routineTask', rt.id])).toBeUndefined();
+    expect(again.updatedAt).toBeGreaterThan(rt.updatedAt);
+  });
+});
