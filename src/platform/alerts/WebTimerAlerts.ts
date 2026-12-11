@@ -1,3 +1,4 @@
+import { isSoundOn } from './soundPreference';
 import type { PermissionResult, ScheduledAlert, TimerAlerts } from './TimerAlerts';
 
 /**
@@ -46,6 +47,15 @@ export class WebTimerAlerts implements TimerAlerts {
     this.handlers.push(handler);
   }
 
+  unlockSound(): void {
+    unlockAudio();
+  }
+
+  async testSound(): Promise<void> {
+    unlockAudio();
+    await playChime();
+  }
+
   private fireOverdue() {
     const now = Date.now();
     for (const alert of [...this.pending]) if (alert.at <= now) this.fire(alert);
@@ -57,9 +67,11 @@ export class WebTimerAlerts implements TimerAlerts {
     this.timeouts.delete(alert.id);
     this.pending = this.pending.filter((a) => a.id !== alert.id);
 
-    void playChime();
+    const sound = isSoundOn();
+    if (sound) void playChime();
     if ('Notification' in window && Notification.permission === 'granted') {
-      new Notification(alert.title, { body: alert.body, tag: 'timer' });
+      // Our chime is the sound; keep the system one from playing over it (or at all, if off).
+      new Notification(alert.title, { body: alert.body, tag: 'timer', silent: true });
     }
     this.handlers.forEach((h) => h(alert.id));
     if (this.pending.length === 0) void this.releaseWakeLock();
@@ -81,22 +93,49 @@ export class WebTimerAlerts implements TimerAlerts {
   }
 }
 
-/** Short two-tone chime via Web Audio, so no audio file is needed for v1. */
+// One AudioContext for the page. Browsers start it suspended unless it was created or resumed
+// during a tap, and Safari keeps a context created outside a tap silent, so it is created in
+// unlockAudio() (called from Start focus) and reused for every chime.
+let audio: AudioContext | null = null;
+
+function unlockAudio() {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === 'suspended') void audio.resume();
+  } catch {
+    // No Web Audio: alerts fall back to the notification alone.
+  }
+}
+
+/** Three rising notes (C, E, G), played twice: about 2 seconds, so it's hard to miss. */
+const NOTES = [523.25, 659.25, 783.99];
+const NOTE_GAP = 0.18;
+const NOTE_LENGTH = 0.6;
+const REPEAT_GAP = 0.9;
+const VOLUME = 0.5;
+
 async function playChime() {
   try {
-    const ctx = new AudioContext();
-    for (const [freq, start] of [[880, 0], [660, 0.35]] as const) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.3, ctx.currentTime + start);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + 0.3);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(ctx.currentTime + start);
-      osc.stop(ctx.currentTime + start + 0.3);
+    audio ??= new AudioContext();
+    // Resuming only works if a tap unlocked the context earlier; otherwise this stays silent.
+    if (audio.state === 'suspended') await audio.resume();
+    const t0 = audio.currentTime + 0.05;
+    for (let round = 0; round < 2; round++) {
+      NOTES.forEach((freq, i) => {
+        const start = t0 + round * REPEAT_GAP + i * NOTE_GAP;
+        const osc = audio!.createOscillator();
+        const gain = audio!.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(VOLUME, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + NOTE_LENGTH);
+        osc.connect(gain).connect(audio!.destination);
+        osc.start(start);
+        osc.stop(start + NOTE_LENGTH);
+      });
     }
-    setTimeout(() => void ctx.close(), 1000);
   } catch {
-    // Audio blocked until the user has interacted with the page.
+    // Audio blocked or unavailable. The notification still shows.
   }
 }

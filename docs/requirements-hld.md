@@ -97,7 +97,8 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-6.1 **Android and iOS apps:** when focus or a break ends, the phone plays a notification sound and shows a notification, even if the screen is off, the app is closed, and there is no network.
 - FR-6.2 On iOS, the sound follows the ring/silent switch. In silent mode the phone vibrates only. This is accepted for v1. AlarmKit is deferred (section 9).
 - FR-6.3 **Web:** alerts play a sound and show a browser notification while the app is open. The web version keeps the screen on during a timer (Screen Wake Lock) where supported. Alerts with the screen off or the tab closed are not guaranteed in the browser, and the app tells the user this the first time they start a timer on the web.
-- FR-6.4 Alert sound: the system default notification sound in v1.
+- FR-6.4 Alert sound: the system default notification sound in the apps. On the web, a built-in chime of three rising notes played twice (about 2 seconds). Browsers only play sound that a tap unlocked, so the chime is unlocked when the user taps Start focus or Resume.
+- FR-6.5 **Sound on/off and Test sound** in Settings. The choice is per device (stored on the device, not synced) and on by default. With sound off, alerts still show as notifications: silent in the browser, and on Android through a separate low-importance channel (no sound or banner). Test sound plays the alert now: the chime on the web, a test notification in the apps.
 
 ### FR-7 Progress and over-completion
 

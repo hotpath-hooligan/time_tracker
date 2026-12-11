@@ -82,6 +82,8 @@ export function TimerScreen() {
   };
 
   async function start() {
+    // Must run in the tap itself, before any await (FR-6.3).
+    getTimerAlerts().unlockSound();
     if (t && !isActiveTask && t.phase !== 'ready' && !confirmSwitch) return setConfirmSwitch(true);
     setConfirmSwitch(false);
     // Ask for notification permission on first start. On the web, explain the limitation once (FR-6.3).
@@ -160,7 +162,13 @@ export function TimerScreen() {
         )}
         {isActiveTask && phase === 'focus' && !paused && <button onClick={() => act(timer.pause)}>Pause</button>}
         {isActiveTask && paused && (
-          <button className="primary" onClick={() => act(timer.resume)}>
+          <button
+            className="primary"
+            onClick={() => {
+              getTimerAlerts().unlockSound();
+              void act(timer.resume);
+            }}
+          >
             Resume
           </button>
         )}

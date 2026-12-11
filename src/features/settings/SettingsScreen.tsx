@@ -3,6 +3,8 @@ import { useState, type FormEvent } from 'react';
 import { AuthError, deleteAccount, signOut, unsyncedChanges, useAuth } from '../../auth/auth';
 import type { StoredSession } from '../../auth/session';
 import { repos } from '../../db/repositories';
+import { getTimerAlerts, isNative } from '../../platform';
+import { isSoundOn, setSoundOn } from '../../platform/alerts/soundPreference';
 import { DEFAULT_TIMER_SETTINGS, isTracked, type Label, type TimerSettings } from '../../domain/types';
 import { syncNow } from '../../sync/service';
 import { errorMessage, useLabels } from '../../ui/common';
@@ -25,6 +27,8 @@ export function SettingsScreen() {
       <h2>Timer</h2>
       {/* Rendered once settings have loaded, so the form starts from stored values. */}
       {saved && <TimerSettingsForm saved={saved} />}
+      <h2>Sound</h2>
+      <SoundSection />
       <h2>Labels</h2>
       <LabelsSection />
       {auth.status === 'signedIn' && (
@@ -36,6 +40,54 @@ export function SettingsScreen() {
         </>
       )}
     </section>
+  );
+}
+
+/** FR-6.5: alert sound on or off for this device, and a way to hear it. */
+function SoundSection() {
+  const [on, setOn] = useState(isSoundOn);
+  const [error, setError] = useState<string | null>(null);
+
+  async function test() {
+    setError(null);
+    try {
+      await getTimerAlerts().testSound();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  return (
+    <div className="form">
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => {
+            setSoundOn(e.target.checked);
+            setOn(e.target.checked);
+          }}
+        />
+        Play a sound when focus or a break ends
+        <span className="small">
+          {isNative
+            ? on
+              ? 'Uses your phone’s notification sound. Applies from the next timer you start.'
+              : 'Alerts still appear as silent notifications. Applies from the next timer you start.'
+            : 'On this device only. In the browser, the sound plays only while the app is open.'}
+        </span>
+      </label>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="actions">
+        <button type="button" onClick={() => void test()}>
+          Test sound
+        </button>
+      </div>
+    </div>
   );
 }
 
