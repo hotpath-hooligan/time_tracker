@@ -13,6 +13,7 @@ export class WebTimerAlerts implements TimerAlerts {
   private pending: ScheduledAlert[] = [];
 
   constructor() {
+    unlockOnFirstTap();
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return;
       // The page may have been frozen past an alert time. Fire anything overdue, re-acquire the lock.
@@ -105,6 +106,26 @@ function unlockAudio() {
   } catch {
     // No Web Audio: alerts fall back to the notification alone.
   }
+}
+
+/**
+ * A reload forgets the Start tap that unlocked sound, and a timer may still be running. So the
+ * first tap, click or key press anywhere after the page loads unlocks it too. The listeners
+ * remove themselves once sound is unlocked.
+ */
+function unlockOnFirstTap() {
+  // Events browsers accept as a user gesture for audio (pointerdown isn't, for touch).
+  const events = ['click', 'touchend', 'keydown'] as const;
+  const stop = () => events.forEach((e) => document.removeEventListener(e, onGesture, true));
+  const onGesture = () => {
+    unlockAudio();
+    // resume() settles a moment after the tap; stop listening once sound is actually on.
+    audio
+      ?.resume()
+      .then(() => audio?.state === 'running' && stop())
+      .catch(() => {});
+  };
+  events.forEach((e) => document.addEventListener(e, onGesture, true));
 }
 
 /** Three rising notes (C, E, G), played twice: about 2 seconds, so it's hard to miss. */
