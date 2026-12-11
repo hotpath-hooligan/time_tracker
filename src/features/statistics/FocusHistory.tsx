@@ -1,8 +1,9 @@
 import { format, parseISO } from 'date-fns';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { repos } from '../../db/repositories';
+import { LazyBoundary } from '../../ui/LazyBoundary';
 import { dailyFocus, shiftDate, trailingAverage, type FocusSummary } from '../../domain/focusHistory';
 import { formatDuration } from '../../domain/time';
 import { isTracked, type FocusSession, type ISODate, type Label } from '../../domain/types';
@@ -139,9 +140,9 @@ export function DailyFocus({
           <p className="muted small">
             {formatDuration(total)} in {days} days, {formatDuration(total / days)} a day on average.
           </p>
-          <Suspense fallback={<div className="chart" />}>
+          <LazyBoundary>
             <DailyChart rows={rows} color={color} description={PERIODS.find((p) => p.days === days)!.label.toLowerCase()} />
-          </Suspense>
+          </LazyBoundary>
         </>
       )}
     </>

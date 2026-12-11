@@ -1,8 +1,9 @@
 import { addDays, parseISO } from 'date-fns';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { repos } from '../../db/repositories';
+import { LazyBoundary } from '../../ui/LazyBoundary';
 import { totalsByLabel } from '../../domain/labelTotals';
 import { formatDuration, toISODate } from '../../domain/time';
 import { dailyFocus, focusSummary, shiftDate, summaryStart } from '../../domain/focusHistory';
@@ -184,9 +185,9 @@ function TimeByLabel({ today, labelsById }: { today: ISODate; labelsById: Map<st
   return (
     <>
       {header}
-      <Suspense fallback={<div className="chart" />}>
+      <LazyBoundary>
         <LabelChart rows={rows} period={period.label.toLowerCase()} />
-      </Suspense>
+      </LazyBoundary>
       {/* Same data as text, for screen readers and exact numbers. */}
       <table className="totals">
         <thead>

@@ -956,3 +956,12 @@ section > .label-list {
     animation: none !important;
   }
 }
+
+.chart-error {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 20px;
+  text-align: center;
+}

@@ -9,14 +9,34 @@ export default defineConfig({
   base: './',
   // server/ has its own tests that run in the Workers runtime (cd server && npm test).
   test: { include: ['src/**/*.test.ts'] },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Libraries go in their own file, which only changes when a library is upgraded, so an
+        // app update downloads just the app's own code. Recharts stays out: it loads only on
+        // Statistics.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor',
+              test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|dexie|dexie-react-hooks|date-fns|zustand|@capacitor|@capgo|workbox-window)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     VitePWA({
       // HLD 6.6: show an "Update available" banner instead of reloading mid-use.
       registerType: 'prompt',
       injectRegister: false, // registered manually in src/app/pwa.ts (skipped on native)
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      // public/ files are precached by globPatterns below; don't list the icons twice.
+      includeManifestIcons: false,
       manifest: {
+        // A fixed id, so the installed app stays the same app if start_url ever changes.
+        id: './',
         name: 'Time Tracker',
         short_name: 'TimeTracker',
         description: 'Time blocking with a Pomodoro timer and goals',
@@ -34,6 +54,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: 'index.html',
+        // Take control of the page on first install, so it works offline without a reload.
+        // Updates still wait for the "Reload" banner (registerType: 'prompt').
+        clientsClaim: true,
       },
     }),
   ],
