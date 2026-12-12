@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startFocus } from '../domain/timer';
 import { DEFAULT_TIMER_SETTINGS } from '../domain/types';
 import { createRepositories, ValidationError } from './repositories';
@@ -325,7 +325,6 @@ describe('todo lists (FR-12)', () => {
     const eggs = await repos.todos.addItem(list.id, 'eggs');
     const bread = await repos.todos.addItem(list.id, 'bread');
     await repos.todos.setDone(milk.id, true);
-    await new Promise((r) => setTimeout(r, 2));
     await repos.todos.setDone(bread.id, true);
     expect((await repos.todos.listItems(list.id)).map((i) => i.text)).toEqual(['eggs', 'bread', 'milk']);
     expect(await repos.todos.counts()).toEqual({ [list.id]: { done: 2, total: 3 } });
@@ -334,6 +333,23 @@ describe('todo lists (FR-12)', () => {
     expect(reopened).toMatchObject({ done: false, doneAt: null });
     await repos.todos.editItem(eggs.id, 'a dozen eggs');
     expect((await repos.todos.listItems(list.id)).map((i) => i.text)).toEqual(['milk', 'a dozen eggs', 'bread']);
+  });
+
+  it('keeps the order things were made in, even within one millisecond', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+    try {
+      const a = await repos.todos.createList('A');
+      const b = await repos.todos.createList('B');
+      expect(b.createdAt).toBeGreaterThan(a.createdAt);
+      const texts = ['one', 'two', 'three', 'four', 'five'];
+      for (const t of texts) await repos.todos.addItem(a.id, t);
+      expect((await repos.todos.listItems(a.id)).map((i) => i.text)).toEqual(texts);
+      const items = await repos.todos.listItems(a.id);
+      for (const i of items.slice(0, 3)) await repos.todos.setDone(i.id, true);
+      expect((await repos.todos.listItems(a.id)).map((i) => i.text)).toEqual(['four', 'five', 'three', 'two', 'one']);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it('clears done items, and deleting a list deletes its items with tombstones that sync', async () => {

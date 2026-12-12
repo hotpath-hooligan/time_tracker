@@ -457,6 +457,15 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     return clean;
   }
 
+  /**
+   * Now, or just after the latest of `taken` if that is later, so two records made in the same
+   * millisecond still keep the order they were made in.
+   */
+  const nextStamp = (taken: number[]) => Math.max(Date.now(), ...taken.map((t) => t + 1));
+  /** Ties (possible between devices) fall back to the id, so the order is stable everywhere. */
+  const byStamp = (stamp: number, id: string, otherStamp: number, otherId: string) =>
+    stamp - otherStamp || id.localeCompare(otherId);
+
   async function getItem(db: TimeTrackerDB, id: string): Promise<TodoItem> {
     const item = await db.todoItems.get(id);
     if (!item) throw new ValidationError('This item no longer exists');
@@ -465,15 +474,16 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
 
   const todos = {
     /** Oldest list first. */
-    listLists: async () => (await getDb().todoLists.toArray()).sort((a, b) => a.createdAt - b.createdAt),
+    listLists: async () =>
+      (await getDb().todoLists.toArray()).sort((a, b) => byStamp(a.createdAt, a.id, b.createdAt, b.id)),
 
     getList: (id: string) => getDb().todoLists.get(id),
 
     /** Open items oldest first, then done items, most recently ticked first. */
     async listItems(listId: string): Promise<TodoItem[]> {
       const items = await getDb().todoItems.where('listId').equals(listId).toArray();
-      const open = items.filter((i) => !i.done).sort((a, b) => a.createdAt - b.createdAt);
-      const done = items.filter((i) => i.done).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
+      const open = items.filter((i) => !i.done).sort((a, b) => byStamp(a.createdAt, a.id, b.createdAt, b.id));
+      const done = items.filter((i) => i.done).sort((a, b) => byStamp(b.doneAt ?? 0, b.id, a.doneAt ?? 0, a.id));
       return [...open, ...done];
     },
 
@@ -492,7 +502,8 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       const clean = checkText(name, 'a list name', MAX_TODO_LIST_NAME);
       const db = getDb();
       return db.transaction('rw', tracked(db, db.todoLists), async () => {
-        const [list] = await putTracked<TodoList>(db, 'todoList', [{ id: newId(), name: clean, createdAt: Date.now() }]);
+        const createdAt = nextStamp((await db.todoLists.toArray()).map((l) => l.createdAt));
+        const [list] = await putTracked<TodoList>(db, 'todoList', [{ id: newId(), name: clean, createdAt }]);
         return list;
       });
     },
@@ -523,8 +534,10 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       const db = getDb();
       return db.transaction('rw', tracked(db, db.todoLists, db.todoItems), async () => {
         if (!(await db.todoLists.get(listId))) throw new ValidationError('This list no longer exists');
+        const siblings = await db.todoItems.where('listId').equals(listId).toArray();
+        const createdAt = nextStamp(siblings.map((i) => i.createdAt));
         const [item] = await putTracked<TodoItem>(db, 'todoItem', [
-          { id: newId(), listId, text: clean, done: false, createdAt: Date.now(), doneAt: null },
+          { id: newId(), listId, text: clean, done: false, createdAt, doneAt: null },
         ]);
         return item;
       });
@@ -544,7 +557,9 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       return db.transaction('rw', tracked(db, db.todoItems), async () => {
         const item = await getItem(db, id);
         if (item.done === done) return item;
-        const [saved] = await putTracked<TodoItem>(db, 'todoItem', [{ ...item, done, doneAt: done ? Date.now() : null }]);
+        const siblings = done ? await db.todoItems.where('listId').equals(item.listId).toArray() : [];
+        const doneAt = done ? nextStamp(siblings.map((i) => i.doneAt ?? 0)) : null;
+        const [saved] = await putTracked<TodoItem>(db, 'todoItem', [{ ...item, done, doneAt }]);
         return saved;
       });
     },
