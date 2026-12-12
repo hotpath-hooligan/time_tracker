@@ -8,6 +8,8 @@ import {
   DEFAULT_TIMER_SETTINGS,
   isTracked,
   MAX_NOTE_LENGTH,
+  MAX_TODO_LIST_NAME,
+  MAX_TODO_TEXT,
   TIMER_SETTINGS_ID,
   type ActiveTimer,
   type DayPlan,
@@ -19,6 +21,8 @@ import {
   type RoutineTask,
   type SettingsRecord,
   type TimerSettings,
+  type TodoItem,
+  type TodoList,
 } from '../domain/types';
 import { currentDb } from './current';
 import { SINGLETON_KEY, type TimeTrackerDB } from './schema';
@@ -445,7 +449,126 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     },
   };
 
-  return { labels, routine, days, focus, goals, settings, activeTimer };
+  // ---- Todo lists (FR-12) ----
+  function checkText(value: string, what: string, max: number): string {
+    const clean = value.replace(/\s+/g, ' ').trim();
+    if (!clean) throw new ValidationError(`Enter ${what}`);
+    if (clean.length > max) throw new ValidationError(`Keep ${what} to ${max} characters`);
+    return clean;
+  }
+
+  async function getItem(db: TimeTrackerDB, id: string): Promise<TodoItem> {
+    const item = await db.todoItems.get(id);
+    if (!item) throw new ValidationError('This item no longer exists');
+    return item;
+  }
+
+  const todos = {
+    /** Oldest list first. */
+    listLists: async () => (await getDb().todoLists.toArray()).sort((a, b) => a.createdAt - b.createdAt),
+
+    getList: (id: string) => getDb().todoLists.get(id),
+
+    /** Open items oldest first, then done items, most recently ticked first. */
+    async listItems(listId: string): Promise<TodoItem[]> {
+      const items = await getDb().todoItems.where('listId').equals(listId).toArray();
+      const open = items.filter((i) => !i.done).sort((a, b) => a.createdAt - b.createdAt);
+      const done = items.filter((i) => i.done).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
+      return [...open, ...done];
+    },
+
+    /** Done and total item counts per list id. Lists with no items are absent. */
+    async counts(): Promise<Record<string, { done: number; total: number }>> {
+      const counts: Record<string, { done: number; total: number }> = {};
+      await getDb().todoItems.each((i) => {
+        const c = (counts[i.listId] ??= { done: 0, total: 0 });
+        c.total++;
+        if (i.done) c.done++;
+      });
+      return counts;
+    },
+
+    async createList(name: string): Promise<TodoList> {
+      const clean = checkText(name, 'a list name', MAX_TODO_LIST_NAME);
+      const db = getDb();
+      return db.transaction('rw', tracked(db, db.todoLists), async () => {
+        const [list] = await putTracked<TodoList>(db, 'todoList', [{ id: newId(), name: clean, createdAt: Date.now() }]);
+        return list;
+      });
+    },
+
+    async renameList(id: string, name: string): Promise<TodoList> {
+      const clean = checkText(name, 'a list name', MAX_TODO_LIST_NAME);
+      const db = getDb();
+      return db.transaction('rw', tracked(db, db.todoLists), async () => {
+        const list = await db.todoLists.get(id);
+        if (!list) throw new ValidationError('This list no longer exists');
+        const [saved] = await putTracked<TodoList>(db, 'todoList', [{ ...list, name: clean }]);
+        return saved;
+      });
+    },
+
+    /** Deletes the list and every item in it. */
+    deleteList(id: string) {
+      const db = getDb();
+      return db.transaction('rw', tracked(db, db.todoLists, db.todoItems), async () => {
+        const itemIds = (await db.todoItems.where('listId').equals(id).primaryKeys()) as string[];
+        await deleteTracked(db, 'todoItem', itemIds);
+        await deleteTracked(db, 'todoList', [id]);
+      });
+    },
+
+    async addItem(listId: string, text: string): Promise<TodoItem> {
+      const clean = checkText(text, 'the item', MAX_TODO_TEXT);
+      const db = getDb();
+      return db.transaction('rw', tracked(db, db.todoLists, db.todoItems), async () => {
+        if (!(await db.todoLists.get(listId))) throw new ValidationError('This list no longer exists');
+        const [item] = await putTracked<TodoItem>(db, 'todoItem', [
+          { id: newId(), listId, text: clean, done: false, createdAt: Date.now(), doneAt: null },
+        ]);
+        return item;
+      });
+    },
+
+    async editItem(id: string, text: string): Promise<TodoItem> {
+      const clean = checkText(text, 'the item', MAX_TODO_TEXT);
+      const db = getDb();
+      return db.transaction('rw', tracked(db, db.todoItems), async () => {
+        const [saved] = await putTracked<TodoItem>(db, 'todoItem', [{ ...(await getItem(db, id)), text: clean }]);
+        return saved;
+      });
+    },
+
+    async setDone(id: string, done: boolean): Promise<TodoItem> {
+      const db = getDb();
+      return db.transaction('rw', tracked(db, db.todoItems), async () => {
+        const item = await getItem(db, id);
+        if (item.done === done) return item;
+        const [saved] = await putTracked<TodoItem>(db, 'todoItem', [{ ...item, done, doneAt: done ? Date.now() : null }]);
+        return saved;
+      });
+    },
+
+    deleteItem(id: string) {
+      const db = getDb();
+      return db.transaction('rw', tracked(db, db.todoItems), () => deleteTracked(db, 'todoItem', [id]));
+    },
+
+    /** Deletes the list's done items. */
+    clearDone(listId: string) {
+      const db = getDb();
+      return db.transaction('rw', tracked(db, db.todoItems), async () => {
+        const items = await db.todoItems.where('listId').equals(listId).toArray();
+        await deleteTracked(
+          db,
+          'todoItem',
+          items.filter((i) => i.done).map((i) => i.id),
+        );
+      });
+    },
+  };
+
+  return { labels, routine, days, focus, goals, settings, activeTimer, todos };
 }
 
 export type Repositories = ReturnType<typeof createRepositories>;

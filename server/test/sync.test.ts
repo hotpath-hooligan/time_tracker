@@ -110,6 +110,24 @@ describe('push and pull', () => {
     expect([...p1.changes, ...p2.changes, ...p3.changes].map((c) => c.id)).toEqual(['lbl:l0', 'lbl:l1', 'lbl:l2', 'lbl:l3', 'lbl:l4']);
   });
 
+  it('stores todo lists and items (FR-12)', async () => {
+    const token = await signIn();
+    const t = now();
+    const list: Change = { kind: 'todoList', id: 'l1', updatedAt: t, deleted: false, data: { id: 'l1', name: 'Groceries', createdAt: t } };
+    const item: Change = {
+      kind: 'todoItem',
+      id: 'i1',
+      updatedAt: t,
+      deleted: false,
+      data: { id: 'i1', listId: 'l1', text: 'milk', done: false, createdAt: t, doneAt: null },
+    };
+    await push(token, [list, item]);
+    expect((await pull(token)).changes.map((c) => [c.kind, c.id])).toEqual([
+      ['todoList', 'l1'],
+      ['todoItem', 'i1'],
+    ]);
+  });
+
   it("keeps each user's data separate", async () => {
     const ana = await signIn('sub-ana', 'ana@example.com');
     const ben = await signIn('sub-ben', 'ben@example.com');

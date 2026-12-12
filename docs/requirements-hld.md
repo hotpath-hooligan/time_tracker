@@ -107,6 +107,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-7.1 A day task's progress is the sum of its focus sessions.
 - FR-7.2 The timer stops at the task's scheduled length (FR-5.13), but time added by hand (FR-7.3) can take progress past it. It is then shown as, for example, "1h 20m of 1h (133%)".
 - FR-7.3 **Adjusting time.** For a tracked task dated today or earlier, the user can open its time log, which lists the task's focus sessions. There they can add minutes that the timer missed (1 to 1440 per entry, saved as a session marked "added by hand") and remove a wrong session, from the timer or added by hand. Future days cannot be adjusted. The time log opens from a task on a past day (Today screen, earlier date) and from **Adjust time** on the Timer screen.
+
 - FR-7.4 **Session notes.** Any focus session can have a one-line note (up to 200 characters), such as "finished chapter 3". Notes are added, edited and cleared in the time log, as an optional field when adding time by hand, and on the Timer screen during the break for the session that just ended. Notes sync with the session.
 
 ### FR-8 Goals
@@ -169,6 +170,16 @@ Also:
 - FR-11.5 Deletes sync. A record deleted on one device is deleted on the others.
 - FR-11.6 Applying the routine to the same day on two devices gives the same tasks, not duplicates. Creating a label with the same name on two devices gives one label.
 - FR-11.7 Settings shows the sync status: last synced time, number of pending changes, and an error message if the last sync failed. A **Sync now** button runs a sync immediately.
+
+### FR-12 Todo lists
+
+Todo lists are separate from the plan: they have nothing to do with tasks, labels, the timer, goals or statistics.
+
+- FR-12.1 The user can create, rename and delete any number of named lists (name 1 to 60 characters). Deleting a list asks for confirmation and deletes its items.
+- FR-12.2 A list holds items: one line of text each (1 to 300 characters) with a done checkbox. The user can add, tick and untick, edit, and delete items. Clearing an item's text while editing deletes it.
+- FR-12.3 Open items are shown oldest first, then done items, most recently ticked first, struck through. **Clear done** deletes the list's done items.
+- FR-12.4 Lists and items sync like every other record (FR-11).
+- FR-12.5 Todo is a tab in the bottom bar. Settings moved out of the bar to a gear button on the Today screen.
 
 ## 4. Non-functional requirements
 
@@ -325,6 +336,23 @@ interface Goal {
   updatedAt: number;
 }
 
+interface TodoList {       // FR-12
+  id: string;              // UUID
+  name: string;
+  createdAt: number;       // epoch ms; lists are shown oldest first
+  updatedAt: number;
+}
+
+interface TodoItem {       // FR-12
+  id: string;              // UUID
+  listId: string;
+  text: string;
+  done: boolean;
+  createdAt: number;       // epoch ms
+  doneAt: number | null;   // when ticked, for ordering done items
+  updatedAt: number;
+}
+
 interface TimerSettings {
   focusMin: number;                 // default 25
   shortBreakMin: number;            // default 5
@@ -337,7 +365,8 @@ interface TimerSettings {
 interface PendingChange { kind: RecordKind; id: string; updatedAt: number; deleted: boolean }
 interface Tombstone     { kind: RecordKind; id: string; updatedAt: number }
 interface SyncState     { lastRev: number; lastSyncedAt: number | null; lastError: string | null }
-type RecordKind = 'label' | 'routine' | 'routineTask' | 'dayPlan' | 'dayTask' | 'focusSession' | 'goal' | 'settings';
+type RecordKind = 'label' | 'routine' | 'routineTask' | 'dayPlan' | 'dayTask' | 'focusSession' | 'goal' | 'settings'
+                | 'todoList' | 'todoItem';
 
 // Singleton. Present only while a timer is active. Device-local, not synced.
 interface ActiveTimer {
@@ -365,6 +394,8 @@ interface ActiveTimer {
 | `focusSessions` | `id` | `dayTaskId`, `[labelId+date]` |
 | `goals` | `id` | `labelId` |
 | `settings` | key | |
+| `todoLists` | `id` | |
+| `todoItems` | `id` | `listId` |
 | `activeTimer` | key | |
 | `pendingChanges` | `[kind+id]` | |
 | `tombstones` | `[kind+id]` | |
@@ -466,7 +497,8 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 | **Statistics** | Today's progress, goal cards, cards for labels without a goal, daily focus chart with trend, time by label (7 days, 30 days, all time). |
 | **Label** | One label: its goal card, today / yesterday / this week / last week / 7-day average, and daily history with trend (FR-9.10). |
 | **Sign in** | Shown until the user signs in. App name and a **Sign in with Google** button. |
-| **Settings** | Timer durations, labels with their **Track time** setting, account (email, sign out, delete account), sync status and **Sync now**. |
+| **Todo** | Named todo lists with done counts; one list's items to add, tick, edit and delete (FR-12). |
+| **Settings** | Opened from the gear on the Today screen. Timer durations, labels with their **Track time** setting, account (email, sign out, delete account), sync status and **Sync now**. |
 
 ### 6.9 Project structure
 
@@ -575,6 +607,8 @@ Remote changes are applied with the same Dexie transaction rules as local writes
 - Last write wins uses device clocks. A device with a clock several minutes off can lose or win a conflict it should not. This is acceptable for one person's own devices.
 - Tombstones are kept forever on the server in v1. They are small.
 
+**Adding a record kind:** the server's `RECORD_KINDS` must accept it before any app sends it, so the Worker is deployed first. An older app skips records of kinds it doesn't know but still moves past them, so the Dexie version that adds a kind resets `lastRev` to 0 and pulls everything once (as version 2 did for todo lists). Applying is idempotent, so this only costs one full download.
+
 ### 6.12 Sign-in and sessions
 
 1. The app calls `SocialLogin.login({ provider: 'google' })` and gets a Google ID token.
@@ -613,6 +647,7 @@ The app sends the token as a Bearer header, not a cookie. This works across orig
 | Timer can only start on a day task dated today | Timer |
 | Timer and goals only for tracked labels | Timer, goal form |
 | Time added by hand: 1 to 1440 min, on a tracked task dated today or earlier | Time log |
+| Todo list name 1 to 60 characters, item 1 to 300 characters | Todo screens |
 | A label with goals stays tracked | Settings |
 
 ## 8. Testing

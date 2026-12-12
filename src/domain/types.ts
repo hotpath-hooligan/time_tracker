@@ -112,8 +112,39 @@ export interface ActiveTimer {
 
 // ---- Sync bookkeeping (device-local) ----
 
+// ---- Todo lists (FR-12): separate from the plan, timer and stats ----
+
+export const MAX_TODO_LIST_NAME = 60;
+export const MAX_TODO_TEXT = 300;
+
+export interface TodoList extends Synced {
+  id: string;
+  name: string;
+  createdAt: number;
+}
+
+export interface TodoItem extends Synced {
+  id: string;
+  listId: string;
+  text: string;
+  done: boolean;
+  createdAt: number;
+  /** When it was ticked, for ordering the done items. null while open. */
+  doneAt: number | null;
+}
+
 /** Must match RECORD_KINDS in server/src/sync.ts. */
-export type RecordKind = 'label' | 'routine' | 'routineTask' | 'dayPlan' | 'dayTask' | 'focusSession' | 'goal' | 'settings';
+export type RecordKind =
+  | 'label'
+  | 'routine'
+  | 'routineTask'
+  | 'dayPlan'
+  | 'dayTask'
+  | 'focusSession'
+  | 'goal'
+  | 'settings'
+  | 'todoList'
+  | 'todoItem';
 
 export const RECORD_KINDS: readonly RecordKind[] = [
   'label',
@@ -124,6 +155,8 @@ export const RECORD_KINDS: readonly RecordKind[] = [
   'focusSession',
   'goal',
   'settings',
+  'todoList',
+  'todoItem',
 ];
 
 /** A local change the server hasn't accepted yet. The value is read from the record at push time. */

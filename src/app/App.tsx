@@ -15,15 +15,18 @@ import { preloadCharts } from '../features/statistics/preloadCharts';
 import { StatisticsScreen } from '../features/statistics/StatisticsScreen';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { TimerBar } from '../features/timer/TimerBar';
-import { GoalsIcon, RoutineIcon, SettingsIcon, StatsIcon, TodayIcon } from '../ui/icons';
+import { TodoListScreen } from '../features/todo/TodoListScreen';
+import { TodoListsScreen } from '../features/todo/TodoListsScreen';
+import { GoalsIcon, RoutineIcon, StatsIcon, TodayIcon, TodoIcon } from '../ui/icons';
 
 const NAV = [
   { to: '/today', label: 'Today', icon: <TodayIcon /> },
+  { to: '/todo', label: 'Todo', icon: <TodoIcon /> },
   { to: '/routine', label: 'Routine', icon: <RoutineIcon /> },
   { to: '/goals', label: 'Goals', icon: <GoalsIcon /> },
   { to: '/statistics', label: 'Stats', icon: <StatsIcon /> },
-  { to: '/settings', label: 'Settings', icon: <SettingsIcon /> },
 ];
+// Settings opens from the gear on the Today screen.
 
 export function App() {
   const applyUpdate = usePwaUpdate();
@@ -61,6 +64,8 @@ function SignedInApp({ expired }: { expired: boolean }) {
           <Route path="/statistics" element={<StatisticsScreen />} />
           <Route path="/labels/:labelId" element={<LabelScreen />} />
           <Route path="/settings" element={<SettingsScreen />} />
+          <Route path="/todo" element={<TodoListsScreen />} />
+          <Route path="/todo/:listId" element={<TodoListScreen />} />
           <Route path="*" element={<Navigate to="/today" replace />} />
         </Routes>
       </main>

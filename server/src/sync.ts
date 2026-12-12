@@ -11,6 +11,8 @@ export const RECORD_KINDS = new Set([
   'focusSession',
   'goal',
   'settings',
+  'todoList',
+  'todoItem',
 ]);
 
 export const MAX_PUSH = 200;

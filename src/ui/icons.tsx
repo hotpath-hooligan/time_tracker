@@ -56,8 +56,16 @@ export const StatsIcon = () => (
 
 export const SettingsIcon = () => (
   <Icon>
-    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
-    <circle cx="15" cy="7" r="2" />
-    <circle cx="9" cy="17" r="2" />
+    <path d="M10.3 3.5h3.4l.5 2.4 1.7 1 2.3-.8 1.7 2.9-1.8 1.6v2l1.8 1.6-1.7 2.9-2.3-.8-1.7 1-.5 2.4h-3.4l-.5-2.4-1.7-1-2.3.8-1.7-2.9 1.8-1.6v-2L4.1 9l1.7-2.9 2.3.8 1.7-1z" />
+    <circle cx="12" cy="12" r="2.8" />
+  </Icon>
+);
+
+export const TodoIcon = () => (
+  <Icon>
+    <rect x="3.5" y="4.5" width="5" height="5" rx="1.2" />
+    <path d="m4.8 7 1 1 1.6-1.8" />
+    <rect x="3.5" y="14.5" width="5" height="5" rx="1.2" />
+    <path d="M12 7h8.5M12 17h8.5" />
   </Icon>
 );

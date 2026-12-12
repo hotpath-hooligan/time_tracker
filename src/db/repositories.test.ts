@@ -299,3 +299,60 @@ describe('focus.listBetween', () => {
     expect(sessions.map((s) => s.dayTaskId).sort()).toEqual([ta.id, tb.id].sort());
   });
 });
+
+describe('todo lists (FR-12)', () => {
+  it('creates, renames and lists lists in the order they were made', async () => {
+    const a = await repos.todos.createList('  Groceries ');
+    const b = await repos.todos.createList('Trip');
+    expect(a.name).toBe('Groceries');
+    await repos.todos.renameList(a.id, 'Shopping');
+    expect((await repos.todos.listLists()).map((l) => l.name)).toEqual(['Shopping', 'Trip']);
+    expect(await db.pendingChanges.get(['todoList', b.id])).toBeDefined();
+  });
+
+  it('rejects empty and over-long names and items', async () => {
+    await expect(repos.todos.createList('   ')).rejects.toThrow('Enter a list name');
+    await expect(repos.todos.createList('x'.repeat(61))).rejects.toThrow('60 characters');
+    const list = await repos.todos.createList('Groceries');
+    await expect(repos.todos.addItem(list.id, '')).rejects.toThrow('Enter the item');
+    await expect(repos.todos.addItem(list.id, 'x'.repeat(301))).rejects.toThrow('300 characters');
+    await expect(repos.todos.addItem('missing', 'milk')).rejects.toThrow('no longer exists');
+  });
+
+  it('ticks items, keeps open ones first and the latest ticked first among done', async () => {
+    const list = await repos.todos.createList('Groceries');
+    const milk = await repos.todos.addItem(list.id, 'milk');
+    const eggs = await repos.todos.addItem(list.id, 'eggs');
+    const bread = await repos.todos.addItem(list.id, 'bread');
+    await repos.todos.setDone(milk.id, true);
+    await new Promise((r) => setTimeout(r, 2));
+    await repos.todos.setDone(bread.id, true);
+    expect((await repos.todos.listItems(list.id)).map((i) => i.text)).toEqual(['eggs', 'bread', 'milk']);
+    expect(await repos.todos.counts()).toEqual({ [list.id]: { done: 2, total: 3 } });
+
+    const reopened = await repos.todos.setDone(milk.id, false);
+    expect(reopened).toMatchObject({ done: false, doneAt: null });
+    await repos.todos.editItem(eggs.id, 'a dozen eggs');
+    expect((await repos.todos.listItems(list.id)).map((i) => i.text)).toEqual(['milk', 'a dozen eggs', 'bread']);
+  });
+
+  it('clears done items, and deleting a list deletes its items with tombstones that sync', async () => {
+    const list = await repos.todos.createList('Groceries');
+    const other = await repos.todos.createList('Trip');
+    const milk = await repos.todos.addItem(list.id, 'milk');
+    const eggs = await repos.todos.addItem(list.id, 'eggs');
+    const passport = await repos.todos.addItem(other.id, 'passport');
+    await repos.todos.setDone(milk.id, true);
+
+    await repos.todos.clearDone(list.id);
+    expect((await repos.todos.listItems(list.id)).map((i) => i.text)).toEqual(['eggs']);
+    expect(await db.tombstones.get(['todoItem', milk.id])).toBeDefined();
+
+    await repos.todos.deleteList(list.id);
+    expect(await repos.todos.getList(list.id)).toBeUndefined();
+    expect(await db.todoItems.get(eggs.id)).toBeUndefined();
+    expect(await db.pendingChanges.get(['todoItem', eggs.id])).toMatchObject({ deleted: true });
+    expect(await db.pendingChanges.get(['todoList', list.id])).toMatchObject({ deleted: true });
+    expect(await db.todoItems.get(passport.id)).toBeDefined();
+  });
+});

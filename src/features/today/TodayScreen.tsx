@@ -6,6 +6,7 @@ import { repos } from '../../db/repositories';
 import { toISODate } from '../../domain/time';
 import type { DayTask } from '../../domain/types';
 import { useLabels } from '../../ui/common';
+import { SettingsIcon } from '../../ui/icons';
 import { TaskForm } from '../../ui/TaskForm';
 import { TimeLog } from '../../ui/TimeLog';
 import { useToday } from '../../ui/useToday';
@@ -33,9 +34,14 @@ export function TodayScreen() {
     <section>
       <header className="screen-header">
         <h1>{isToday ? 'Today' : format(parseISO(date), 'EEE d MMM')}</h1>
-        <Link className="button" to={`/day/${date}`}>
-          Edit day
-        </Link>
+        <div className="header-actions">
+          <Link className="button" to={`/day/${date}`}>
+            Edit day
+          </Link>
+          <Link className="button icon-button" to="/settings" aria-label="Settings" title="Settings">
+            <SettingsIcon />
+          </Link>
+        </div>
       </header>
 
       <nav className="date-nav" aria-label="Change date">

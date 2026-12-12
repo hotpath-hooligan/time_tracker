@@ -12,6 +12,8 @@ import type {
   RoutineTask,
   SettingsRecord,
   SyncState,
+  TodoItem,
+  TodoList,
   Tombstone,
 } from '../domain/types';
 
@@ -38,6 +40,8 @@ export class TimeTrackerDB extends Dexie {
   focusSessions!: EntityTable<FocusSession, 'id'>;
   goals!: EntityTable<Goal, 'id'>;
   settings!: EntityTable<SettingsRecord, 'id'>;
+  todoLists!: EntityTable<TodoList, 'id'>;
+  todoItems!: EntityTable<TodoItem, 'id'>;
   activeTimer!: EntityTable<ActiveTimerRow, 'key'>;
   pendingChanges!: Table<PendingChange, [RecordKind, string]>;
   tombstones!: Table<Tombstone, [RecordKind, string]>;
@@ -61,5 +65,10 @@ export class TimeTrackerDB extends Dexie {
       tombstones: '[kind+id]',
       syncState: 'key',
     });
+    // Todo lists (FR-12). An app from before this version skipped todo records it pulled but
+    // still moved past them, so pull everything again once; applying is idempotent (HLD 6.11).
+    this.version(2)
+      .stores({ todoLists: 'id', todoItems: 'id, listId' })
+      .upgrade((tx) => tx.table('syncState').toCollection().modify({ lastRev: 0 }));
   }
 }

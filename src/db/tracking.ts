@@ -17,6 +17,8 @@ const TABLE_NAMES: Record<RecordKind, string> = {
   focusSession: 'focusSessions',
   goal: 'goals',
   settings: 'settings',
+  todoList: 'todoLists',
+  todoItem: 'todoItems',
 };
 
 export function syncedTable(db: TimeTrackerDB, kind: RecordKind): Table<SyncedRow, string> {
