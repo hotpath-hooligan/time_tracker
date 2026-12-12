@@ -38,4 +38,7 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Exact timer alerts without the user turning on "Alarms & reminders". Granted at install.
+         Fine for sideloaded builds; the Play Store only allows it for alarm and calendar apps. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 </manifest>

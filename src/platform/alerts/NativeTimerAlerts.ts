@@ -4,7 +4,12 @@ import type { PermissionResult, ScheduledAlert, TimerAlerts } from './TimerAlert
 
 import { isSoundOn } from './soundPreference';
 
-const CHANNEL_ID = 'timer';
+// Android fixes a channel's sound when it is created, so the chime needed a new channel id.
+// 'timer' was the first channel, with the default notification sound; it is deleted.
+const CHANNEL_ID = 'timer-chime';
+const OLD_CHANNEL_ID = 'timer';
+// android/app/src/main/res/raw/timer_chime.wav: the web chime (WebTimerAlerts), rendered to a file.
+const CHIME = 'timer_chime.wav';
 // FR-6.5: Android channels can't be silenced while staying high priority, so "sound off" uses a
 // separate low-importance channel: the alert shows in the shade without sound or a banner.
 const SILENT_CHANNEL_ID = 'timer-silent';
@@ -12,8 +17,9 @@ const TEST_ALERT_ID = 9999;
 
 /**
  * OS-scheduled notifications. They fire with the screen off, the app killed, and no network.
- * Android 14+ also needs exact alarm access (SCHEDULE_EXACT_ALARM) granted in system settings,
- * otherwise alerts can be minutes late in Doze. See HLD 6.6.
+ * They need exact alarm access, otherwise Android may deliver them seconds to minutes late. The
+ * manifest asks for USE_EXACT_ALARM, which is granted at install; if it is ever missing,
+ * requestPermission() opens the system screen for it. See HLD 6.6.
  */
 export class NativeTimerAlerts implements TimerAlerts {
   private scheduledIds: number[] = [];
@@ -64,6 +70,8 @@ export class NativeTimerAlerts implements TimerAlerts {
   async testSound(): Promise<void> {
     if ((await this.requestPermission()) !== 'granted') return;
     await this.ensureChannel();
+    // No `schedule`: the plugin posts it straight away. Scheduling it even a second ahead goes
+    // through AlarmManager, which Android may deliver several seconds late.
     await LocalNotifications.schedule({
       notifications: [
         {
@@ -71,7 +79,6 @@ export class NativeTimerAlerts implements TimerAlerts {
           title: 'Test alert',
           body: 'This is how the timer will sound.',
           channelId: CHANNEL_ID,
-          schedule: { at: new Date(Date.now() + 1000), allowWhileIdle: true },
         },
       ],
     });
@@ -89,6 +96,7 @@ export class NativeTimerAlerts implements TimerAlerts {
         name: 'Timer alerts',
         description: 'Focus and break end alerts',
         importance: 5, // high: sound and heads-up
+        sound: CHIME,
         visibility: 1,
         vibration: true,
       }),
@@ -100,6 +108,7 @@ export class NativeTimerAlerts implements TimerAlerts {
         visibility: 1,
         vibration: false,
       }),
+      LocalNotifications.deleteChannel({ id: OLD_CHANNEL_ID }),
     ]).then(() => undefined);
     return this.channelReady;
   }

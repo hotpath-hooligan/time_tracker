@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The timer notification channel names its sound by string, so resource shrinking can't see it's used. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/timer_chime" />
