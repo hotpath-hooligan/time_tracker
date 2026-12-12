@@ -21,10 +21,10 @@ import { GoalsIcon, RoutineIcon, StatsIcon, TodayIcon, TodoIcon } from '../ui/ic
 
 const NAV = [
   { to: '/today', label: 'Today', icon: <TodayIcon /> },
+  { to: '/statistics', label: 'Stats', icon: <StatsIcon /> },
   { to: '/todo', label: 'Todo', icon: <TodoIcon /> },
   { to: '/routine', label: 'Routine', icon: <RoutineIcon /> },
   { to: '/goals', label: 'Goals', icon: <GoalsIcon /> },
-  { to: '/statistics', label: 'Stats', icon: <StatsIcon /> },
 ];
 // Settings opens from the gear on the Today screen.
 

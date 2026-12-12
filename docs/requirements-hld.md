@@ -179,7 +179,7 @@ Todo lists are separate from the plan: they have nothing to do with tasks, label
 - FR-12.2 A list holds items: one line of text each (1 to 300 characters) with a done checkbox. The user can add, tick and untick, edit, and delete items. Clearing an item's text while editing deletes it.
 - FR-12.3 Open items are shown oldest first, then done items, most recently ticked first, struck through. **Clear done** deletes the list's done items.
 - FR-12.4 Lists and items sync like every other record (FR-11).
-- FR-12.5 Todo is a tab in the bottom bar. Settings moved out of the bar to a gear button on the Today screen.
+- FR-12.5 Todo is a tab in the bottom bar, which reads Today, Stats, Todo, Routine, Goals. Settings moved out of the bar to a gear button on the Today screen.
 
 ## 4. Non-functional requirements
 
