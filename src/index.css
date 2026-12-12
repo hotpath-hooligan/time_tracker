@@ -911,6 +911,33 @@ section > .label-list {
   border-bottom: 1px solid var(--border);
 }
 
+.session-list .session-main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.session-note {
+  overflow-wrap: anywhere;
+}
+
+.session-note-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.session-note-form input {
+  flex: 1 1 12rem;
+}
+
+.session-note-form .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .session-list li:last-child,
 .label-list li:last-child {
   border-bottom: none;

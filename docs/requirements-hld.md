@@ -107,6 +107,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-7.1 A day task's progress is the sum of its focus sessions.
 - FR-7.2 The timer stops at the task's scheduled length (FR-5.13), but time added by hand (FR-7.3) can take progress past it. It is then shown as, for example, "1h 20m of 1h (133%)".
 - FR-7.3 **Adjusting time.** For a tracked task dated today or earlier, the user can open its time log, which lists the task's focus sessions. There they can add minutes that the timer missed (1 to 1440 per entry, saved as a session marked "added by hand") and remove a wrong session, from the timer or added by hand. Future days cannot be adjusted. The time log opens from a task on a past day (Today screen, earlier date) and from **Adjust time** on the Timer screen.
+- FR-7.4 **Session notes.** Any focus session can have a one-line note (up to 200 characters), such as "finished chapter 3". Notes are added, edited and cleared in the time log, as an optional field when adding time by hand, and on the Timer screen during the break for the session that just ended. Notes sync with the session.
 
 ### FR-8 Goals
 

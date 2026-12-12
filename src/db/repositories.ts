@@ -7,6 +7,7 @@ import {
   DEFAULT_ROUTINE_ID,
   DEFAULT_TIMER_SETTINGS,
   isTracked,
+  MAX_NOTE_LENGTH,
   TIMER_SETTINGS_ID,
   type ActiveTimer,
   type DayPlan,
@@ -264,6 +265,13 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
   }
 
   // ---- Focus sessions (FR-5, FR-7) ----
+  /** FR-7.4: trimmed to one line; '' means no note. */
+  function checkNote(note: string): string {
+    const clean = note.replace(/\s+/g, ' ').trim();
+    if (clean.length > MAX_NOTE_LENGTH) throw new ValidationError(`Keep the note to ${MAX_NOTE_LENGTH} characters`);
+    return clean;
+  }
+
   const focus = {
     async add(s: Omit<Input<FocusSession>, 'id'>) {
       const db = getDb();
@@ -298,10 +306,11 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
      * FR-7.3: add time missed by the timer, on today or a past day. `today` comes from the caller
      * so the screen and the check agree on the date.
      */
-    async addManual(dayTaskId: string, minutes: number, today: ISODate): Promise<FocusSession> {
+    async addManual(dayTaskId: string, minutes: number, today: ISODate, note = ''): Promise<FocusSession> {
       if (!Number.isInteger(minutes) || minutes < 1 || minutes > MINUTES_PER_DAY) {
         throw new ValidationError('Enter 1 to 1440 minutes');
       }
+      const cleanNote = checkNote(note);
       const db = getDb();
       return db.transaction('rw', tracked(db, db.focusSessions, db.dayTasks, db.labels), async () => {
         const task = await db.dayTasks.get(dayTaskId);
@@ -319,9 +328,23 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
             endedAt: now,
             focusSec: minutes * 60,
             manual: true,
+            ...(cleanNote && { note: cleanNote }),
           },
         ]);
         return session;
+      });
+    },
+
+    /** FR-7.4: set or change a session's note. An empty note removes it. */
+    async setNote(id: string, note: string): Promise<FocusSession> {
+      const cleanNote = checkNote(note);
+      const db = getDb();
+      return db.transaction('rw', tracked(db, db.focusSessions), async () => {
+        const session = await db.focusSessions.get(id);
+        if (!session) throw new ValidationError('This session no longer exists');
+        const { note: _old, ...rest } = session;
+        const [saved] = await putTracked<FocusSession>(db, 'focusSession', [cleanNote ? { ...rest, note: cleanNote } : rest]);
+        return saved;
       });
     },
 

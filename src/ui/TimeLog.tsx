@@ -3,9 +3,10 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type FormEvent } from 'react';
 import { repos } from '../db/repositories';
 import { formatDuration, formatHHmm } from '../domain/time';
-import type { DayTask, FocusSession, ISODate, Label } from '../domain/types';
+import { MAX_NOTE_LENGTH, type DayTask, type FocusSession, type ISODate, type Label } from '../domain/types';
 import { errorMessage } from './common';
 import { Modal } from './Modal';
+import { SessionNote } from './SessionNote';
 
 interface Props {
   task: DayTask;
@@ -24,6 +25,7 @@ export function TimeLog({ task, label, today, onClose }: Props) {
     [task.id],
   );
   const [minutes, setMinutes] = useState('');
+  const [note, setNote] = useState('');
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,7 +49,10 @@ export function TimeLog({ task, label, today, onClose }: Props) {
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    if (await run(() => repos.focus.addManual(task.id, Number(minutes), today))) setMinutes('');
+    if (await run(() => repos.focus.addManual(task.id, Number(minutes), today, note))) {
+      setMinutes('');
+      setNote('');
+    }
   }
 
   const title = `${label?.name ?? 'Task'} · ${format(parseISO(task.date), 'EEE d MMM')}`;
@@ -64,9 +69,12 @@ export function TimeLog({ task, label, today, onClose }: Props) {
         <ul className="session-list">
           {sessions.map((s) => (
             <li key={s.id}>
-              <span>
-                <strong>{formatDuration(s.focusSec / 60)}</strong> <span className="muted small">{describe(s)}</span>
-              </span>
+              <div className="session-main">
+                <span>
+                  <strong>{formatDuration(s.focusSec / 60)}</strong> <span className="muted small">{describe(s)}</span>
+                </span>
+                <SessionNote session={s} />
+              </div>
               {confirmRemove === s.id ? (
                 <button className="danger" disabled={busy} onClick={() => void run(() => repos.focus.remove(s.id))}>
                   Confirm remove
@@ -94,6 +102,15 @@ export function TimeLog({ task, label, today, onClose }: Props) {
             placeholder="e.g. 30"
             value={minutes}
             onChange={(e) => setMinutes(e.target.value)}
+          />
+        </label>
+        <label>
+          Note (optional)
+          <input
+            maxLength={MAX_NOTE_LENGTH}
+            placeholder="e.g. reading on the train"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
           />
         </label>
         {error && (

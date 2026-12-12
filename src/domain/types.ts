@@ -51,6 +51,9 @@ export interface DayTask extends Synced {
   sourceRoutineTaskId: string | null;
 }
 
+/** FR-7.4: the longest a session note can be. */
+export const MAX_NOTE_LENGTH = 200;
+
 export interface FocusSession extends Synced {
   id: string;
   dayTaskId: string;
@@ -61,6 +64,8 @@ export interface FocusSession extends Synced {
   focusSec: number;
   /** FR-7.3: added by hand to make up for a missed timer. startedAt = endedAt = when it was added. */
   manual?: boolean;
+  /** FR-7.4: one line about the session, such as "finished chapter 3". Absent when empty. */
+  note?: string;
 }
 
 export interface Goal extends Synced {

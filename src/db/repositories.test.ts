@@ -254,6 +254,29 @@ describe('adjusting time by hand (FR-7.3)', () => {
     }
   });
 
+  it('adds, changes, and clears a session note, and the change syncs (FR-7.4)', async () => {
+    const task = await taskOn('2026-12-09');
+    const s = await repos.focus.addManual(task.id, 30, today, '  read   chapter 2 ');
+    expect(s.note).toBe('read chapter 2');
+    await db.pendingChanges.clear();
+
+    const edited = await repos.focus.setNote(s.id, 'finished chapter 3');
+    expect(edited).toMatchObject({ id: s.id, focusSec: 1800, note: 'finished chapter 3' });
+    expect(edited.updatedAt).toBeGreaterThan(s.updatedAt);
+    expect(await db.pendingChanges.get(['focusSession', s.id])).toBeDefined();
+
+    const cleared = await repos.focus.setNote(s.id, '   ');
+    expect(cleared).not.toHaveProperty('note');
+    expect(await db.focusSessions.get(s.id)).not.toHaveProperty('note');
+  });
+
+  it('leaves the note out when none is given, and rejects one that is too long', async () => {
+    const task = await taskOn('2026-12-09');
+    expect(await repos.focus.addManual(task.id, 30, today)).not.toHaveProperty('note');
+    await expect(repos.focus.addManual(task.id, 30, today, 'x'.repeat(201))).rejects.toThrow('200 characters');
+    await expect(repos.focus.setNote('missing', 'hi')).rejects.toThrow('no longer exists');
+  });
+
   it('removes a session and leaves a tombstone so the delete syncs', async () => {
     const task = await taskOn('2026-12-09');
     const s = await repos.focus.addManual(task.id, 30, today);

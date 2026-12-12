@@ -9,6 +9,7 @@ import { isTracked, type DayTask } from '../../domain/types';
 import { getTimerAlerts, isNative } from '../../platform';
 import { errorMessage, useLabels } from '../../ui/common';
 import { Modal } from '../../ui/Modal';
+import { SessionNote } from '../../ui/SessionNote';
 import { TimeLog } from '../../ui/TimeLog';
 import { formatCountdown, PHASE_LABEL, useActiveTimer } from '../../ui/useActiveTimer';
 import { useToday } from '../../ui/useToday';
@@ -37,6 +38,13 @@ export function TimerScreen() {
     [view?.timer?.dayTaskId],
   );
   const settings = useLiveQuery(() => repos.settings.getTimer(), []);
+  // FR-7.4: the timer session that just ended, so a note can be added during the break.
+  const afterFocus = view?.timer && view.timer.phase !== 'focus' ? view.timer : null;
+  const lastSession = useLiveQuery(async () => {
+    if (!afterFocus) return null;
+    const sessions = await repos.focus.listForTask(afterFocus.dayTaskId);
+    return sessions.filter((s) => !s.manual).sort((a, b) => b.endedAt - a.endedAt)[0] ?? null;
+  }, [afterFocus?.dayTaskId, afterFocus?.phaseStartedAt]);
   const [confirmSwitch, setConfirmSwitch] = useState(false);
   const [showWebNotice, setShowWebNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -189,6 +197,12 @@ export function TimerScreen() {
         )}
         {isActiveTask && <button onClick={() => act(timer.stop)}>Stop</button>}
       </div>
+
+      {isActiveTask && phase !== 'focus' && lastSession && (
+        <div className="muted center">
+          <SessionNote key={lastSession.id} session={lastSession} addText="Add a note about that session" />
+        </div>
+      )}
 
       {usedUp && !(isActiveTask && phase === 'focus') && (
         <p className="muted center">
