@@ -3,7 +3,7 @@ import { useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { timer } from '../../app/timerService';
 import { repos } from '../../db/repositories';
-import { plannedLeftSec } from '../../domain/timer';
+import { slotEndAt, slotLeftSec } from '../../domain/timer';
 import { formatDuration, formatHHmm } from '../../domain/time';
 import { isTracked, type DayTask } from '../../domain/types';
 import { getTimerAlerts, isNative } from '../../platform';
@@ -12,14 +12,14 @@ import { Modal } from '../../ui/Modal';
 import { SessionNote } from '../../ui/SessionNote';
 import { TimeLog } from '../../ui/TimeLog';
 import { formatCountdown, PHASE_LABEL, useActiveTimer } from '../../ui/useActiveTimer';
+import { useNow } from '../../ui/useNowMin';
 import { useToday } from '../../ui/useToday';
 
 const WEB_NOTICE_KEY = 'webTimerNoticeSeen';
 
-function currentTask(tasks: DayTask[]): DayTask | undefined {
-  const d = new Date();
-  const nowMin = d.getHours() * 60 + d.getMinutes();
-  return tasks.find((t) => nowMin >= t.startMin && nowMin < t.endMin);
+/** The task scheduled now, else the next one to come. */
+function defaultTask(tasks: DayTask[], nowMin: number): DayTask | undefined {
+  return tasks.find((t) => nowMin >= t.startMin && nowMin < t.endMin) ?? tasks.find((t) => t.startMin > nowMin);
 }
 
 const DIAL_R = 45;
@@ -27,6 +27,10 @@ const DIAL_LEN = 2 * Math.PI * DIAL_R;
 
 export function TimerScreen() {
   const today = useToday();
+  // Redraws as time passes, so Start goes away when the selected task's slot ends (FR-5.13).
+  const now = useNow();
+  const nowDate = new Date(now);
+  const nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
   const [params, setParams] = useSearchParams();
   const view = useActiveTimer();
   const labels = useLabels();
@@ -61,7 +65,7 @@ export function TimerScreen() {
   const selected =
     tasks.find((x) => x.id === requestedId) ??
     (t && activeTask ? activeTask : undefined) ??
-    currentTask(tasks) ??
+    defaultTask(tasks, nowMin) ??
     tasks[0];
 
   if (!selected) {
@@ -80,12 +84,12 @@ export function TimerScreen() {
   const label = labels.byId.get(selected.labelId);
   const lengthMin = selected.endMin - selected.startMin;
   const doneMin = (totals[selected.id] ?? 0) / 60;
-  // FR-5.13: a task gets no more focus than it was planned for.
-  const leftOf = (x: DayTask) => plannedLeftSec(x, totals[x.id] ?? 0);
+  // FR-5.13: the timer can't run past the end of a task's time slot.
+  const leftOf = (x: DayTask) => slotLeftSec(slotEndAt(x), now);
   const leftSec = leftOf(selected);
-  const usedUp = leftSec === 0;
-  // Where to go next: the first later task with time left, else any earlier one.
-  const nextTask = usedUp
+  const slotOver = leftSec === 0;
+  // Where to go next: the first later task whose slot isn't over, else any.
+  const nextTask = slotOver
     ? (tasks.find((x) => x.startMin > selected.startMin && leftOf(x) > 0) ?? tasks.find((x) => leftOf(x) > 0))
     : undefined;
 
@@ -114,7 +118,7 @@ export function TimerScreen() {
   const countdownMs =
     isActiveTask && phase !== 'ready' ? view.remainingMs : Math.min(settings.focusMin * 60, leftSec) * 1000;
   const waiting = !phase || phase === 'ready';
-  const phaseLabel = waiting && usedUp ? 'Planned time used' : phase ? PHASE_LABEL[phase] : 'Ready to focus';
+  const phaseLabel = waiting && slotOver ? 'Time slot over' : phase ? PHASE_LABEL[phase] : 'Ready to focus';
   // How much of the current phase has passed, for the ring.
   const elapsedFraction =
     isActiveTask && phase !== 'ready' ? Math.min(1, Math.max(0, 1 - view.remainingMs / (t!.phaseLengthSec * 1000))) : 0;
@@ -175,7 +179,7 @@ export function TimerScreen() {
       </p>
 
       <div className="timer-controls">
-        {(!isActiveTask || phase === 'ready') && !usedUp && (
+        {(!isActiveTask || phase === 'ready') && !slotOver && (
           <button className="primary big" onClick={start}>
             {phase === 'ready' ? 'Start next focus' : 'Start focus'}
           </button>
@@ -204,17 +208,17 @@ export function TimerScreen() {
         </div>
       )}
 
-      {usedUp && !(isActiveTask && phase === 'focus') && (
+      {slotOver && !(isActiveTask && phase === 'focus') && (
         <p className="muted center">
-          This task's planned time is used up.{' '}
+          This task's time slot ended at {formatHHmm(selected.endMin)}.{' '}
           {nextTask ? (
             <button className="link" onClick={() => setParams({ task: nextTask.id })}>
               Go to {labels.byId.get(nextTask.labelId)?.name} ({formatHHmm(nextTask.startMin)})
             </button>
           ) : (
-            'No other task today has time left.'
+            'No other task today is still to come.'
           )}{' '}
-          To keep going on this one, <Link to={`/day/${selected.date}`}>make it longer</Link>.
+          To keep going on this one, <Link to={`/day/${selected.date}`}>make it end later</Link>.
         </p>
       )}
 

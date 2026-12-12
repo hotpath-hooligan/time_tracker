@@ -2,7 +2,7 @@
 // Correctness never depends on a ticking interval: everything is computed from stored timestamps,
 // so the result is the same whether the app ran the whole time or was killed and reopened.
 
-import type { ActiveTimer, BreakPhase, FocusSession, TimerSettings } from './types';
+import type { ActiveTimer, BreakPhase, FocusSession, ISODate, TimerSettings } from './types';
 
 export type NewFocusSession = Omit<FocusSession, 'id' | 'date' | 'labelId' | 'updatedAt'>;
 
@@ -44,37 +44,41 @@ function breakAfter(focusCountAfter: number, s: TimerSettings): { phase: BreakPh
     : { phase: 'shortBreak', sec: s.shortBreakMin * 60 };
 }
 
-/** Less than this much planned time left counts as none: a focus that short isn't worth starting. */
+/** Less than this much of the slot left counts as none: a focus that short isn't worth starting. */
 export const MIN_FOCUS_SEC = 60;
 
-/**
- * FR-5.13. Planned focus time a task has left, in seconds: its scheduled length minus the focus
- * already recorded on it (timer and added by hand). 0 once less than MIN_FOCUS_SEC is left.
- */
-export function plannedLeftSec(task: { startMin: number; endMin: number }, focusedSec: number): number {
-  const left = (task.endMin - task.startMin) * 60 - focusedSec;
+/** When a day task's time slot ends, in local time (epoch ms). An end of 24:00 is the next midnight. */
+export function slotEndAt(task: { date: ISODate; endMin: number }): number {
+  const [y, m, d] = task.date.split('-').map(Number);
+  return new Date(y, m - 1, d, 0, task.endMin).getTime();
+}
+
+/** FR-5.13. Whole seconds left in the slot at `now`; 0 once under MIN_FOCUS_SEC are left. */
+export function slotLeftSec(endAt: number, now: number): number {
+  const left = Math.floor((endAt - now) / 1000);
   return left >= MIN_FOCUS_SEC ? left : 0;
 }
 
-export class NoPlannedTimeLeftError extends Error {
+export class SlotOverError extends Error {
   constructor() {
-    super("This task's planned time is used up. Move on to another task, or make this one longer in the day editor.");
-    this.name = 'NoPlannedTimeLeftError';
+    super("This task's time slot is over. Move on to another task, or make this one end later in the day editor.");
+    this.name = 'SlotOverError';
   }
 }
 
 /**
  * Starts a focus phase. Pass `previous` to continue a cycle from the ready phase. The focus is
- * cut short to `leftSec`, the task's planned time left (FR-5.13); with none left it throws.
+ * cut short at `slotEnd`, when the task's time slot ends (FR-5.13); with under a minute left it throws.
  */
 export function startFocus(
   dayTaskId: string,
   settings: TimerSettings,
   now: number,
   previous?: ActiveTimer | null,
-  leftSec = Infinity,
+  slotEnd = Infinity,
 ): ActiveTimer {
-  if (leftSec < MIN_FOCUS_SEC) throw new NoPlannedTimeLeftError();
+  const leftSec = slotLeftSec(slotEnd, now);
+  if (leftSec === 0) throw new SlotOverError();
   const focusCountInCycle = previous?.dayTaskId === dayTaskId ? previous.focusCountInCycle : 0;
   const next = breakAfter(focusCountInCycle + 1, settings);
   const fullSec = settings.focusMin * 60;
@@ -84,6 +88,7 @@ export function startFocus(
     phaseStartedAt: now,
     phaseLengthSec: Math.min(fullSec, leftSec),
     usesUpTask: leftSec <= fullSec,
+    ...(Number.isFinite(slotEnd) && { slotEndAt: slotEnd }),
     pausedAt: null,
     pausedTotalMs: 0,
     focusCountInCycle,
@@ -97,9 +102,21 @@ export function pause(t: ActiveTimer, now: number): ActiveTimer {
   return { ...t, pausedAt: now };
 }
 
+/**
+ * A pause can't carry a focus past the end of its slot (FR-5.13): the focus is shortened to end
+ * there, or, if the slot is already over, to end now, so the next reconcile saves it.
+ */
 export function resume(t: ActiveTimer, now: number): ActiveTimer {
   if (t.pausedAt === null) return t;
-  return { ...t, pausedTotalMs: t.pausedTotalMs + (now - t.pausedAt), pausedAt: null };
+  const resumed = { ...t, pausedTotalMs: t.pausedTotalMs + (now - t.pausedAt), pausedAt: null };
+  if (resumed.phase !== 'focus' || resumed.slotEndAt === undefined) return resumed;
+  const slotLeftMs = Math.max(0, resumed.slotEndAt - now);
+  if (remainingMs(resumed, now) <= slotLeftMs) return resumed;
+  return {
+    ...resumed,
+    phaseLengthSec: Math.floor((elapsedMs(resumed, now) + slotLeftMs) / 1000),
+    usesUpTask: true,
+  };
 }
 
 /** Stop (FR-5.9). Saves partial focus time if stopped during focus. */
@@ -145,7 +162,10 @@ export function reconcile(t: ActiveTimer, now: number): TimerUpdate {
     const endAt = phaseEndAt(cur);
 
     if (cur.phase === 'focus') {
-      sessions.push({ dayTaskId: cur.dayTaskId, startedAt: cur.phaseStartedAt, endedAt: endAt, focusSec: cur.phaseLengthSec });
+      // A focus resumed after its slot ended can be cut to nothing (see resume).
+      if (cur.phaseLengthSec > 0) {
+        sessions.push({ dayTaskId: cur.dayTaskId, startedAt: cur.phaseStartedAt, endedAt: endAt, focusSec: cur.phaseLengthSec });
+      }
       cur = {
         ...cur,
         phase: cur.nextBreakPhase,

@@ -18,12 +18,7 @@ let queue: Promise<unknown> = Promise.resolve();
  * applies an engine function, commits, then reschedules alerts. Serialising prevents a double
  * tap (or a resume racing a button press) from saving the same focus session twice.
  */
-type Action = (
-  t: ActiveTimer | null,
-  now: number,
-  /** Sessions the catch-up just produced, not yet saved. */
-  pending: engine.NewFocusSession[],
-) => engine.TimerUpdate | null | Promise<engine.TimerUpdate | null>;
+type Action = (t: ActiveTimer | null, now: number) => engine.TimerUpdate | null | Promise<engine.TimerUpdate | null>;
 
 function run(action: Action): Promise<void> {
   const next = queue.then(async () => {
@@ -33,7 +28,7 @@ function run(action: Action): Promise<void> {
     const now = Date.now();
     // Always bring the state up to date first, so actions apply to the real current phase.
     const caughtUp = current ? engine.reconcile(current, now) : { timer: null, sessions: [] };
-    const update = (await action(caughtUp.timer, now, caughtUp.sessions)) ?? { timer: caughtUp.timer, sessions: [] };
+    const update = (await action(caughtUp.timer, now)) ?? { timer: caughtUp.timer, sessions: [] };
     const saved = await repos.activeTimer.commit(update.timer, [...caughtUp.sessions, ...update.sessions]);
     await scheduleAlerts(saved);
   });
@@ -77,27 +72,25 @@ async function scheduleAlerts(t: ActiveTimer | null) {
 export const timer = {
   /**
    * Starts focus on a task. Continues the cycle if the same task is in the ready phase. The focus
-   * is cut short to the task's planned time left, and refused when none is left (FR-5.13).
+   * stops at the end of the task's time slot, and can't start once the slot is over (FR-5.13).
    */
   start: (dayTaskId: string) =>
     repos.settings.getTimer().then((settings) =>
-      run(async (t, now, pending) => {
+      run(async (t, now) => {
         const task = await repos.days.getTask(dayTaskId);
         if (!task) throw new Error('This task no longer exists.');
-        const focused = [...(await repos.focus.listForTask(dayTaskId)), ...pending]
-          .filter((s) => s.dayTaskId === dayTaskId)
-          .reduce((sum, s) => sum + s.focusSec, 0);
-        const leftSec = engine.plannedLeftSec(task, focused);
+        const slotEnd = engine.slotEndAt(task);
         // Checked before anything changes, so a refused start leaves another task's timer running.
-        if (leftSec === 0) throw new engine.NoPlannedTimeLeftError();
+        if (engine.slotLeftSec(slotEnd, now) === 0) throw new engine.SlotOverError();
         // Switching tasks mid-focus saves the partial session first (FR-5.5).
         const stopped = t && t.dayTaskId !== dayTaskId ? engine.stop(t, now) : { sessions: [] };
         const previous = t?.phase === 'ready' ? t : null;
-        return { timer: engine.startFocus(dayTaskId, settings, now, previous, leftSec), sessions: stopped.sessions };
+        return { timer: engine.startFocus(dayTaskId, settings, now, previous, slotEnd), sessions: stopped.sessions };
       }),
     ),
   pause: () => run((t, now) => (t ? { timer: engine.pause(t, now), sessions: [] } : null)),
-  resume: () => run((t, now) => (t ? { timer: engine.resume(t, now), sessions: [] } : null)),
+  // Resuming after the slot ended finishes the focus at once, so it's saved now (FR-5.13).
+  resume: () => run((t, now) => (t ? engine.reconcile(engine.resume(t, now), now) : null)),
   stop: () => run((t, now) => (t ? engine.stop(t, now) : null)),
   skipBreak: () => run((t, now) => (t ? { timer: engine.skipBreak(t, now), sessions: [] } : null)),
   /** Catches up after the app was closed or in the background (HLD 6.5). */

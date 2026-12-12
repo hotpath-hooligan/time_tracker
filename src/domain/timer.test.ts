@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   msUntilNextSecond,
-  NoPlannedTimeLeftError,
   pause,
-  plannedLeftSec,
   reconcile,
   remainingMs,
   resume,
   skipBreak,
+  SlotOverError,
+  slotEndAt,
+  slotLeftSec,
   startFocus,
   stop,
   upcomingAlerts,
@@ -114,40 +115,71 @@ describe('timer engine', () => {
   });
 });
 
-describe('planned time cap (FR-5.13)', () => {
-  const twoHours = { startMin: 9 * 60, endMin: 11 * 60 };
-
-  it('is the task length minus focus so far, and none once under a minute is left', () => {
-    expect(plannedLeftSec(twoHours, 0)).toBe(7200);
-    expect(plannedLeftSec(twoHours, 7200 - 600)).toBe(600);
-    expect(plannedLeftSec(twoHours, 7200 - 60)).toBe(60);
-    expect(plannedLeftSec(twoHours, 7200 - 59)).toBe(0);
-    expect(plannedLeftSec(twoHours, 8000)).toBe(0); // over, from time added by hand
+describe('slot end limit (FR-5.13)', () => {
+  it('finds when a slot ends in local time, with 24:00 as the next midnight', () => {
+    expect(slotEndAt({ date: '2026-12-12', endMin: 14 * 60 + 30 })).toBe(new Date(2026, 11, 12, 14, 30).getTime());
+    expect(slotEndAt({ date: '2026-12-31', endMin: 1440 })).toBe(new Date(2027, 0, 1).getTime());
   });
 
-  it('runs a full focus when enough time is left', () => {
-    const t = startFocus('task', S, T0, null, 7200);
+  it('counts whole seconds left, and none once under a minute is left', () => {
+    expect(slotLeftSec(T0 + 10 * MIN, T0)).toBe(600);
+    expect(slotLeftSec(T0 + 60_000, T0)).toBe(60);
+    expect(slotLeftSec(T0 + 59_999, T0)).toBe(0);
+    expect(slotLeftSec(T0 - MIN, T0)).toBe(0);
+  });
+
+  it('runs a full focus when the slot has room, even before the slot starts', () => {
+    const t = startFocus('task', S, T0, null, T0 + 2 * 60 * MIN);
     expect(t.phaseLengthSec).toBe(25 * 60);
     expect(t.usesUpTask).toBe(false);
+    expect(t.slotEndAt).toBe(T0 + 2 * 60 * MIN);
   });
 
-  it('cuts the last focus short to the time left, then takes the break as usual', () => {
-    const t = startFocus('task', S, T0, null, 10 * 60);
+  it('cuts the focus short at the slot end, then takes the break as usual', () => {
+    const t = startFocus('task', S, T0, null, T0 + 10 * MIN);
     expect(t.phaseLengthSec).toBe(10 * 60);
     expect(t.usesUpTask).toBe(true);
     const r = reconcile(t, T0 + 10 * MIN);
     expect(r.sessions[0].focusSec).toBe(10 * 60);
     expect(r.timer!.phase).toBe('shortBreak');
-    expect(r.timer!.usesUpTask).toBe(true);
   });
 
-  it('marks a focus that exactly fills the time left as the last one', () => {
-    expect(startFocus('task', S, T0, null, 25 * 60).usesUpTask).toBe(true);
+  it('refuses to start once the slot is over or nearly over', () => {
+    expect(() => startFocus('task', S, T0, null, T0)).toThrow(SlotOverError);
+    expect(() => startFocus('task', S, T0, null, T0 + 59_000)).toThrow(SlotOverError);
   });
 
-  it('refuses to start with no time left', () => {
-    expect(() => startFocus('task', S, T0, null, 0)).toThrow(NoPlannedTimeLeftError);
-    expect(() => startFocus('task', S, T0, null, 59)).toThrow(NoPlannedTimeLeftError);
+  it("doesn't let a pause carry the focus past the slot end", () => {
+    // 25 min focus in a slot ending 30 min from now; paused 10 min after 5 min of focus.
+    let t = startFocus('task', S, T0, null, T0 + 30 * MIN);
+    t = pause(t, T0 + 5 * MIN);
+    t = resume(t, T0 + 15 * MIN);
+    expect(t.phaseLengthSec).toBe(20 * 60); // 5 min done + 15 min to the slot end
+    expect(t.usesUpTask).toBe(true);
+    expect(upcomingAlerts(t)[0].at).toBe(T0 + 30 * MIN);
+  });
+
+  it('leaves the focus alone when the pause still fits in the slot', () => {
+    let t = startFocus('task', S, T0, null, T0 + 60 * MIN);
+    t = resume(pause(t, T0 + 5 * MIN), T0 + 10 * MIN);
+    expect(t.phaseLengthSec).toBe(25 * 60);
+    expect(t.usesUpTask).toBe(false);
+  });
+
+  it('ends the focus at once, saving the time before the pause, when resumed after the slot ended', () => {
+    let t = startFocus('task', S, T0, null, T0 + 30 * MIN);
+    t = pause(t, T0 + 8 * MIN);
+    const r = reconcile(resume(t, T0 + 45 * MIN), T0 + 45 * MIN);
+    expect(r.sessions).toHaveLength(1);
+    expect(r.sessions[0].focusSec).toBe(8 * 60);
+    expect(r.timer!.phase).toBe('shortBreak');
+  });
+
+  it('saves nothing when a focus paused at its start is resumed after the slot', () => {
+    const t = pause(startFocus('task', S, T0, null, T0 + 30 * MIN), T0);
+    const r = reconcile(resume(t, T0 + 45 * MIN), T0 + 45 * MIN);
+    expect(r.sessions).toHaveLength(0);
+    expect(r.timer!.phase).toBe('shortBreak');
   });
 });
 
