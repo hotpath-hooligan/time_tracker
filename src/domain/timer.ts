@@ -44,20 +44,46 @@ function breakAfter(focusCountAfter: number, s: TimerSettings): { phase: BreakPh
     : { phase: 'shortBreak', sec: s.shortBreakMin * 60 };
 }
 
-/** Starts a focus phase. Pass `previous` to continue a cycle from the ready phase. */
+/** Less than this much planned time left counts as none: a focus that short isn't worth starting. */
+export const MIN_FOCUS_SEC = 60;
+
+/**
+ * FR-5.13. Planned focus time a task has left, in seconds: its scheduled length minus the focus
+ * already recorded on it (timer and added by hand). 0 once less than MIN_FOCUS_SEC is left.
+ */
+export function plannedLeftSec(task: { startMin: number; endMin: number }, focusedSec: number): number {
+  const left = (task.endMin - task.startMin) * 60 - focusedSec;
+  return left >= MIN_FOCUS_SEC ? left : 0;
+}
+
+export class NoPlannedTimeLeftError extends Error {
+  constructor() {
+    super("This task's planned time is used up. Move on to another task, or make this one longer in the day editor.");
+    this.name = 'NoPlannedTimeLeftError';
+  }
+}
+
+/**
+ * Starts a focus phase. Pass `previous` to continue a cycle from the ready phase. The focus is
+ * cut short to `leftSec`, the task's planned time left (FR-5.13); with none left it throws.
+ */
 export function startFocus(
   dayTaskId: string,
   settings: TimerSettings,
   now: number,
   previous?: ActiveTimer | null,
+  leftSec = Infinity,
 ): ActiveTimer {
+  if (leftSec < MIN_FOCUS_SEC) throw new NoPlannedTimeLeftError();
   const focusCountInCycle = previous?.dayTaskId === dayTaskId ? previous.focusCountInCycle : 0;
   const next = breakAfter(focusCountInCycle + 1, settings);
+  const fullSec = settings.focusMin * 60;
   return {
     dayTaskId,
     phase: 'focus',
     phaseStartedAt: now,
-    phaseLengthSec: settings.focusMin * 60,
+    phaseLengthSec: Math.min(fullSec, leftSec),
+    usesUpTask: leftSec <= fullSec,
     pausedAt: null,
     pausedTotalMs: 0,
     focusCountInCycle,

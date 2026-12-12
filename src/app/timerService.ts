@@ -18,7 +18,14 @@ let queue: Promise<unknown> = Promise.resolve();
  * applies an engine function, commits, then reschedules alerts. Serialising prevents a double
  * tap (or a resume racing a button press) from saving the same focus session twice.
  */
-function run(action: (t: ActiveTimer | null, now: number) => engine.TimerUpdate | null): Promise<void> {
+type Action = (
+  t: ActiveTimer | null,
+  now: number,
+  /** Sessions the catch-up just produced, not yet saved. */
+  pending: engine.NewFocusSession[],
+) => engine.TimerUpdate | null | Promise<engine.TimerUpdate | null>;
+
+function run(action: Action): Promise<void> {
   const next = queue.then(async () => {
     // Signed out: there's no account database, so nothing to do (listeners stay registered).
     if (!hasCurrentDb()) return;
@@ -26,7 +33,7 @@ function run(action: (t: ActiveTimer | null, now: number) => engine.TimerUpdate 
     const now = Date.now();
     // Always bring the state up to date first, so actions apply to the real current phase.
     const caughtUp = current ? engine.reconcile(current, now) : { timer: null, sessions: [] };
-    const update = action(caughtUp.timer, now) ?? { timer: caughtUp.timer, sessions: [] };
+    const update = (await action(caughtUp.timer, now, caughtUp.sessions)) ?? { timer: caughtUp.timer, sessions: [] };
     const saved = await repos.activeTimer.commit(update.timer, [...caughtUp.sessions, ...update.sessions]);
     await scheduleAlerts(saved);
   });
@@ -53,22 +60,40 @@ async function scheduleAlerts(t: ActiveTimer | null) {
               id: FOCUS_END_ID,
               at: a.at,
               title: 'Focus complete',
-              body: `Time for a ${BREAK_NAME[a.phase]}. ${labelName} session saved.`,
+              body: t.usesUpTask
+                ? `${labelName}'s planned time is done. Time for a ${BREAK_NAME[a.phase]}.`
+                : `Time for a ${BREAK_NAME[a.phase]}. ${labelName} session saved.`,
             }
-          : { id: BREAK_END_ID, at: a.at, title: 'Break over', body: `Ready for the next ${labelName} session?` },
+          : {
+              id: BREAK_END_ID,
+              at: a.at,
+              title: 'Break over',
+              body: t.usesUpTask ? 'Time to move on to your next task.' : `Ready for the next ${labelName} session?`,
+            },
       ),
   );
 }
 
 export const timer = {
-  /** Starts focus on a task. Continues the cycle if the same task is in the ready phase. */
+  /**
+   * Starts focus on a task. Continues the cycle if the same task is in the ready phase. The focus
+   * is cut short to the task's planned time left, and refused when none is left (FR-5.13).
+   */
   start: (dayTaskId: string) =>
     repos.settings.getTimer().then((settings) =>
-      run((t, now) => {
+      run(async (t, now, pending) => {
+        const task = await repos.days.getTask(dayTaskId);
+        if (!task) throw new Error('This task no longer exists.');
+        const focused = [...(await repos.focus.listForTask(dayTaskId)), ...pending]
+          .filter((s) => s.dayTaskId === dayTaskId)
+          .reduce((sum, s) => sum + s.focusSec, 0);
+        const leftSec = engine.plannedLeftSec(task, focused);
+        // Checked before anything changes, so a refused start leaves another task's timer running.
+        if (leftSec === 0) throw new engine.NoPlannedTimeLeftError();
         // Switching tasks mid-focus saves the partial session first (FR-5.5).
         const stopped = t && t.dayTaskId !== dayTaskId ? engine.stop(t, now) : { sessions: [] };
         const previous = t?.phase === 'ready' ? t : null;
-        return { timer: engine.startFocus(dayTaskId, settings, now, previous), sessions: stopped.sessions };
+        return { timer: engine.startFocus(dayTaskId, settings, now, previous, leftSec), sessions: stopped.sessions };
       }),
     ),
   pause: () => run((t, now) => (t ? { timer: engine.pause(t, now), sessions: [] } : null)),

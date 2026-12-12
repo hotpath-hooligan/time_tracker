@@ -3,6 +3,7 @@ import { useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { timer } from '../../app/timerService';
 import { repos } from '../../db/repositories';
+import { plannedLeftSec } from '../../domain/timer';
 import { formatDuration, formatHHmm } from '../../domain/time';
 import { isTracked, type DayTask } from '../../domain/types';
 import { getTimerAlerts, isNative } from '../../platform';
@@ -71,6 +72,14 @@ export function TimerScreen() {
   const label = labels.byId.get(selected.labelId);
   const lengthMin = selected.endMin - selected.startMin;
   const doneMin = (totals[selected.id] ?? 0) / 60;
+  // FR-5.13: a task gets no more focus than it was planned for.
+  const leftOf = (x: DayTask) => plannedLeftSec(x, totals[x.id] ?? 0);
+  const leftSec = leftOf(selected);
+  const usedUp = leftSec === 0;
+  // Where to go next: the first later task with time left, else any earlier one.
+  const nextTask = usedUp
+    ? (tasks.find((x) => x.startMin > selected.startMin && leftOf(x) > 0) ?? tasks.find((x) => leftOf(x) > 0))
+    : undefined;
 
   const act = async (fn: () => Promise<void>) => {
     setError(null);
@@ -94,7 +103,10 @@ export function TimerScreen() {
 
   const phase = isActiveTask ? t!.phase : null;
   const paused = isActiveTask && t!.pausedAt !== null;
-  const countdownMs = isActiveTask && phase !== 'ready' ? view.remainingMs : settings.focusMin * 60_000;
+  const countdownMs =
+    isActiveTask && phase !== 'ready' ? view.remainingMs : Math.min(settings.focusMin * 60, leftSec) * 1000;
+  const waiting = !phase || phase === 'ready';
+  const phaseLabel = waiting && usedUp ? 'Planned time used' : phase ? PHASE_LABEL[phase] : 'Ready to focus';
   // How much of the current phase has passed, for the ring.
   const elapsedFraction =
     isActiveTask && phase !== 'ready' ? Math.min(1, Math.max(0, 1 - view.remainingMs / (t!.phaseLengthSec * 1000))) : 0;
@@ -126,7 +138,7 @@ export function TimerScreen() {
             strokeDashoffset={DIAL_LEN * (1 - elapsedFraction)}
           />
         </svg>
-        <span className="phase">{phase ? PHASE_LABEL[phase] : 'Ready to focus'}</span>
+        <span className="phase">{phaseLabel}</span>
         <span className="countdown" role="timer" aria-live="off">
           {formatCountdown(countdownMs)}
         </span>
@@ -155,7 +167,7 @@ export function TimerScreen() {
       </p>
 
       <div className="timer-controls">
-        {(!isActiveTask || phase === 'ready') && (
+        {(!isActiveTask || phase === 'ready') && !usedUp && (
           <button className="primary big" onClick={start}>
             {phase === 'ready' ? 'Start next focus' : 'Start focus'}
           </button>
@@ -177,6 +189,20 @@ export function TimerScreen() {
         )}
         {isActiveTask && <button onClick={() => act(timer.stop)}>Stop</button>}
       </div>
+
+      {usedUp && !(isActiveTask && phase === 'focus') && (
+        <p className="muted center">
+          This task's planned time is used up.{' '}
+          {nextTask ? (
+            <button className="link" onClick={() => setParams({ task: nextTask.id })}>
+              Go to {labels.byId.get(nextTask.labelId)?.name} ({formatHHmm(nextTask.startMin)})
+            </button>
+          ) : (
+            'No other task today has time left.'
+          )}{' '}
+          To keep going on this one, <Link to={`/day/${selected.date}`}>make it longer</Link>.
+        </p>
+      )}
 
       {t && !isActiveTask && t.phase !== 'ready' && (
         <p className="muted center">

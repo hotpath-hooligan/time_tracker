@@ -101,6 +101,8 @@ export interface ActiveTimer {
   // Fixed when focus starts, so the alert time and the actual break always match.
   nextBreakPhase: BreakPhase;
   nextBreakSec: number;
+  /** This focus runs to the end of the task's planned time (FR-5.13). Absent on older timers. */
+  usesUpTask?: boolean;
 }
 
 // ---- Sync bookkeeping (device-local) ----

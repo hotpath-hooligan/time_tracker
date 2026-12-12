@@ -92,6 +92,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-5.10 Paused time does not count as focus time.
 - FR-5.11 The timer survives the app being closed or killed. On reopen, the app works out what happened from stored timestamps (section 6.5).
 - FR-5.12 A focus session that runs past midnight is credited in full to the day task it was started on.
+- FR-5.13 **Planned time is a limit.** A task gets no more timer focus than its scheduled length. Its time left is the length minus all its focus so far (from the timer and added by hand); under 1 minute left counts as none. A focus phase is cut short to the time left, and the break after it runs as usual, with alerts that say the task's time is done. With no time left, the timer can't start on the task: the Timer screen says so and offers the next task that has time left. To keep working on a task, the user makes it longer in the day editor (FR-4.1).
 
 ### FR-6 Alerts
 
@@ -104,7 +105,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 ### FR-7 Progress and over-completion
 
 - FR-7.1 A day task's progress is the sum of its focus sessions.
-- FR-7.2 Progress can exceed the task's scheduled length. It is shown as, for example, "1h 20m of 1h (133%)".
+- FR-7.2 The timer stops at the task's scheduled length (FR-5.13), but time added by hand (FR-7.3) can take progress past it. It is then shown as, for example, "1h 20m of 1h (133%)".
 - FR-7.3 **Adjusting time.** For a tracked task dated today or earlier, the user can open its time log, which lists the task's focus sessions. There they can add minutes that the timer missed (1 to 1440 per entry, saved as a session marked "added by hand") and remove a wrong session, from the timer or added by hand. Future days cannot be adjusted. The time log opens from a task on a past day (Today screen, earlier date) and from **Adjust time** on the Timer screen.
 
 ### FR-8 Goals
@@ -387,7 +388,7 @@ remainingMs(t, now) = t.phaseLengthSec * 1000
 
 | Action | Effect |
 |---|---|
-| **Start focus** | Write `ActiveTimer` with `phase = focus`. Call `alerts.schedule()` for the focus end **and** the following break end, so both ring even if the app is never reopened. |
+| **Start focus** | Refuse if the task has no planned time left (FR-5.13). Write `ActiveTimer` with `phase = focus` and a length of the focus setting or the task's time left, whichever is shorter. Call `alerts.schedule()` for the focus end **and** the following break end, so both ring even if the app is never reopened. |
 | **Pause** | Set `pausedAt = now`. Call `alerts.cancelAll()`. |
 | **Resume** | Add `now − pausedAt` to `pausedTotalMs`, clear `pausedAt`, reschedule both alerts from the new end times. |
 | **Stop / switch task** | If in focus, save a `FocusSession` with the focus time so far. Cancel alerts. Delete `ActiveTimer`, which resets the cycle. |

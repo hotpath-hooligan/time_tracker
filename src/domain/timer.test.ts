@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { msUntilNextSecond, pause, reconcile, remainingMs, resume, skipBreak, startFocus, stop, upcomingAlerts } from './timer';
+import {
+  msUntilNextSecond,
+  NoPlannedTimeLeftError,
+  pause,
+  plannedLeftSec,
+  reconcile,
+  remainingMs,
+  resume,
+  skipBreak,
+  startFocus,
+  stop,
+  upcomingAlerts,
+} from './timer';
 import type { TimerSettings } from './types';
 
 const S: TimerSettings = { focusMin: 25, shortBreakMin: 5, longBreakMin: 15, sessionsBeforeLongBreak: 4 };
@@ -99,6 +111,43 @@ describe('timer engine', () => {
     const t = startFocus('task', S, T0);
     const brk = reconcile(t, T0 + 25 * MIN).timer!;
     expect(brk.phaseLengthSec).toBe(5 * 60);
+  });
+});
+
+describe('planned time cap (FR-5.13)', () => {
+  const twoHours = { startMin: 9 * 60, endMin: 11 * 60 };
+
+  it('is the task length minus focus so far, and none once under a minute is left', () => {
+    expect(plannedLeftSec(twoHours, 0)).toBe(7200);
+    expect(plannedLeftSec(twoHours, 7200 - 600)).toBe(600);
+    expect(plannedLeftSec(twoHours, 7200 - 60)).toBe(60);
+    expect(plannedLeftSec(twoHours, 7200 - 59)).toBe(0);
+    expect(plannedLeftSec(twoHours, 8000)).toBe(0); // over, from time added by hand
+  });
+
+  it('runs a full focus when enough time is left', () => {
+    const t = startFocus('task', S, T0, null, 7200);
+    expect(t.phaseLengthSec).toBe(25 * 60);
+    expect(t.usesUpTask).toBe(false);
+  });
+
+  it('cuts the last focus short to the time left, then takes the break as usual', () => {
+    const t = startFocus('task', S, T0, null, 10 * 60);
+    expect(t.phaseLengthSec).toBe(10 * 60);
+    expect(t.usesUpTask).toBe(true);
+    const r = reconcile(t, T0 + 10 * MIN);
+    expect(r.sessions[0].focusSec).toBe(10 * 60);
+    expect(r.timer!.phase).toBe('shortBreak');
+    expect(r.timer!.usesUpTask).toBe(true);
+  });
+
+  it('marks a focus that exactly fills the time left as the last one', () => {
+    expect(startFocus('task', S, T0, null, 25 * 60).usesUpTask).toBe(true);
+  });
+
+  it('refuses to start with no time left', () => {
+    expect(() => startFocus('task', S, T0, null, 0)).toThrow(NoPlannedTimeLeftError);
+    expect(() => startFocus('task', S, T0, null, 59)).toThrow(NoPlannedTimeLeftError);
   });
 });
 
