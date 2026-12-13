@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startFocus } from '../domain/timer';
-import { DEFAULT_TIMER_SETTINGS } from '../domain/types';
+import { DEFAULT_TIMER_SETTINGS, isTaskTracked } from '../domain/types';
 import { createRepositories, ValidationError } from './repositories';
 import { TimeTrackerDB } from './schema';
 
@@ -77,7 +77,7 @@ describe('repositories', () => {
     await repos.days.saveTask({ date: '2027-01-02', labelId: label.id, startMin: 30, endMin: 90 });
     await expect(
       repos.days.saveTask({ date: '2027-01-01', labelId: label.id, startMin: 1320, endMin: 60 }),
-    ).rejects.toThrow('The part after midnight overlaps a task on Sat 2 Jan');
+    ).rejects.toThrow('The part after midnight overlaps maths 00:30–01:30 on Sat 2 Jan');
     expect(await repos.days.listTasks('2027-01-01')).toHaveLength(1);
   });
 
@@ -218,6 +218,34 @@ describe('label time tracking (FR-2.6)', () => {
     await repos.goals.save({ labelId: study.id, targetMin: 600, startDate: '2026-12-01', endDate: '2026-12-31' });
     await expect(repos.labels.setTracked(study.id, false)).rejects.toThrow('has goals');
     expect((await db.labels.get(study.id))?.tracked).toBe(true);
+  });
+});
+
+describe('task time tracking (FR-2.7)', () => {
+  it('turns tracking off for one day task, and copies a routine task setting when applied', async () => {
+    const label = await repos.labels.create('lld', '#000000');
+    const task = await repos.days.saveTask({ date: '2026-12-13', labelId: label.id, startMin: 1080, endMin: 1170 });
+    const off = await repos.days.saveTask({ ...task, tracked: false });
+    expect(isTaskTracked(off, label)).toBe(false);
+    await expect(repos.focus.addManual(off.id, 10, '2026-12-13')).rejects.toThrow('not tracked');
+
+    await repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600, tracked: false });
+    await repos.days.applyRoutine(['2026-12-14']);
+    expect((await repos.days.listTasks('2026-12-14'))[0].tracked).toBe(false);
+    expect(await repos.goals.listDayTasksForLabel(label.id, '2026-12-13', '2026-12-14')).toEqual([]);
+  });
+
+  it('keeps the setting on both parts of a task that runs past midnight', async () => {
+    const label = await repos.labels.create('lld', '#000000');
+    await repos.days.saveTask({ date: '2026-12-13', labelId: label.id, startMin: 1380, endMin: 60, tracked: false });
+    expect((await repos.days.listTasks('2026-12-14'))[0].tracked).toBe(false);
+  });
+
+  it('refuses to turn off a task with focus recorded', async () => {
+    const label = await repos.labels.create('lld', '#000000');
+    const task = await repos.days.saveTask({ date: '2026-12-13', labelId: label.id, startMin: 1080, endMin: 1170 });
+    await repos.focus.addManual(task.id, 10, '2026-12-13');
+    await expect(repos.days.saveTask({ ...task, tracked: false })).rejects.toThrow('focus time recorded');
   });
 });
 

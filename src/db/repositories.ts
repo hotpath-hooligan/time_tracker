@@ -2,10 +2,11 @@ import { format, parseISO } from 'date-fns';
 import { dayTaskIdFor, labelIdFor, MAX_LABEL_LENGTH } from '../domain/ids';
 import type { NewFocusSession } from '../domain/timer';
 import { shiftDate } from '../domain/focusHistory';
-import { findOverlap, isValidRange, MINUTES_PER_DAY, splitAtMidnight, type TimeRange } from '../domain/time';
+import { findOverlap, formatHHmm, isValidRange, MINUTES_PER_DAY, splitAtMidnight, type TimeRange } from '../domain/time';
 import {
   DEFAULT_ROUTINE_ID,
   DEFAULT_TIMER_SETTINGS,
+  isTaskTracked,
   isTracked,
   MAX_NOTE_LENGTH,
   MAX_TODO_LIST_NAME,
@@ -178,6 +179,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
               startMin: t.startMin,
               endMin: t.endMin,
               sourceRoutineTaskId: t.id,
+              ...(t.tracked !== undefined && { tracked: t.tracked }),
             })),
           ),
         );
@@ -200,12 +202,16 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       const thisDay = split ? { ...input, ...split.thisDay } : input;
       assertRange(thisDay);
       const db = getDb();
-      return db.transaction('rw', dayTables(db), async () => {
-        const task = await putDayTask(db, thisDay, 'Overlaps another task on this day');
+      return db.transaction('rw', [...dayTables(db), db.labels], async () => {
+        const task = await putDayTask(db, thisDay, (clash) => `Overlaps ${clash} on this day`);
         if (split?.nextDay) {
           const nextDate = shiftDate(input.date, 1);
-          const nextPart = { date: nextDate, labelId: input.labelId, ...split.nextDay };
-          await putDayTask(db, nextPart, `The part after midnight overlaps a task on ${formatDateShort(nextDate)}`);
+          const nextPart = { date: nextDate, labelId: input.labelId, tracked: input.tracked, ...split.nextDay };
+          await putDayTask(
+            db,
+            nextPart,
+            (clash) => `The part after midnight overlaps ${clash} on ${formatDateShort(nextDate)}`,
+          );
         }
         return task;
       });
@@ -229,11 +235,17 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
   async function putDayTask(
     db: TimeTrackerDB,
     input: Omit<Input<DayTask>, 'id' | 'sourceRoutineTaskId'> & { id?: string },
-    overlapMessage: string,
+    /** Gets the clashing task as "LLD 00:00–02:00", so the user knows what to move. */
+    overlapMessage: (clash: string) => string,
   ) {
     const others = (await db.dayTasks.where('date').equals(input.date).toArray()).filter((t) => t.id !== input.id);
-    if (findOverlap(input, others)) throw new ValidationError(overlapMessage);
+    const clash = findOverlap(input, others);
+    if (clash) {
+      const name = (await db.labels.get(clash.labelId))?.name ?? 'a task';
+      throw new ValidationError(overlapMessage(`${name} ${formatHHmm(clash.startMin)}–${formatHHmm(clash.endMin)}`));
+    }
     const existing = input.id ? await db.dayTasks.get(input.id) : undefined;
+    if (existing && existing.tracked !== false && input.tracked === false) await assertCanUntrack(db, existing.id);
     const [task] = await putTracked<DayTask>(db, 'dayTask', [
       { ...input, id: input.id ?? newId(), sourceRoutineTaskId: existing?.sourceRoutineTaskId ?? null },
     ]);
@@ -243,6 +255,16 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     }
     await markEdited(db, input.date);
     return task;
+  }
+
+  /** FR-2.7: focus on an untracked task would count nowhere, so it can't have any. */
+  async function assertCanUntrack(db: TimeTrackerDB, dayTaskId: string) {
+    if ((await db.activeTimer.get(SINGLETON_KEY))?.dayTaskId === dayTaskId) {
+      throw new ValidationError('Stop the timer on this task before turning off tracking');
+    }
+    if ((await db.focusSessions.where('dayTaskId').equals(dayTaskId).count()) > 0) {
+      throw new ValidationError('This task has focus time recorded. Remove it in the time log before turning off tracking');
+    }
   }
 
   async function removePlans(db: TimeTrackerDB, dates: ISODate[]) {
@@ -320,7 +342,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
         const task = await db.dayTasks.get(dayTaskId);
         if (!task) throw new ValidationError('Task not found');
         if (task.date > today) throw new ValidationError("You can't add time to a future day");
-        if (!isTracked(await db.labels.get(task.labelId))) throw new ValidationError('Time is not tracked for this label');
+        if (!isTaskTracked(task, await db.labels.get(task.labelId))) throw new ValidationError('Time is not tracked for this task');
         const now = Date.now();
         const [session] = await putTracked<FocusSession>(db, 'focusSession', [
           {
@@ -388,8 +410,11 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       return db.transaction('rw', tracked(db, db.goals), () => deleteTracked(db, 'goal', [id]));
     },
 
-    listDayTasksForLabel: (labelId: string, from: ISODate, to: ISODate) =>
-      getDb().dayTasks.where('[labelId+date]').between([labelId, from], [labelId, to], true, true).toArray(),
+    /** Tasks turned off one by one (FR-2.7) don't count towards the goal. */
+    listDayTasksForLabel: async (labelId: string, from: ISODate, to: ISODate) =>
+      (await getDb().dayTasks.where('[labelId+date]').between([labelId, from], [labelId, to], true, true).toArray()).filter(
+        (t) => t.tracked !== false,
+      ),
   };
 
   // ---- Settings (synced) and active timer (device-local) ----

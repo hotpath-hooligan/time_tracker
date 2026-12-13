@@ -44,7 +44,7 @@ export function ApplyScreen() {
     setBusy(true);
     try {
       await repos.days.applyRoutine(dates);
-      navigate(dates.includes(today) ? '/today' : `/day/${dates[0]}`);
+      navigate(dates.includes(today) ? '/today' : `/today?date=${dates[0]}`);
     } catch (err) {
       setError(errorMessage(err));
       setPending(null);

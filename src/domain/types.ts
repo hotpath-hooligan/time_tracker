@@ -22,6 +22,13 @@ export interface Label extends Synced {
 
 export const isTracked = (label: Pick<Label, 'tracked'> | undefined): boolean => label?.tracked !== false;
 
+/**
+ * FR-2.7: a task can override its label, such as not tracking a normally tracked label today.
+ * A task without its own setting follows its label.
+ */
+export const isTaskTracked = (task: Pick<DayTask, 'tracked'>, label: Pick<Label, 'tracked'> | undefined): boolean =>
+  task.tracked ?? isTracked(label);
+
 export interface Routine extends Synced {
   id: string;
   name: string;
@@ -33,6 +40,8 @@ export interface RoutineTask extends Synced {
   labelId: string;
   startMin: number; // 0..1439
   endMin: number; // startMin < endMin <= 1440
+  /** FR-2.7: overrides the label's tracking for this task. Absent: follow the label. */
+  tracked?: boolean;
 }
 
 export interface DayPlan extends Synced {
@@ -49,6 +58,8 @@ export interface DayTask extends Synced {
   startMin: number;
   endMin: number;
   sourceRoutineTaskId: string | null;
+  /** FR-2.7: overrides the label's tracking for this task. Absent: follow the label. */
+  tracked?: boolean;
 }
 
 /** FR-7.4: the longest a session note can be. */

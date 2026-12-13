@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { formatDuration } from '../../domain/time';
-import { isTracked, type RoutineTask } from '../../domain/types';
+import { isTaskTracked, type RoutineTask } from '../../domain/types';
 import { useLabels } from '../../ui/common';
 import { TaskForm } from '../../ui/TaskForm';
 import { TaskRow } from '../../ui/TaskRow';
@@ -19,7 +19,7 @@ export function RoutineScreen() {
   // FR-2.6: untracked blocks (lunch, commute) are listed but not counted as planned work.
   const minutes = (tracked: boolean) =>
     tasks
-      .filter((t) => isTracked(labels.byId.get(t.labelId)) === tracked)
+      .filter((t) => isTaskTracked(t, labels.byId.get(t.labelId)) === tracked)
       .reduce((sum, t) => sum + t.endMin - t.startMin, 0);
   const trackedMin = minutes(true);
   const untrackedMin = minutes(false);
@@ -49,7 +49,7 @@ export function RoutineScreen() {
                 startMin={t.startMin}
                 endMin={t.endMin}
                 label={labels.byId.get(t.labelId)}
-                dimmed={!isTracked(labels.byId.get(t.labelId))}
+                dimmed={!isTaskTracked(t, labels.byId.get(t.labelId))}
                 onClick={() => setEditing({ task: t })}
               />
             ))}

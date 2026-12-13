@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { HashRouter, NavLink, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/auth';
 import { usePwaUpdate } from './pwa';
 import { SignInForm, SignInScreen } from '../features/auth/SignInScreen';
 import { Modal } from '../ui/Modal';
 import { TodayScreen } from '../features/today/TodayScreen';
 import { TimerScreen } from '../features/timer/TimerScreen';
-import { DayEditorScreen } from '../features/day-editor/DayEditorScreen';
 import { RoutineScreen } from '../features/routine/RoutineScreen';
 import { ApplyScreen } from '../features/apply/ApplyScreen';
 import { GoalsScreen } from '../features/goals/GoalsScreen';
@@ -57,7 +56,7 @@ function SignedInApp({ expired }: { expired: boolean }) {
           <Route path="/" element={<Navigate to="/today" replace />} />
           <Route path="/today" element={<TodayScreen />} />
           <Route path="/timer" element={<TimerScreen />} />
-          <Route path="/day/:date" element={<DayEditorScreen />} />
+          <Route path="/day/:date" element={<DayRedirect />} />
           <Route path="/routine" element={<RoutineScreen />} />
           <Route path="/apply" element={<ApplyScreen />} />
           <Route path="/goals" element={<GoalsScreen />} />
@@ -101,4 +100,10 @@ function SessionEndedBanner() {
       )}
     </div>
   );
+}
+
+/** Tasks are now edited on Today (hold a task), so the old Edit day links land there. */
+function DayRedirect() {
+  const { date } = useParams();
+  return <Navigate to={`/today?date=${date}`} replace />;
 }

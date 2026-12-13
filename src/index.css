@@ -539,6 +539,43 @@ input[type='checkbox'] {
   text-align: left;
 }
 
+/* Hold to edit: no text selection or callout menu under the finger. */
+.task-button {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* A day changed by swiping or the arrows slides in from that side. */
+.day-slide-next {
+  animation: day-in-next 180ms ease-out;
+}
+
+.day-slide-prev {
+  animation: day-in-prev 180ms ease-out;
+}
+
+@keyframes day-in-next {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes day-in-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day-slide-next,
+  .day-slide-prev {
+    animation: none;
+  }
+}
+
 .task-row.now .task-button {
   border-color: var(--c, var(--accent));
   box-shadow:

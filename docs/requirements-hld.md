@@ -52,6 +52,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-2.4 The user picks an existing label or creates one inline. A label has a unique name (case-insensitive) and a color.
 - FR-2.5 Labels cannot be renamed or deleted in v1. (Label IDs are derived from the name, 6.3.)
 - FR-2.6 Each label has a **Track time** setting, on by default. It is chosen when the label is created and can be changed in Settings. Tasks with an untracked label (lunch, commute) appear on the day greyed out, cannot be timed, and are left out of all progress, goal and statistics totals. A label with goals cannot be made untracked; its goals must be deleted first. Focus time already recorded on a label that becomes untracked is kept, and counts again if tracking is turned back on.
+- FR-2.7 Each task (routine or day) also has a **Track time for this task** checkbox, which starts from its label's setting. Changing it affects only that task, for example not tracking one day's LLD block; it is stored only when it differs from the label, so the task otherwise follows later changes to the label. A routine task's setting is copied to the day tasks made from it, and both parts of a task that runs past midnight get it. An untracked task is treated like a task with an untracked label (FR-2.6) and does not count towards goals. A task with focus time recorded, or a running timer, can't be turned off.
 
 ### FR-3 Applying the routine to days
 
@@ -62,7 +63,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 
 ### FR-4 Editing a single day
 
-- FR-4.1 The user can add, edit (times, label), and delete day tasks on one date without changing the routine. A day can be planned entirely by hand: no routine is needed.
+- FR-4.1 The user can add, edit (times, label), and delete day tasks on one date without changing the routine. On Today, holding a task (long-press, or right-click with a mouse) opens it for editing; tapping still opens the timer or the time log. A day can be planned entirely by hand: no routine is needed.
 - FR-4.2 Deleting a day task that has focus sessions asks for confirmation and deletes those sessions.
 - FR-4.3 Changing a day task's label moves its focus time to the new label in goal stats.
 - FR-4.4 A day task whose end time is before its start time runs past midnight. It is saved as two day tasks with the same label: the start time to 24:00 on that date, and 00:00 to the end time on the next date. Both are saved or neither is (for example, when the part after midnight overlaps a task). An end time of 00:00 means midnight. Routine tasks can't run past midnight, because applying the routine to one date would change the next date's plan.
@@ -92,7 +93,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-5.10 Paused time does not count as focus time.
 - FR-5.11 The timer survives the app being closed or killed. On reopen, the app works out what happened from stored timestamps (section 6.5).
 - FR-5.12 A focus session that runs past midnight is credited in full to the day task it was started on.
-- FR-5.13 **The time slot is a limit.** A focus can't run past the end of its task's time slot. It can start before the slot begins, but not once the slot has ended; under 1 minute left counts as ended. A focus is cut short at the slot's end, and the break after it runs as usual, with alerts that say the task's time is done. A pause can't carry a focus past the slot's end: on resume the focus is shortened to end there, or, if the slot is already over, ends at once and its focus time is saved. With the slot over, the Timer screen says so and offers the next task still to come. To keep working on a task, the user makes it end later in the day editor (FR-4.1).
+- FR-5.13 **The time slot is a limit.** A focus can't run past the end of its task's time slot. It can start before the slot begins, but not once the slot has ended; under 1 minute left counts as ended. A focus is cut short at the slot's end, and the break after it runs as usual, with alerts that say the task's time is done. A pause can't carry a focus past the slot's end: on resume the focus is shortened to end there, or, if the slot is already over, ends at once and its focus time is saved. With the slot over, the Timer screen says so and offers the next task still to come. To keep working on a task, the user makes it end later: the Timer screen's link opens the task's editor on Today (FR-4.1).
 
 ### FR-6 Alerts
 
@@ -294,6 +295,7 @@ interface RoutineTask {
   labelId: string;
   startMin: number;        // 0..1439
   endMin: number;          // startMin < endMin <= 1440
+  tracked?: boolean;       // FR-2.7; missing means follow the label
   updatedAt: number;
 }
 
@@ -312,6 +314,7 @@ interface DayTask {
   startMin: number;
   endMin: number;
   sourceRoutineTaskId: string | null;   // null if added by hand
+  tracked?: boolean;       // FR-2.7; missing means follow the label
   updatedAt: number;
 }
 
@@ -490,9 +493,8 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 
 | Screen | Purpose |
 |---|---|
-| **Today** (home) | Today's tasks as a timeline with progress bars; untracked tasks greyed out. Tap a task to open the timer on it. Date picker to view other days; on a past day, tapping a task opens its time log (FR-7.3). **Add task** adds a task to the shown day without a routine (FR-4.1); an empty day also offers **Apply routine** (or **Create a routine** if there is none). |
+| **Today** (home) | Today's tasks as a timeline with progress bars; untracked tasks greyed out. Tap a task to open the timer on it; hold a task to edit or delete it (FR-4.1). Swipe left or right, or use the arrows or date picker, to view other days; on a past day, tapping a task opens its time log (FR-7.3). **Add task** adds a task to the shown day without a routine (FR-4.1); an empty day also offers **Apply routine** (or **Create a routine** if there is none). |
 | **Timer** | Countdown, phase, task name, start/pause/resume/stop/skip break, **Adjust time**. Lists tracked tasks only. A small timer bar stays visible on other screens while a timer is active. |
-| **Day editor** | Add, edit, delete tasks for one date (FR-4). |
 | **Routine** | Edit the routine's tasks and labels. |
 | **Apply** | Pick a date or range and apply the routine. |
 | **Goals** | Create, edit, delete goals. |
@@ -508,9 +510,8 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 src/
   app/              routing, layout, providers, platform detection
   features/
-    today/          timeline, task row
+    today/          timeline, task row, day task editor
     timer/          timer screen, timer bar
-    day-editor/
     routine/        routine editor, label picker
     apply/
     goals/
@@ -657,7 +658,7 @@ The app sends the token as a Bearer header, not a cookie. This works across orig
 - **Unit (`domain/`):** timer remaining-time maths, pause/resume, reconciliation when the app was closed during focus, during break, and across both; long-break counting; goal stats edge cases (goal not started, ended, last day, over-completion, nothing scheduled in range, days with no plan in the middle of the range, scheduled time added or removed after the goal was created).
 - **Sync (`src/sync`):** pending changes recorded in the same transaction as writes; push removes only unchanged pending changes; pull applies newer remote changes, ignores older ones, respects local tombstones and newer pending changes; two simulated devices converge after applying the routine to the same day.
 - **Server (`server/`, in the Workers runtime with a local D1):** ID token checks (bad signature, wrong `aud`, wrong `iss`, expired) using a test key set; session expiry and logout; push last-write-wins and future-timestamp clamping; pull paging by rev; one user cannot read or write another user's records; account deletion removes everything; CORS allows only configured origins.
-- **Component:** timer controls, task switch confirmation, day editor overlap errors.
+- **Component:** timer controls, task switch confirmation, day task form overlap errors.
 - **End-to-end (Playwright, web):** create routine, apply to a week, run a short focus session with a 1-minute setting, check the Statistics screen. Repeat with the network off. Run two browser profiles against a local Worker and check that changes made in one appear in the other.
 - **Manual on real devices (required before release):**
   - Android: start a 25-minute timer, lock the screen, and confirm the alert rings on time. Repeat with the device forced into Doze (`adb shell dumpsys deviceidle force-idle`), with the app swiped away, and on at least one Xiaomi or Samsung phone.

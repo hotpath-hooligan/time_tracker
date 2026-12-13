@@ -7,7 +7,7 @@ import { LazyBoundary } from '../../ui/LazyBoundary';
 import { totalsByLabel } from '../../domain/labelTotals';
 import { formatDuration, toISODate } from '../../domain/time';
 import { dailyFocus, focusSummary, shiftDate, summaryStart } from '../../domain/focusHistory';
-import { isTracked, type ISODate, type Label } from '../../domain/types';
+import { isTaskTracked, isTracked, type ISODate, type Label } from '../../domain/types';
 import { useLabels } from '../../ui/common';
 import { goalTiming } from '../../ui/useGoalStats';
 import { useToday } from '../../ui/useToday';
@@ -101,7 +101,7 @@ function OtherLabels({ today, labels, goalLabelIds }: { today: ISODate; labels: 
 /** FR-9.1: today's focus vs scheduled, tracked labels only (FR-2.6). */
 function TodaySummary({ today, labelsById }: { today: ISODate; labelsById: Map<string, Label> }) {
   const data = useLiveQuery(async () => {
-    const tasks = (await repos.days.listTasks(today)).filter((t) => isTracked(labelsById.get(t.labelId)));
+    const tasks = (await repos.days.listTasks(today)).filter((t) => isTaskTracked(t, labelsById.get(t.labelId)));
     const totals = await repos.focus.totalsForDate(today);
     return {
       scheduledMin: tasks.reduce((s, t) => s + t.endMin - t.startMin, 0),
@@ -145,8 +145,9 @@ function TimeByLabel({ today, labelsById }: { today: ISODate; labelsById: Map<st
   // "All time" starts before any possible date; ISO dates compare as strings.
   const from = period.days === null ? '0000-01-01' : toISODate(addDays(parseISO(today), 1 - period.days));
   const totals = useLiveQuery(async () => {
-    const tracked = (labelId: string) => isTracked(labelsById.get(labelId));
-    const tasks = (await repos.days.listTasksBetween(from, today)).filter((t) => tracked(t.labelId));
+    const tasks = (await repos.days.listTasksBetween(from, today)).filter((t) =>
+      isTaskTracked(t, labelsById.get(t.labelId)),
+    );
     const sessions = await repos.focus.listForTasks(tasks.map((t) => t.id));
     return totalsByLabel(tasks, sessions).sort((a, b) => b.focusMin - a.focusMin || b.scheduledMin - a.scheduledMin);
   }, [from, today, labelsById]);

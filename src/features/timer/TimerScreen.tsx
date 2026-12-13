@@ -5,7 +5,7 @@ import { timer } from '../../app/timerService';
 import { repos } from '../../db/repositories';
 import { slotEndAt, slotLeftSec } from '../../domain/timer';
 import { formatDuration, formatHHmm } from '../../domain/time';
-import { isTracked, type DayTask } from '../../domain/types';
+import { isTaskTracked, type DayTask } from '../../domain/types';
 import { getTimerAlerts, isNative } from '../../platform';
 import { errorMessage, useLabels } from '../../ui/common';
 import { Modal } from '../../ui/Modal';
@@ -56,8 +56,8 @@ export function TimerScreen() {
 
   if (!view || !labels || !allTasks || !totals || activeTask === undefined || !settings) return null;
 
-  // FR-2.6: untracked labels (lunch, commute) can't be timed.
-  const tasks = allTasks.filter((x) => isTracked(labels.byId.get(x.labelId)));
+  // FR-2.6, FR-2.7: untracked tasks (lunch, commute) can't be timed.
+  const tasks = allTasks.filter((x) => isTaskTracked(x, labels.byId.get(x.labelId)));
 
   const t = view.timer;
   // FR-5.4: selected task = ?task param, else the active timer's task, else the task scheduled now.
@@ -73,7 +73,7 @@ export function TimerScreen() {
       <section>
         <h1>Timer</h1>
         <p className="placeholder">
-          No tracked tasks today. <Link to="/apply">Apply your routine</Link> or <Link to={`/day/${today}`}>add a task</Link>{' '}
+          No tracked tasks today. <Link to="/apply">Apply your routine</Link> or <Link to="/today">add a task</Link>{' '}
           to start a focus session.
         </p>
       </section>
@@ -218,7 +218,7 @@ export function TimerScreen() {
           ) : (
             'No other task today is still to come.'
           )}{' '}
-          To keep going on this one, <Link to={`/day/${selected.date}`}>make it end later</Link>.
+          To keep going on this one, <Link to={`/today?edit=${selected.id}`}>make it end later</Link>.
         </p>
       )}
 
