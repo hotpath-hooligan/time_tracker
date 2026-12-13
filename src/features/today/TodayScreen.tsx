@@ -1,6 +1,6 @@
 import { addDays, format, parseISO } from 'date-fns';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useRef, useState, type TouchEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { toISODate } from '../../domain/time';
@@ -46,24 +46,35 @@ export function TodayScreen() {
   };
   const shift = (days: number) => goTo(toISODate(addDays(parseISO(date), days)));
 
-  // Swipe left for the next day, right for the previous one. Not while a dialog is open or
-  // when the swipe starts in a form field.
-  function onTouchStart(e: TouchEvent) {
+  // Swipe left for the next day, right for the previous one, anywhere on the screen (the
+  // content can be much shorter than it). Not while a dialog is open, or from a form field
+  // or the bottom bar.
+  const onTouchStart = useEffectEvent((e: TouchEvent) => {
     const target = e.target as Element;
-    const ignore = shown || logFor || e.touches.length > 1 || target.closest('dialog, input, select, textarea');
+    const ignore = shown || logFor || e.touches.length > 1 || target.closest('dialog, input, select, textarea, .tab-bar');
     touchStart.current = ignore ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
-  }
-  function onTouchEnd(e: TouchEvent) {
+  });
+  const onTouchEnd = useEffectEvent((e: TouchEvent) => {
     const start = touchStart.current;
     touchStart.current = null;
     if (!start) return;
     const dx = e.changedTouches[0].clientX - start.x;
     const dy = e.changedTouches[0].clientY - start.y;
     if (Math.abs(dx) >= SWIPE_MIN_PX && Math.abs(dx) > 2 * Math.abs(dy)) shift(dx < 0 ? 1 : -1);
-  }
+  });
+  useEffect(() => {
+    const start = (e: TouchEvent) => onTouchStart(e);
+    const end = (e: TouchEvent) => onTouchEnd(e);
+    document.addEventListener('touchstart', start, { passive: true });
+    document.addEventListener('touchend', end, { passive: true });
+    return () => {
+      document.removeEventListener('touchstart', start);
+      document.removeEventListener('touchend', end);
+    };
+  }, []);
 
   return (
-    <section className="today" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <section>
       <header className="screen-header">
         <h1>{isToday ? 'Today' : format(parseISO(date), 'EEE d MMM')}</h1>
         <div className="header-actions">
@@ -85,7 +96,11 @@ export function TodayScreen() {
         <button onClick={() => shift(1)} aria-label="Next day">
           ›
         </button>
-        {!isToday && <button onClick={() => goTo(today)}>Today</button>}
+        {!isToday && (
+          <button className="date-nav-today" onClick={() => goTo(today)}>
+            Today
+          </button>
+        )}
       </nav>
 
       {/* Keyed by date so each new day slides in from the side it came from. */}

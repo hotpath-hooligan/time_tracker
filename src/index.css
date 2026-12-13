@@ -390,6 +390,13 @@ input[type='checkbox'] {
   font-size: 1.2rem;
 }
 
+/* "Today" is a word, not an arrow: let it size to its text. */
+.date-nav button.date-nav-today {
+  width: auto;
+  padding: 0 14px;
+  font-size: 1rem;
+}
+
 .row {
   display: grid;
   grid-template-columns: 1fr 1fr;
