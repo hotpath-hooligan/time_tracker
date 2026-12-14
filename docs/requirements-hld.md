@@ -88,6 +88,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
   1. Focus phase runs for the focus length.
   2. When focus ends, the alert rings, the focus session is saved, and a break starts automatically. Every Nth focus session is followed by a long break, the others by a short break.
   3. When the break ends, the alert rings. The next focus phase starts only when the user taps start.
+  4. The count toward the long break carries on when the user stops the timer or switches to another task. A focus that was stopped part way doesn't count. A long break, even one cut short, starts a new cycle, and so does the first focus of a new day.
 - FR-5.8 Only focus time counts toward progress. Break time is not recorded.
 - FR-5.9 Stopping or switching during focus saves the partial focus time (rounded down to whole seconds, displayed in minutes).
 - FR-5.10 Paused time does not count as focus time.
@@ -371,6 +372,12 @@ interface SyncState     { lastRev: number; lastSyncedAt: number | null; lastErro
 type RecordKind = 'label' | 'routine' | 'routineTask' | 'dayPlan' | 'dayTask' | 'focusSession' | 'goal' | 'settings'
                 | 'todoList' | 'todoItem';
 
+// Singleton. Where the focus cycle stands; outlives the timer (FR-5.7). Device-local, not synced.
+interface TimerCycle {
+  focusCount: number;          // completed focus phases since the last long break
+  at: number;                  // epoch ms the timer's phase started; an earlier day starts a new cycle
+}
+
 // Singleton. Present only while a timer is active. Device-local, not synced.
 interface ActiveTimer {
   dayTaskId: string;
@@ -402,6 +409,7 @@ interface ActiveTimer {
 | `todoLists` | `id` | |
 | `todoItems` | `id` | `listId` |
 | `activeTimer` | key | |
+| `timerCycle` | key | |
 | `pendingChanges` | `[kind+id]` | |
 | `tombstones` | `[kind+id]` | |
 | `syncState` | key | |
@@ -428,9 +436,10 @@ remainingMs(t, now) = t.phaseLengthSec * 1000
 | **Start focus** | Refuse if the task's slot has ended (FR-5.13). Write `ActiveTimer` with `phase = focus`, a length of the focus setting or the time to the slot's end, whichever is shorter, and `slotEndAt`. Call `alerts.replace()` with the focus end **and** the following break end, so both ring even if the app is never reopened. |
 | **Pause** | Set `pausedAt = now`. Clear the alerts (`alerts.replace([])`). |
 | **Resume** | Add `now − pausedAt` to `pausedTotalMs`, clear `pausedAt`. If the focus would now end after `slotEndAt`, shorten it to end there, or end it now if the slot is over (FR-5.13). Reschedule both alerts from the new end times. |
-| **Stop / switch task** | If in focus, save a `FocusSession` with the focus time so far. Cancel alerts. Delete `ActiveTimer`, which resets the cycle. |
+| **Stop / switch task** | If in focus, save a `FocusSession` with the focus time so far. Cancel alerts. Delete `ActiveTimer`. The cycle is kept in `timerCycle` (below), so the next focus carries it on. |
 | **Focus ends** | Save a `FocusSession` with the full focus length, ending at the **scheduled** end time. Increment `focusCountInCycle`. Move to the short or long break. |
 | **Break ends** | Move to `phase = ready`. If it was a long break, reset `focusCountInCycle`. Show "Start next focus", which keeps the cycle count. |
+| **Cycle** | Every timer save also saves where the cycle stands in `timerCycle`: the completed focus count, with a break counted as over (so 0 during or after a long break), and when the timer's phase started. A new focus continues from the current timer, or else from `timerCycle`, unless that was on an earlier day (FR-5.7). |
 | **Skip break** | Cancel the break-end alert and treat the break as ended. |
 
 ### 6.5 Reconciliation after the app was closed

@@ -21,6 +21,7 @@ import {
   type Label,
   type RoutineTask,
   type SettingsRecord,
+  type TimerCycle,
   type TimerSettings,
   type TodoItem,
   type TodoList,
@@ -450,14 +451,24 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       return timer;
     },
 
+    /** Where the focus cycle stood when the timer was last saved, so a new timer can continue it. */
+    async getCycle(): Promise<TimerCycle | null> {
+      const row = await getDb().timerCycle.get(SINGLETON_KEY);
+      if (!row) return null;
+      const { key: _key, ...cycle } = row;
+      return cycle;
+    },
+
     /**
-     * Saves the new timer state and any finished focus sessions in one transaction.
-     * Sessions take their date and label from the day task (FR-5.12: credited to the task's day).
-     * Returns the saved state, which is null if the task has been deleted in the meantime.
+     * Saves the new timer state, any finished focus sessions and, if given, where the cycle
+     * stands, in one transaction. Sessions take their date and label from the day task (FR-5.12:
+     * credited to the task's day). Returns the saved state, which is null if the task has been
+     * deleted in the meantime.
      */
-    commit(timer: ActiveTimer | null, sessions: NewFocusSession[]) {
+    commit(timer: ActiveTimer | null, sessions: NewFocusSession[], cycle?: TimerCycle) {
       const db = getDb();
-      return db.transaction('rw', tracked(db, db.activeTimer, db.focusSessions, db.dayTasks), async () => {
+      return db.transaction('rw', tracked(db, db.activeTimer, db.timerCycle, db.focusSessions, db.dayTasks), async () => {
+        if (cycle) await db.timerCycle.put({ ...cycle, key: SINGLETON_KEY });
         const toSave: Omit<Input<FocusSession>, never>[] = [];
         for (const s of sessions) {
           const task = await db.dayTasks.get(s.dayTaskId);

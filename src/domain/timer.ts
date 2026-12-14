@@ -2,7 +2,8 @@
 // Correctness never depends on a ticking interval: everything is computed from stored timestamps,
 // so the result is the same whether the app ran the whole time or was killed and reopened.
 
-import type { ActiveTimer, BreakPhase, FocusSession, ISODate, TimerSettings } from './types';
+import { toISODate } from './time';
+import type { ActiveTimer, BreakPhase, FocusSession, ISODate, TimerCycle, TimerSettings } from './types';
 
 export type NewFocusSession = Omit<FocusSession, 'id' | 'date' | 'labelId' | 'updatedAt'>;
 
@@ -67,19 +68,35 @@ export class SlotOverError extends Error {
 }
 
 /**
- * Starts a focus phase. Pass `previous` to continue a cycle from the ready phase. The focus is
- * cut short at `slotEnd`, when the task's time slot ends (FR-5.13); with under a minute left it throws.
+ * Where a timer leaves the cycle. A focus under way doesn't count yet, and a break counts as
+ * over, as if skipped: after a long break the cycle starts again.
+ */
+export function cycleOf(t: ActiveTimer): TimerCycle {
+  return { focusCount: t.phase === 'longBreak' ? 0 : t.focusCountInCycle, at: t.phaseStartedAt };
+}
+
+/**
+ * Completed focus phases a new focus follows on from. The cycle carries on across stops and task
+ * switches, but not into a new day: the first focus of the day starts a fresh cycle.
+ */
+export function focusCountToContinue(cycle: TimerCycle | null | undefined, now: number): number {
+  if (!cycle || toISODate(new Date(cycle.at)) !== toISODate(new Date(now))) return 0;
+  return cycle.focusCount;
+}
+
+/**
+ * Starts a focus phase, after `focusCountInCycle` completed ones in the cycle. The focus is cut
+ * short at `slotEnd`, when the task's time slot ends (FR-5.13); with under a minute left it throws.
  */
 export function startFocus(
   dayTaskId: string,
   settings: TimerSettings,
   now: number,
-  previous?: ActiveTimer | null,
+  focusCountInCycle = 0,
   slotEnd = Infinity,
 ): ActiveTimer {
   const leftSec = slotLeftSec(slotEnd, now);
   if (leftSec === 0) throw new SlotOverError();
-  const focusCountInCycle = previous?.dayTaskId === dayTaskId ? previous.focusCountInCycle : 0;
   const next = breakAfter(focusCountInCycle + 1, settings);
   const fullSec = settings.focusMin * 60;
   return {

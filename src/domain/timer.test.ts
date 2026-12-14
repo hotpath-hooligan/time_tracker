@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cycleOf,
+  focusCountToContinue,
   msUntilNextSecond,
   pause,
   reconcile,
@@ -81,15 +83,35 @@ describe('timer engine', () => {
       breaks.push(r.timer!.phase);
       now = upcomingAlerts(r.timer!)[0].at;
       const ready = reconcile(r.timer!, now).timer!;
-      t = startFocus('task', S, now, ready);
+      t = startFocus('task', S, now, focusCountToContinue(cycleOf(ready), now));
     }
     expect(breaks).toEqual(['shortBreak', 'shortBreak', 'shortBreak', 'longBreak', 'shortBreak']);
   });
 
-  it('starts a fresh cycle when switching to another task', () => {
-    const ready = { ...reconcile(startFocus('a', S, T0), T0 + 31 * MIN).timer! };
-    expect(ready.focusCountInCycle).toBe(1);
-    expect(startFocus('b', S, T0 + 32 * MIN, ready).focusCountInCycle).toBe(0);
+  it('leaves the cycle where it stands when the timer stops, with a break counted as over', () => {
+    const focus = startFocus('a', S, T0, 2);
+    expect(cycleOf(focus)).toEqual({ focusCount: 2, at: T0 }); // the focus under way doesn't count
+    const brk = reconcile(focus, T0 + 25 * MIN).timer!;
+    expect(cycleOf(brk)).toEqual({ focusCount: 3, at: T0 + 25 * MIN });
+    expect(cycleOf(reconcile(brk, T0 + 30 * MIN).timer!).focusCount).toBe(3);
+    // A long break that is cut short still ends the cycle.
+    const longBrk = reconcile(startFocus('a', S, T0, 3), T0 + 25 * MIN).timer!;
+    expect(longBrk.phase).toBe('longBreak');
+    expect(cycleOf(longBrk).focusCount).toBe(0);
+  });
+
+  it('carries the cycle on across stops and task switches on the same day', () => {
+    const ready = reconcile(startFocus('a', S, T0), T0 + 31 * MIN).timer!;
+    const next = startFocus('b', S, T0 + 32 * MIN, focusCountToContinue(cycleOf(ready), T0 + 32 * MIN));
+    expect(next.focusCountInCycle).toBe(1);
+  });
+
+  it('starts a new cycle on a new day', () => {
+    const evening = new Date(2026, 11, 14, 21, 0).getTime();
+    const cycle = { focusCount: 3, at: evening };
+    expect(focusCountToContinue(cycle, evening + 2 * 60 * MIN)).toBe(3); // 23:00, same day
+    expect(focusCountToContinue(cycle, new Date(2026, 11, 15, 0, 5).getTime())).toBe(0);
+    expect(focusCountToContinue(null, evening)).toBe(0);
   });
 
   it('skipping a break goes straight to ready', () => {
@@ -139,14 +161,14 @@ describe('slot end limit (FR-5.13)', () => {
   });
 
   it('runs a full focus when the slot has room, even before the slot starts', () => {
-    const t = startFocus('task', S, T0, null, T0 + 2 * 60 * MIN);
+    const t = startFocus('task', S, T0, 0, T0 + 2 * 60 * MIN);
     expect(t.phaseLengthSec).toBe(25 * 60);
     expect(t.usesUpTask).toBe(false);
     expect(t.slotEndAt).toBe(T0 + 2 * 60 * MIN);
   });
 
   it('cuts the focus short at the slot end, then takes the break as usual', () => {
-    const t = startFocus('task', S, T0, null, T0 + 10 * MIN);
+    const t = startFocus('task', S, T0, 0, T0 + 10 * MIN);
     expect(t.phaseLengthSec).toBe(10 * 60);
     expect(t.usesUpTask).toBe(true);
     const r = reconcile(t, T0 + 10 * MIN);
@@ -155,13 +177,13 @@ describe('slot end limit (FR-5.13)', () => {
   });
 
   it('refuses to start once the slot is over or nearly over', () => {
-    expect(() => startFocus('task', S, T0, null, T0)).toThrow(SlotOverError);
-    expect(() => startFocus('task', S, T0, null, T0 + 59_000)).toThrow(SlotOverError);
+    expect(() => startFocus('task', S, T0, 0, T0)).toThrow(SlotOverError);
+    expect(() => startFocus('task', S, T0, 0, T0 + 59_000)).toThrow(SlotOverError);
   });
 
   it("doesn't let a pause carry the focus past the slot end", () => {
     // 25 min focus in a slot ending 30 min from now; paused 10 min after 5 min of focus.
-    let t = startFocus('task', S, T0, null, T0 + 30 * MIN);
+    let t = startFocus('task', S, T0, 0, T0 + 30 * MIN);
     t = pause(t, T0 + 5 * MIN);
     t = resume(t, T0 + 15 * MIN);
     expect(t.phaseLengthSec).toBe(20 * 60); // 5 min done + 15 min to the slot end
@@ -170,14 +192,14 @@ describe('slot end limit (FR-5.13)', () => {
   });
 
   it('leaves the focus alone when the pause still fits in the slot', () => {
-    let t = startFocus('task', S, T0, null, T0 + 60 * MIN);
+    let t = startFocus('task', S, T0, 0, T0 + 60 * MIN);
     t = resume(pause(t, T0 + 5 * MIN), T0 + 10 * MIN);
     expect(t.phaseLengthSec).toBe(25 * 60);
     expect(t.usesUpTask).toBe(false);
   });
 
   it('ends the focus at once, saving the time before the pause, when resumed after the slot ended', () => {
-    let t = startFocus('task', S, T0, null, T0 + 30 * MIN);
+    let t = startFocus('task', S, T0, 0, T0 + 30 * MIN);
     t = pause(t, T0 + 8 * MIN);
     const r = reconcile(resume(t, T0 + 45 * MIN), T0 + 45 * MIN);
     expect(r.sessions).toHaveLength(1);
@@ -186,7 +208,7 @@ describe('slot end limit (FR-5.13)', () => {
   });
 
   it('saves nothing when a focus paused at its start is resumed after the slot', () => {
-    const t = pause(startFocus('task', S, T0, null, T0 + 30 * MIN), T0);
+    const t = pause(startFocus('task', S, T0, 0, T0 + 30 * MIN), T0);
     const r = reconcile(resume(t, T0 + 45 * MIN), T0 + 45 * MIN);
     expect(r.sessions).toHaveLength(0);
     expect(r.timer!.phase).toBe('shortBreak');

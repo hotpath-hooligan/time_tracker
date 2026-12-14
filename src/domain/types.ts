@@ -106,6 +106,15 @@ export type BreakPhase = 'shortBreak' | 'longBreak';
 export type TimerPhase = 'focus' | BreakPhase | 'ready';
 
 /** Device-local, never synced (FR-11.1). */
+/**
+ * Where the focus cycle stands, kept apart from the timer so that stopping it or switching task
+ * doesn't lose the count. Device-local, like the timer.
+ */
+export interface TimerCycle {
+  focusCount: number; // completed focus phases since the last long break
+  at: number; // epoch ms the timer's phase started; a new day starts a new cycle
+}
+
 export interface ActiveTimer {
   dayTaskId: string;
   phase: TimerPhase;
@@ -113,7 +122,7 @@ export interface ActiveTimer {
   phaseLengthSec: number;
   pausedAt: number | null;
   pausedTotalMs: number;
-  focusCountInCycle: number; // completed focus phases since the last long break
+  focusCountInCycle: number; // completed focus phases since the last long break (or start of day)
   // Fixed when focus starts, so the alert time and the actual break always match.
   nextBreakPhase: BreakPhase;
   nextBreakSec: number;

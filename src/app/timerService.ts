@@ -29,7 +29,10 @@ function run(action: Action): Promise<void> {
     // Always bring the state up to date first, so actions apply to the real current phase.
     const caughtUp = current ? engine.reconcile(current, now) : { timer: null, sessions: [] };
     const update = (await action(caughtUp.timer, now)) ?? { timer: caughtUp.timer, sessions: [] };
-    const saved = await repos.activeTimer.commit(update.timer, [...caughtUp.sessions, ...update.sessions]);
+    // Where the cycle stands, kept even when the timer stops, so the next focus carries it on.
+    const last = update.timer ?? caughtUp.timer;
+    const cycle = last ? engine.cycleOf(last) : undefined;
+    const saved = await repos.activeTimer.commit(update.timer, [...caughtUp.sessions, ...update.sessions], cycle);
     await scheduleAlerts(saved);
   });
   queue = next.catch((err) => console.error('Timer action failed', err));
@@ -72,8 +75,9 @@ async function scheduleAlerts(t: ActiveTimer | null) {
 
 export const timer = {
   /**
-   * Starts focus on a task. Continues the cycle if the same task is in the ready phase. The focus
-   * stops at the end of the task's time slot, and can't start once the slot is over (FR-5.13).
+   * Starts focus on a task, carrying on the cycle from the current timer, or from the last one if
+   * it was stopped; the first focus of a day starts a new cycle. The focus stops at the end of
+   * the task's time slot, and can't start once the slot is over (FR-5.13).
    */
   start: (dayTaskId: string) =>
     repos.settings.getTimer().then((settings) =>
@@ -85,8 +89,9 @@ export const timer = {
         if (engine.slotLeftSec(slotEnd, now) === 0) throw new engine.SlotOverError();
         // Switching tasks mid-focus saves the partial session first (FR-5.5).
         const stopped = t && t.dayTaskId !== dayTaskId ? engine.stop(t, now) : { sessions: [] };
-        const previous = t?.phase === 'ready' ? t : null;
-        return { timer: engine.startFocus(dayTaskId, settings, now, previous, slotEnd), sessions: stopped.sessions };
+        const cycle = t ? engine.cycleOf(t) : await repos.activeTimer.getCycle();
+        const done = engine.focusCountToContinue(cycle, now);
+        return { timer: engine.startFocus(dayTaskId, settings, now, done, slotEnd), sessions: stopped.sessions };
       }),
     ),
   pause: () => run((t, now) => (t ? { timer: engine.pause(t, now), sessions: [] } : null)),

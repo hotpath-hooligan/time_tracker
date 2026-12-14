@@ -12,15 +12,20 @@ import type {
   RoutineTask,
   SettingsRecord,
   SyncState,
+  TimerCycle,
   TodoItem,
   TodoList,
   Tombstone,
 } from '../domain/types';
 
-// Device-local singleton rows (active timer, sync state) are stored under a fixed key.
+// Device-local singleton rows (active timer, timer cycle, sync state) are stored under a fixed key.
 export const SINGLETON_KEY = 'singleton';
 
 export interface ActiveTimerRow extends ActiveTimer {
+  key: typeof SINGLETON_KEY;
+}
+
+export interface TimerCycleRow extends TimerCycle {
   key: typeof SINGLETON_KEY;
 }
 
@@ -43,6 +48,7 @@ export class TimeTrackerDB extends Dexie {
   todoLists!: EntityTable<TodoList, 'id'>;
   todoItems!: EntityTable<TodoItem, 'id'>;
   activeTimer!: EntityTable<ActiveTimerRow, 'key'>;
+  timerCycle!: EntityTable<TimerCycleRow, 'key'>;
   pendingChanges!: Table<PendingChange, [RecordKind, string]>;
   tombstones!: Table<Tombstone, [RecordKind, string]>;
   syncState!: EntityTable<SyncStateRow, 'key'>;
@@ -70,5 +76,7 @@ export class TimeTrackerDB extends Dexie {
     this.version(2)
       .stores({ todoLists: 'id', todoItems: 'id, listId' })
       .upgrade((tx) => tx.table('syncState').toCollection().modify({ lastRev: 0 }));
+    // Where the focus cycle stands, kept when the timer stops (HLD 6.4). Device-local, not synced.
+    this.version(3).stores({ timerCycle: 'key' });
   }
 }
