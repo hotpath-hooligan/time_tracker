@@ -553,7 +553,47 @@ input[type='checkbox'] {
   user-select: none;
 }
 
-/* A day changed by swiping or the arrows slides in from that side. */
+/* Today's days (useDayPager): the day shown, with the day before and after either side of it on
+   a track that moves with the finger. The pager reaches over the screen's side padding, so a day
+   slides off the edge of the screen rather than being cut off short of it. */
+.day-pager {
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow-x: clip;
+}
+
+.day-track {
+  position: relative;
+}
+
+/* Kept loaded but out of the way, until the track moves. */
+.day-page.side {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  height: 0;
+  overflow: hidden;
+}
+
+.day-page.prev {
+  right: calc(100% + var(--page-gap));
+}
+
+.day-page.next {
+  left: calc(100% + var(--page-gap));
+}
+
+.day-pager.moving .day-track {
+  will-change: transform;
+}
+
+.day-pager.moving .day-page.side {
+  height: auto;
+  overflow: visible;
+}
+
+/* A day further away than the next or previous one, picked from the date picker or Today, fades
+   in from its side. */
 .day-slide-next {
   animation: day-in-next 180ms ease-out;
 }

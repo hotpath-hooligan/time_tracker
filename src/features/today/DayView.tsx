@@ -1,26 +1,23 @@
-import { useLiveQuery } from 'dexie-react-hooks';
-import { repos } from '../../db/repositories';
 import { formatDuration } from '../../domain/time';
-import { isTaskTracked, type DayTask, type ISODate } from '../../domain/types';
-import { useLabels } from '../../ui/common';
+import { isTaskTracked, type DayTask } from '../../domain/types';
+import type { Labels } from '../../ui/common';
 import { TaskRow } from '../../ui/TaskRow';
 import { useNowMin } from '../../ui/useNowMin';
 
 interface Props {
-  date: ISODate;
+  tasks: DayTask[];
+  /** Focus seconds by day task id. */
+  totals: Record<string, number>;
+  labels: Labels;
   isToday: boolean;
   onTaskClick?: (task: DayTask) => void;
   /** Any task, tracked or not. */
   onTaskLongPress?: (task: DayTask) => void;
 }
 
-export function DayView({ date, isToday, onTaskClick, onTaskLongPress }: Props) {
-  const tasks = useLiveQuery(() => repos.days.listTasks(date), [date]);
-  const totals = useLiveQuery(() => repos.focus.totalsForDate(date), [date]);
-  const labels = useLabels();
+export function DayView({ tasks, totals, labels, isToday, onTaskClick, onTaskLongPress }: Props) {
   const nowMin = useNowMin(isToday);
 
-  if (!tasks || !totals || !labels) return null;
   if (tasks.length === 0) return null;
 
   // FR-2.6, FR-2.7: untracked tasks (lunch, commute) are shown but left out of the totals.

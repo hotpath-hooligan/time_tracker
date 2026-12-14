@@ -14,7 +14,12 @@ export function errorMessage(err: unknown): string {
  * Live list of labels plus an id -> label map. `undefined` while loading. The result keeps its
  * identity until the labels change, so it is safe to use as a hook dependency.
  */
-export function useLabels(): { list: Label[]; byId: Map<string, Label> } | undefined {
+export interface Labels {
+  list: Label[];
+  byId: Map<string, Label>;
+}
+
+export function useLabels(): Labels | undefined {
   const list = useLiveQuery(() => repos.labels.list(), []);
   return useMemo(() => (list ? { list, byId: new Map(list.map((l) => [l.id, l])) } : undefined), [list]);
 }

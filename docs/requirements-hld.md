@@ -510,7 +510,7 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 
 | Screen | Purpose |
 |---|---|
-| **Today** (home) | Today's tasks as a timeline with progress bars; untracked tasks greyed out. Tap a task to open the timer on it; hold a task to edit or delete it (FR-4.1). Swipe left or right, or use the arrows or date picker, to view other days; on a past day, tapping a task opens its time log (FR-7.3). **Add task** adds a task to the shown day without a routine (FR-4.1); an empty day also offers **Apply routine** (or **Create a routine** if there is none). |
+| **Today** (home) | Today's tasks as a timeline with progress bars; untracked tasks greyed out. Tap a task to open the timer on it; hold a task to edit or delete it (FR-4.1). Swipe left or right, or use the arrows or date picker, to view other days. The day follows the finger, with the next day beside it, and slides into place on release (or springs back after a short drag); the arrows slide the same way, and a jump further through the date picker fades the day in. On a past day, tapping a task opens its time log (FR-7.3). **Add task** adds a task to the shown day without a routine (FR-4.1); an empty day also offers **Apply routine** (or **Create a routine** if there is none). |
 | **Timer** | Countdown, phase, task name, start/pause/resume/stop/skip break, **Adjust time**. Lists tracked tasks only. A small timer bar stays visible on other screens while a timer is active. |
 | **Routine** | Edit the routine's tasks and labels. |
 | **Apply** | Pick a date or range and apply the routine. |
