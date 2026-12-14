@@ -11,8 +11,13 @@ export type PermissionResult = 'granted' | 'denied';
 
 export interface TimerAlerts {
   requestPermission(): Promise<PermissionResult>;
-  schedule(alerts: ScheduledAlert[]): Promise<void>;
-  cancelAll(): Promise<void>;
+  /**
+   * Makes `alerts` the timer's alerts (pass [] to clear them). An alert already scheduled the
+   * same is left alone, and the others are cancelled, except any whose time has come. That
+   * one is ringing or about to: the app catches up at the very moment a phase ends, sometimes
+   * before the OS has delivered the alert, and cancelling it then would silence it.
+   */
+  replace(alerts: ScheduledAlert[]): Promise<void>;
   /** Called when an alert fires while the app is in the foreground. */
   onForegroundAlert(handler: (id: number) => void): void;
   /**

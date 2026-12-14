@@ -425,8 +425,8 @@ remainingMs(t, now) = t.phaseLengthSec * 1000
 
 | Action | Effect |
 |---|---|
-| **Start focus** | Refuse if the task's slot has ended (FR-5.13). Write `ActiveTimer` with `phase = focus`, a length of the focus setting or the time to the slot's end, whichever is shorter, and `slotEndAt`. Call `alerts.schedule()` for the focus end **and** the following break end, so both ring even if the app is never reopened. |
-| **Pause** | Set `pausedAt = now`. Call `alerts.cancelAll()`. |
+| **Start focus** | Refuse if the task's slot has ended (FR-5.13). Write `ActiveTimer` with `phase = focus`, a length of the focus setting or the time to the slot's end, whichever is shorter, and `slotEndAt`. Call `alerts.replace()` with the focus end **and** the following break end, so both ring even if the app is never reopened. |
+| **Pause** | Set `pausedAt = now`. Clear the alerts (`alerts.replace([])`). |
 | **Resume** | Add `now − pausedAt` to `pausedTotalMs`, clear `pausedAt`. If the focus would now end after `slotEndAt`, shorten it to end there, or end it now if the slot is over (FR-5.13). Reschedule both alerts from the new end times. |
 | **Stop / switch task** | If in focus, save a `FocusSession` with the focus time so far. Cancel alerts. Delete `ActiveTimer`, which resets the cycle. |
 | **Focus ends** | Save a `FocusSession` with the full focus length, ending at the **scheduled** end time. Increment `focusCountInCycle`. Move to the short or long break. |
@@ -448,13 +448,21 @@ This makes recorded focus time correct regardless of what the OS did to the app 
 ```ts
 interface TimerAlerts {
   requestPermission(): Promise<'granted' | 'denied'>;
-  schedule(alerts: { id: number; at: number; title: string; body: string }[]): Promise<void>;
-  cancelAll(): Promise<void>;
+  // The alerts to have from now on. See the rules below.
+  replace(alerts: { id: number; at: number; title: string; body: string }[]): Promise<void>;
   onForegroundAlert(handler: (id: number) => void): void;  // play in-app sound when the app is open
 }
 ```
 
+After every timer action and every reconcile, the service passes `replace()` the alerts still to come. It changes only what differs:
+- An alert already scheduled the same is left alone. On Android, an alarm set less than 5 seconds ahead is delayed to 5 seconds, so rescheduling it when the app is opened just before a phase ends would make it late.
+- An alert whose time has come is never cancelled. With the app open, the on-screen countdown reaches zero and the app reconciles at the same moment the alert is due, sometimes before Android has delivered it; cancelling it then silenced the chime. In the browser, where the page's timer for it may run late, it rings at once.
+- Other alerts are cancelled.
+
+So nothing changes when a phase ends: the break end alert set at focus start stands. This matters most with the screen locked. The alert wakes the phone, the app catches up in the background, and the phone can go back to sleep partway through. Cancelling everything and rescheduling, as the app first did, could leave the break end alert cancelled.
+
 **NativeTimerAlerts (Capacitor)**
+- Each alert stores its time and channel in `extra`, because `getPending()` returns the time only as a Java date string. `replace()` reads `getPending()`, which on Android also lists delivered alerts and survives the app restarting.
 - Uses `LocalNotifications.schedule` with `schedule: { at, allowWhileIdle: true }`.
 - **Android:** creates a notification channel with high importance whose sound is the web chime, bundled as `res/raw/timer_chime.wav` (a channel's sound is fixed when it is created, so changing the sound needs a new channel id). Needs the `POST_NOTIFICATIONS` permission (Android 13+) and exact alarm access. The manifest declares `USE_EXACT_ALARM`, which Android grants at install, so the user doesn't have to turn on "Alarms & reminders" (the app is sideloaded through Obtainium; the Play Store allows this permission only for alarm and calendar apps). Without exact alarm access, alerts can be several minutes late in Doze, so the app still checks it on first timer start and sends the user to the settings screen if it is missing.
 - **iOS:** requests notification permission with sound. Uses the Time Sensitive interruption level so alerts get through Focus modes (needs the Time Sensitive Notifications capability in Xcode).

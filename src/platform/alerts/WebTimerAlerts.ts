@@ -28,20 +28,23 @@ export class WebTimerAlerts implements TimerAlerts {
     return (await Notification.requestPermission()) === 'granted' ? 'granted' : 'denied';
   }
 
-  async schedule(alerts: ScheduledAlert[]): Promise<void> {
-    for (const alert of alerts) {
-      this.pending.push(alert);
-      const delay = Math.max(0, alert.at - Date.now());
-      this.timeouts.set(alert.id, setTimeout(() => this.fire(alert), delay));
+  async replace(alerts: ScheduledAlert[]): Promise<void> {
+    const now = Date.now();
+    for (const p of [...this.pending]) {
+      const want = alerts.find((a) => a.id === p.id);
+      if (want && want.at === p.at && want.title === p.title && want.body === p.body) continue;
+      // In-page timers can run late, so one whose time has come may not have fired yet: ring
+      // it now rather than drop it.
+      if (p.at <= now) this.fire(p);
+      else this.drop(p.id);
     }
-    await this.acquireWakeLock();
-  }
-
-  async cancelAll(): Promise<void> {
-    this.timeouts.forEach(clearTimeout);
-    this.timeouts.clear();
-    this.pending = [];
-    await this.releaseWakeLock();
+    for (const alert of alerts) {
+      if (this.pending.some((p) => p.id === alert.id)) continue;
+      this.pending.push(alert);
+      this.timeouts.set(alert.id, setTimeout(() => this.fire(alert), Math.max(0, alert.at - now)));
+    }
+    if (this.pending.length > 0) await this.acquireWakeLock();
+    else await this.releaseWakeLock();
   }
 
   onForegroundAlert(handler: (id: number) => void): void {
@@ -64,9 +67,7 @@ export class WebTimerAlerts implements TimerAlerts {
 
   private fire(alert: ScheduledAlert) {
     if (!this.pending.some((a) => a.id === alert.id)) return; // already fired or cancelled
-    clearTimeout(this.timeouts.get(alert.id));
-    this.timeouts.delete(alert.id);
-    this.pending = this.pending.filter((a) => a.id !== alert.id);
+    this.drop(alert.id);
 
     const sound = isSoundOn();
     if (sound) void playChime();
@@ -76,6 +77,12 @@ export class WebTimerAlerts implements TimerAlerts {
     }
     this.handlers.forEach((h) => h(alert.id));
     if (this.pending.length === 0) void this.releaseWakeLock();
+  }
+
+  private drop(id: number) {
+    clearTimeout(this.timeouts.get(id));
+    this.timeouts.delete(id);
+    this.pending = this.pending.filter((a) => a.id !== id);
   }
 
   private async acquireWakeLock() {
@@ -89,8 +96,10 @@ export class WebTimerAlerts implements TimerAlerts {
   }
 
   private async releaseWakeLock() {
-    await this.wakeLock?.release();
+    // Cleared first, so an acquire straight after a release (an alert firing in replace) works.
+    const lock = this.wakeLock;
     this.wakeLock = null;
+    await lock?.release();
   }
 }
 

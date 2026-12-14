@@ -108,6 +108,16 @@ describe('timer engine', () => {
     expect(upcomingAlerts(resumed)[0].at).toBe(T0 + 27 * MIN);
   });
 
+  it('keeps the break end alert unchanged when focus ends, so it is not rescheduled then', () => {
+    // At the focus end the app may be running in the background with the screen locked, and
+    // the phone can sleep mid-change: the alert set at focus start must still stand.
+    for (const t of [startFocus('task', S, T0), resume(pause(startFocus('task', S, T0), T0 + MIN), T0 + 3 * MIN)]) {
+      const atStart = upcomingAlerts(t)[1];
+      const brk = reconcile(t, atStart.at - S.shortBreakMin * MIN + 50).timer!;
+      expect(upcomingAlerts(brk)).toEqual([atStart]);
+    }
+  });
+
   it('keeps the break length fixed at focus start even if settings change', () => {
     const t = startFocus('task', S, T0);
     const brk = reconcile(t, T0 + 25 * MIN).timer!;

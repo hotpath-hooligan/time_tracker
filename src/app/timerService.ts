@@ -38,14 +38,15 @@ function run(action: Action): Promise<void> {
 
 async function scheduleAlerts(t: ActiveTimer | null) {
   const alerts = getTimerAlerts();
-  await alerts.cancelAll();
-  if (!t) return;
+  if (!t) return alerts.replace([]);
 
   const task = await repos.days.getTask(t.dayTaskId);
   const labelName = (task && (await repos.labels.list()).find((l) => l.id === task.labelId)?.name) ?? 'your task';
   const now = Date.now();
 
-  await alerts.schedule(
+  // At a phase end this runs as that phase's alert is due. replace() leaves a due alert alone,
+  // so the app catching up first doesn't silence it.
+  await alerts.replace(
     engine
       .upcomingAlerts(t)
       .filter((a) => a.at > now)
@@ -121,7 +122,7 @@ export function initTimer() {
 
 /** On sign-out: the timer belonged to that account, so its alerts must not fire. */
 export function cancelTimerAlerts(): Promise<void> {
-  const next = queue.then(() => getTimerAlerts().cancelAll());
+  const next = queue.then(() => getTimerAlerts().replace([]));
   queue = next.catch((err) => console.error('Cancelling alerts failed', err));
   return next;
 }
