@@ -61,6 +61,12 @@ export const SettingsIcon = () => (
   </Icon>
 );
 
+export const ChevronDownIcon = () => (
+  <Icon>
+    <path d="m6 9 6 6 6-6" />
+  </Icon>
+);
+
 export const TodoIcon = () => (
   <Icon>
     <rect x="3.5" y="4.5" width="5" height="5" rx="1.2" />

@@ -1,12 +1,13 @@
 import { addDays, format, parseISO } from 'date-fns';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { toISODate } from '../../domain/time';
 import type { DayTask, ISODate } from '../../domain/types';
+import { isNative } from '../../platform';
 import { useLabels } from '../../ui/common';
-import { SettingsIcon } from '../../ui/icons';
+import { ChevronDownIcon, SettingsIcon } from '../../ui/icons';
 import { TimeLog } from '../../ui/TimeLog';
 import { useToday } from '../../ui/useToday';
 import { DayPage, type PageRole } from './DayPage';
@@ -57,6 +58,18 @@ export function TodayScreen() {
     show(next);
   };
 
+  // The Android app swipes between days, so it has no date bar: the heading opens the date picker.
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const openPicker = () => {
+    const input = pickerRef.current;
+    if (!input) return;
+    // Older WebViews have no showPicker(); a click opens the picker there.
+    if (typeof input.showPicker === 'function') input.showPicker();
+    else input.click();
+  };
+  const heading = isToday ? 'Today' : format(parseISO(date), 'EEE d MMM');
+  const pickDate = (value: string) => value && goTo(value);
+
   const pages: [PageRole, ISODate][] = [
     ['prev', dayAfter(date, -1)],
     ['cur', date],
@@ -66,32 +79,51 @@ export function TodayScreen() {
   return (
     <section>
       <header className="screen-header">
-        <h1>{isToday ? 'Today' : format(parseISO(date), 'EEE d MMM')}</h1>
+        {isNative ? (
+          <>
+            <h1>
+              <button className="date-heading" onClick={openPicker} aria-label={`${heading}, choose a day`}>
+                {heading}
+                <ChevronDownIcon />
+              </button>
+            </h1>
+            <input
+              ref={pickerRef}
+              className="sr-only"
+              type="date"
+              tabIndex={-1}
+              aria-hidden
+              value={date}
+              onChange={(e) => pickDate(e.target.value)}
+            />
+          </>
+        ) : (
+          <h1>{heading}</h1>
+        )}
         <div className="header-actions">
+          {isNative && !isToday && <button onClick={() => goTo(today)}>Today</button>}
           <Link className="button icon-button" to="/settings" aria-label="Settings" title="Settings">
             <SettingsIcon />
           </Link>
         </div>
       </header>
 
-      <nav className="date-nav" aria-label="Change date">
-        <button onClick={() => pager.slide(-1)} aria-label="Previous day">
-          ‹
-        </button>
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => e.target.value && goTo(e.target.value)}
-        />
-        <button onClick={() => pager.slide(1)} aria-label="Next day">
-          ›
-        </button>
-        {!isToday && (
-          <button className="date-nav-today" onClick={() => goTo(today)}>
-            Today
+      {!isNative && (
+        <nav className="date-nav" aria-label="Change date">
+          <button onClick={() => pager.slide(-1)} aria-label="Previous day">
+            ‹
           </button>
-        )}
-      </nav>
+          <input type="date" value={date} onChange={(e) => pickDate(e.target.value)} />
+          <button onClick={() => pager.slide(1)} aria-label="Next day">
+            ›
+          </button>
+          {!isToday && (
+            <button className="date-nav-today" onClick={() => goTo(today)}>
+              Today
+            </button>
+          )}
+        </nav>
+      )}
 
       <div className="day-pager" ref={pager.pagerRef} style={{ '--page-gap': `${PAGE_GAP_PX}px` } as CSSProperties}>
         <div className="day-track" ref={pager.trackRef}>
