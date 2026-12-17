@@ -1213,6 +1213,144 @@ button.block-play:hover:not(:disabled) {
   border-top: 1px dashed var(--border);
 }
 
+/* FR-13.2: unknown time that has passed: tap to fill it in. */
+button.gap-text {
+  min-height: 0;
+  padding: 6px 0 6px 4px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+}
+
+button.gap-text:hover:not(:disabled) {
+  color: var(--fg);
+}
+
+button.gap-text:active:not(:disabled) {
+  transform: none;
+}
+
+/* FR-13.3: the day's unknown time, under its progress, quietly opening the Unknown time screen. */
+button.day-unknown {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  margin: -4px 0 14px;
+  padding: 4px 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  justify-content: flex-start;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+button.day-unknown:hover:not(:disabled) {
+  color: var(--fg);
+}
+
+button.day-unknown:active:not(:disabled) {
+  transform: none;
+}
+
+.day-unknown .icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* An unknown stretch on the Unknown time screen: an empty slot to fill. */
+.block-row.unknown {
+  --c: var(--border);
+}
+
+.block-row.unknown .block-card {
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+}
+
+.block-row.unknown .block-label {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.unknown-add {
+  display: flex;
+  margin-right: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.unknown-add .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.unknown-total {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.unknown-total strong {
+  color: var(--fg);
+}
+
+/* FR-13.5: the night's sleep, to add in one tap. */
+.sleep-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding-right: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.sleep-card::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 10px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--c);
+}
+
+.sleep-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  justify-content: stretch;
+  justify-items: start;
+  min-height: 60px;
+  padding: 10px 0 10px 24px;
+  border: none;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+}
+
+button.sleep-main:active:not(:disabled) {
+  transform: none;
+}
+
+.sleep-main > span {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
 /* "+ Add task" at the end of a timeline, in line with the cards. */
 .add-row {
   display: flex;

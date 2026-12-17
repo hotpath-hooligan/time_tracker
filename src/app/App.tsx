@@ -4,6 +4,7 @@ import { useAuth } from '../auth/auth';
 import { usePwaUpdate } from './pwa';
 import { SignInForm, SignInScreen } from '../features/auth/SignInScreen';
 import { Modal } from '../ui/Modal';
+import { UnknownScreen } from '../features/unknown/UnknownScreen';
 import { TodayScreen } from '../features/today/TodayScreen';
 import { TimerScreen } from '../features/timer/TimerScreen';
 import { GoalScreen } from '../features/goals/GoalScreen';
@@ -21,7 +22,7 @@ import { GoalsIcon, StatsIcon, TodayIcon, TodoIcon } from '../ui/icons';
 /** The bottom bar. `also`: screens opened from that tab, so the tab stays lit there. */
 const NAV = [
   // Settings opens from the gear on the Today screen.
-  { to: '/today', label: 'Today', icon: <TodayIcon />, also: ['/settings'] },
+  { to: '/today', label: 'Today', icon: <TodayIcon />, also: ['/settings', '/unknown'] },
   { to: '/statistics', label: 'Stats', icon: <StatsIcon />, also: ['/labels'] },
   { to: '/todo', label: 'Todo', icon: <TodoIcon />, also: [] },
   { to: '/goals', label: 'Goals', icon: <GoalsIcon />, also: [] },
@@ -55,6 +56,7 @@ function SignedInApp({ expired }: { expired: boolean }) {
         <Routes>
           <Route path="/" element={<Navigate to="/today" replace />} />
           <Route path="/today" element={<TodayScreen />} />
+          <Route path="/unknown" element={<UnknownScreen />} />
           <Route path="/timer" element={<TimerScreen />} />
           <Route path="/day/:date" element={<DayRedirect />} />
           <Route path="/goals" element={<GoalsScreen />} />

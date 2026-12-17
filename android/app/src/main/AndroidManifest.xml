@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="true"
@@ -41,4 +42,7 @@
     <!-- Exact timer alerts without the user turning on "Alarms & reminders". Granted at install.
          Fine for sideloaded builds; the Play Store only allows it for alarm and calendar apps. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- FR-13.6: when the phone was locked and unlocked, to find the night's sleep. Not granted at
+         install: the user turns on Usage access in Settings, from the Unknown time screen. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 </manifest>

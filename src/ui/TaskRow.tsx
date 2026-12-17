@@ -1,7 +1,8 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { formatDuration, formatHHmm } from '../domain/time';
-import { timeline } from '../domain/timeline';
+import { timeline, type Gap } from '../domain/timeline';
 import type { Label } from '../domain/types';
+import { PlusIcon } from './icons';
 import { useLongPress } from './useLongPress';
 
 const NO_LABEL_COLOR = '#9ca3af';
@@ -67,28 +68,80 @@ export function TaskRow({ startMin, endMin, label, onClick, onLongPress, highlig
 }
 
 /**
- * Time blocks in time order, with the free time between them. `renderBlock` draws each block,
- * usually as a keyed TaskRow.
+ * A day's time blocks in time order, with the time around them (FR-13.2). `nowMin` is how much of
+ * the day has gone (dayElapsedMin): gaps before it are unknown, after it free. `renderBlock` draws
+ * each block, usually as a keyed TaskRow; `renderGap` draws each gap, by default as a GapRow.
  */
 export function Timeline<T extends { startMin: number; endMin: number }>({
   blocks,
+  nowMin = 0,
   renderBlock,
+  renderGap = (gap) => <GapRow gap={gap} />,
 }: {
   blocks: T[];
+  nowMin?: number;
   renderBlock: (block: T) => ReactNode;
+  renderGap?: (gap: Gap) => ReactNode;
 }) {
   return (
     <ul className="timeline">
-      {timeline(blocks).map((item) =>
+      {timeline(blocks, nowMin).map((item) =>
         item.kind === 'block' ? (
           renderBlock(item.block)
         ) : (
-          <li key={`gap-${item.endMin}`} className="gap-row">
-            <span className="block-time" aria-hidden />
-            <span className="gap-text">{formatDuration(item.endMin - item.startMin)} free</span>
-          </li>
+          <Fragment key={`gap-${item.startMin}`}>{renderGap(item)}</Fragment>
         ),
       )}
     </ul>
+  );
+}
+
+/** A gap as a line: "2h free", or "2h unknown" once it has passed; `onClick` adds a task there (FR-13.2). */
+export function GapRow({ gap, onClick }: { gap: Gap; onClick?: () => void }) {
+  const text = `${formatDuration(gap.endMin - gap.startMin)} ${gap.past ? 'unknown' : 'free'}`;
+  return (
+    <li className="gap-row">
+      <span className="block-time" aria-hidden />
+      {onClick ? (
+        <button
+          type="button"
+          className="gap-text"
+          onClick={onClick}
+          aria-label={`${text}, ${formatHHmm(gap.startMin)}–${formatHHmm(gap.endMin)}. Add a task`}
+        >
+          {text}
+        </button>
+      ) : (
+        <span className="gap-text">{text}</span>
+      )}
+    </li>
+  );
+}
+
+/** FR-13.3: a stretch of unknown time as a card, to tap and fill in. */
+export function UnknownRow({ gap, onClick }: { gap: Gap; onClick: () => void }) {
+  return (
+    <li className="block-row unknown">
+      <span className="block-time" aria-hidden>
+        {formatHHmm(gap.startMin)}
+        <span>{formatHHmm(gap.endMin)}</span>
+      </span>
+      <div className="block-card">
+        <button type="button" className="block-button" onClick={onClick}>
+          <span className="block-head">
+            <span className="block-label">Unknown</span>
+          </span>
+          <span className="block-sub">
+            <span className="sr-only">
+              {formatHHmm(gap.startMin)}–{formatHHmm(gap.endMin)},{' '}
+            </span>
+            <span>{formatDuration(gap.endMin - gap.startMin)}</span>
+          </span>
+        </button>
+        <span className="unknown-add" aria-hidden>
+          <PlusIcon />
+        </span>
+      </div>
+    </li>
   );
 }

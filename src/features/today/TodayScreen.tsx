@@ -4,10 +4,12 @@ import { useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { toISODate } from '../../domain/time';
+import type { Gap } from '../../domain/timeline';
 import type { DayTask, ISODate } from '../../domain/types';
 import { getTimerAlerts } from '../../platform';
 import { useLabels } from '../../ui/common';
 import { DatePickerSheet } from '../../ui/DatePicker';
+import type { TaskFormValue } from '../../ui/TaskForm';
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, SettingsIcon } from '../../ui/icons';
 import { TimeLog } from '../../ui/TimeLog';
 import { useToday } from '../../ui/useToday';
@@ -28,8 +30,8 @@ export function TodayScreen() {
   const isToday = date === today;
   const labels = useLabels();
   const [logFor, setLogFor] = useState<DayTask | null>(null);
-  // {} adds a task; { task } edits one.
-  const [editing, setEditing] = useState<{ task?: DayTask } | null>(null);
+  // {} adds a task; { task } edits one; { prefill } fills in unknown time (FR-13.2).
+  const [editing, setEditing] = useState<{ task?: DayTask; prefill?: TaskFormValue } | null>(null);
   // A jump to a day further away (the date picker, Today) fades that day in from its side.
   const [jump, setJump] = useState<{ date: ISODate; from: 'next' | 'prev' } | null>(null);
   const [picking, setPicking] = useState(false);
@@ -63,6 +65,10 @@ export function TodayScreen() {
     void getTimerAlerts().requestPermission();
     navigate(`/timer?task=${task.id}`, { state: { start: true } });
   };
+
+  // FR-13.2: unknown time is filled in as an untracked task with its times (FR-13.4).
+  const fillGap = (gap: Gap) =>
+    setEditing({ prefill: { labelId: '', startMin: gap.startMin, endMin: gap.endMin, tracked: false } });
 
   const show = (next: ISODate) => setParams(next === today ? {} : { date: next });
   const pager = useDayPager({
@@ -138,7 +144,7 @@ export function TodayScreen() {
                 key={day}
                 date={day}
                 role={role}
-                isToday={day === today}
+                today={today}
                 labels={labels}
                 enter={role === 'cur' && jump?.date === day ? jump.from : undefined}
                 timedTaskId={timedTaskId}
@@ -149,6 +155,8 @@ export function TodayScreen() {
                 onTaskLongPress={editTaskHeld}
                 onStart={day === today ? startNow : undefined}
                 onAddTask={() => setEditing({})}
+                onGapClick={fillGap}
+                onOpenUnknown={() => navigate(`/unknown?date=${day}`)}
               />
             ))}
         </div>
@@ -158,7 +166,14 @@ export function TodayScreen() {
         <TimeLog task={logFor} label={labels?.byId.get(logFor.labelId)} today={today} onClose={() => setLogFor(null)} />
       )}
 
-      {shown && <DayTaskEditor date={shown.task?.date ?? date} task={shown.task} onClose={closeEditor} />}
+      {shown && (
+        <DayTaskEditor
+          date={shown.task?.date ?? date}
+          task={shown.task}
+          prefill={shown.prefill}
+          onClose={closeEditor}
+        />
+      )}
     </section>
   );
 }

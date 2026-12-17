@@ -1,8 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { repos } from '../../db/repositories';
+import { dayElapsedMin, type Gap } from '../../domain/timeline';
 import type { DayTask, ISODate } from '../../domain/types';
 import type { Labels } from '../../ui/common';
 import { PlusIcon } from '../../ui/icons';
+import { useNowMin } from '../../ui/useNowMin';
 import { DayView } from './DayView';
 
 export type PageRole = 'prev' | 'cur' | 'next';
@@ -11,7 +13,7 @@ interface Props {
   date: ISODate;
   /** The day shown, or the one either side of it, kept ready to slide in (useDayPager). */
   role: PageRole;
-  isToday: boolean;
+  today: ISODate;
   labels: Labels;
   /** After a jump to a day further away, it fades in from this side once it has loaded. */
   enter?: 'next' | 'prev';
@@ -23,13 +25,17 @@ interface Props {
   onTaskLongPress: (task: DayTask) => void;
   onStart?: (task: DayTask) => void;
   onAddTask: () => void;
+  /** FR-13.2: fills in a gap that has passed. */
+  onGapClick: (gap: Gap) => void;
+  /** FR-13.3: opens the Unknown time screen. Not offered for a day still to come. */
+  onOpenUnknown: () => void;
 }
 
 /** One day on Today: its tasks, or a prompt to plan it. Nothing shows until it has loaded. */
 export function DayPage({
   date,
   role,
-  isToday,
+  today,
   labels,
   enter,
   timedTaskId,
@@ -38,7 +44,12 @@ export function DayPage({
   onTaskLongPress,
   onStart,
   onAddTask,
+  onGapClick,
+  onOpenUnknown,
 }: Props) {
+  const isToday = date === today;
+  const nowMin = useNowMin(isToday);
+  const elapsedMin = dayElapsedMin(date, today, nowMin);
   const tasks = useLiveQuery(() => repos.days.listTasks(date), [date]);
   const totals = useLiveQuery(() => repos.focus.totalsForDate(date), [date]);
   if (!tasks || !totals) return null;
@@ -54,10 +65,13 @@ export function DayPage({
         totals={totals}
         labels={labels}
         isToday={isToday}
+        elapsedMin={elapsedMin}
         timedTaskId={timedTaskId}
         onTaskClick={onTaskClick}
         onTaskLongPress={onTaskLongPress}
         onStart={onStart}
+        onGapClick={onGapClick}
+        onOpenUnknown={elapsedMin > 0 ? onOpenUnknown : undefined}
       />
 
       {/* FR-4.1: days are planned by hand. */}

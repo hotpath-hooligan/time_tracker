@@ -23,17 +23,19 @@ interface Props {
   onClose: () => void;
   /** FR-4.4: day tasks may end after midnight; onSave then gets an end before the start. */
   allowOvernight?: boolean;
+  /** Starts on a new label of this name, for a label that doesn't exist yet (Sleep, FR-13.5). */
+  newLabel?: string;
 }
 
 const NEW_LABEL = '__new__';
 
-export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvernight = false }: Props) {
+export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvernight = false, newLabel }: Props) {
   const labels = useLabels();
   const [start, setStart] = useState(initial ? formatHHmm(initial.startMin) : '09:00');
   // The clock has no 24:00: show 23:59 and save it as end of day.
   const [end, setEnd] = useState(initial ? formatHHmm(Math.min(initial.endMin, 1439)) : '10:00');
-  const [labelId, setLabelId] = useState(initial?.labelId ?? '');
-  const [newLabelName, setNewLabelName] = useState('');
+  const [labelId, setLabelId] = useState(initial?.labelId || (newLabel ? NEW_LABEL : ''));
+  const [newLabelName, setNewLabelName] = useState(newLabel ?? '');
   const [tracked, setTracked] = useState(initial ? isTracked(initial) : true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
