@@ -519,7 +519,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
   /** Every edit of an item's content goes through here, so none can make it too large to sync. */
   async function putItem(db: TimeTrackerDB, item: TodoItem): Promise<TodoItem> {
     if (new TextEncoder().encode(JSON.stringify(item)).length > MAX_TODO_ITEM_BYTES) {
-      throw new ValidationError('This description is too long to save. Shorten it, or split it across items.');
+      throw new ValidationError('Too long to save');
     }
     const [saved] = await putTracked<TodoItem>(db, 'todoItem', [item]);
     return saved;

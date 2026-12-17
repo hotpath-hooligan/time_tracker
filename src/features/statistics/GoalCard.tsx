@@ -4,7 +4,7 @@ import type { Goal, ISODate, Label } from '../../domain/types';
 import { formatDateRange, paceText, useGoalStats } from '../../ui/useGoalStats';
 import { labelPath } from './paths';
 
-/** One active goal: progress, pace, and the FR-9.3 shortfall and FR-9.4 nothing-scheduled warnings. */
+/** One goal: progress and pace. */
 export function GoalCard({ goal, label, today, link = true }: { goal: Goal; label?: Label; today: ISODate; link?: boolean }) {
   const s = useGoalStats(goal, today);
   if (!s) return null;
@@ -23,16 +23,6 @@ export function GoalCard({ goal, label, today, link = true }: { goal: Goal; labe
       </p>
       <Progress pct={pct} color={label?.color} />
 
-      {s.nothingScheduled && (
-        <p className="warning">Nothing scheduled for this goal. Expected time is spread evenly over the days.</p>
-      )}
-      {s.shortfallMin > 0 && (
-        <p className="warning">
-          Plan falls short by {formatDuration(s.shortfallMin)}.
-          {s.extraPerDayMin > 0 &&
-            ` Add about ${formatDuration(Math.ceil(s.extraPerDayMin))} a day to reach ${formatDuration(goal.targetMin)}.`}
-        </p>
-      )}
     </>
   );
   // The whole card opens the label's page (FR-9.10), except on that page itself.

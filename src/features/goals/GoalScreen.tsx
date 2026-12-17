@@ -54,7 +54,7 @@ export function GoalScreen() {
       <TodoItems
         listId={goal.id}
         path={`/goals/${goal.id}`}
-        empty="Add what you want to get done, such as a topic to finish. Ticking items doesn't change your pace, which is based on time."
+        empty="Nothing here yet."
       />
 
       {editing && (

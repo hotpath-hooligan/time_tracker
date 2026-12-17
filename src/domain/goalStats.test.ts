@@ -20,10 +20,6 @@ describe('computeGoalStats', () => {
     expect(s.expectedMin).toBe(300);
     expect(s.doneMin).toBe(240);
     expect(s.aheadBehindMin).toBe(-60);
-    expect(s.plannedRemainingMin).toBe(360); // 7, 8, 9 Dec
-    expect(s.todayRemainingMin).toBe(120); // 4 Dec's block, not started yet
-    expect(s.projectedMin).toBe(720); // 4h done + 2h today + 6h later
-    expect(s.shortfallMin).toBe(0);
     expect(s.nothingScheduled).toBe(false);
   });
 
@@ -57,7 +53,6 @@ describe('computeGoalStats', () => {
     const s = computeGoalStats(goal, [], [], '2026-12-05', END);
     expect(s.nothingScheduled).toBe(true);
     expect(s.expectedMin).toBe(240); // 4 full days of 10
-    expect(s.shortfallMin).toBe(600);
   });
 
   it('allows over-completion and ignores sessions outside the range or in the future', () => {
@@ -72,23 +67,6 @@ describe('computeGoalStats', () => {
     expect(s.aheadBehindMin).toBe(0);
   });
 
-  it('reports a shortfall when the plan cannot reach the target (FR-9.3)', () => {
-    const s = computeGoalStats({ ...goal, targetMin: 900 }, tasks, [], '2026-12-01', END);
-    expect(s.projectedMin).toBe(720); // today's 2h + 10h after today
-    expect(s.shortfallMin).toBe(180);
-  });
-
-  it("counts the unfinished part of today's block in the projection", () => {
-    // Plan is exactly 12h. 25m done today out of a 2h block: no shortfall.
-    const s = computeGoalStats({ ...goal, targetMin: 720 }, tasks, [session('2026-12-01', 25)], '2026-12-01', END);
-    expect(s.todayRemainingMin).toBe(95);
-    expect(s.projectedMin).toBe(720);
-    expect(s.shortfallMin).toBe(0);
-    // Over-completing today doesn't make today's remaining negative.
-    const over = computeGoalStats(goal, tasks, [session('2026-12-01', 180)], '2026-12-01', END);
-    expect(over.todayRemainingMin).toBe(0);
-  });
-
   it('leaves today out of the calendar fallback until it is over (FR-9.4)', () => {
     // 10-day goal, nothing scheduled. All of the first day: nothing expected yet, so no false "behind".
     for (const nowMin of [0, 164, 12 * 60, END - 1]) {
@@ -101,44 +79,5 @@ describe('computeGoalStats', () => {
     // The last day's share is expected only after the end.
     expect(computeGoalStats(goal, [], [], '2026-12-10', 12 * 60).expectedMin).toBe(540);
     expect(computeGoalStats(goal, [], [], '2026-12-11', 0).expectedMin).toBe(600);
-  });
-
-  describe('extra time a day to close a shortfall (FR-9.3)', () => {
-    // 50h goal, 8 Dec to 1 Jan, X planned 1h30m every day (37.5h), 2h done on each of 8-10 Dec.
-    const big: Goal = { ...goal, targetMin: 3000, startDate: '2026-12-08', endDate: '2027-01-01' };
-    const everyDay = Array.from({ length: 25 }, (_, i) => ({
-      date: new Date(Date.UTC(2026, 11, 8 + i)).toISOString().slice(0, 10),
-      startMin: 9 * 60,
-      endMin: 10 * 60 + 30,
-    }));
-    const threeDays = ['2026-12-08', '2026-12-09', '2026-12-10'].map((d) => session(d, 120));
-
-    it('spreads the shortfall over the planned days left, today included until its block is done', () => {
-      const morning = computeGoalStats(big, everyDay, threeDays, '2026-12-11', 8 * 60);
-      expect(morning.projectedMin).toBe(360 + 90 + 21 * 90); // 6h + today's 1h30m + 31h30m = 39h
-      expect(morning.shortfallMin).toBe(660); // 11h
-      expect(morning.daysLeft).toBe(22); // 11 Dec to 1 Jan
-      expect(morning.extraPerDayMin).toBe(30);
-
-      const evening = computeGoalStats(big, everyDay, [...threeDays, session('2026-12-11', 90)], '2026-12-11', 20 * 60);
-      expect(evening.shortfallMin).toBe(660);
-      expect(evening.daysLeft).toBe(21); // today's block is done
-      expect(evening.extraPerDayMin).toBeCloseTo(31.43, 2);
-    });
-
-    it('is 0 when the plan reaches the target', () => {
-      const enough = computeGoalStats({ ...big, targetMin: 2000 }, everyDay, threeDays, '2026-12-11', 8 * 60);
-      expect(enough.shortfallMin).toBe(0);
-      expect(enough.extraPerDayMin).toBe(0);
-    });
-
-    it('uses calendar days when nothing is planned, and none after the end', () => {
-      const s = computeGoalStats(goal, [], [session('2026-12-01', 60)], '2026-12-06', END);
-      expect(s.daysLeft).toBe(5); // 6 to 10 Dec
-      expect(s.extraPerDayMin).toBe(108); // 9h short / 5 days
-      const ended = computeGoalStats(goal, tasks, [], '2026-12-11', END);
-      expect(ended.daysLeft).toBe(0);
-      expect(ended.extraPerDayMin).toBe(0);
-    });
   });
 });

@@ -430,7 +430,7 @@ describe('todo lists (FR-12)', () => {
     const item = await repos.todos.addItem(list.id, 'graphs');
     await repos.todos.setDescription(item.id, '<p>short</p>');
     // 25,000 characters, but 75,000 bytes: the server counts bytes.
-    await expect(repos.todos.setDescription(item.id, `<p>${'अ'.repeat(25_000)}</p>`)).rejects.toThrow('too long to save');
+    await expect(repos.todos.setDescription(item.id, `<p>${'अ'.repeat(25_000)}</p>`)).rejects.toThrow('Too long to save');
     expect((await repos.todos.getItem(item.id))?.description).toBe('<p>short</p>');
     // The most text the editor takes fits, even in a script that needs 3 bytes a character.
     await repos.todos.setDescription(item.id, `<p>${'अ'.repeat(MAX_DESCRIPTION_LENGTH)}</p>`);

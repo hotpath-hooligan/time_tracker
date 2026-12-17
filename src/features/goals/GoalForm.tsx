@@ -66,7 +66,7 @@ export function GoalForm({ initial, onClose, onDeleted }: Props) {
     return (
       <Modal title="Delete goal?" onClose={onClose}>
         <p>
-          This deletes the goal and its checklist ({itemCount} {itemCount === 1 ? 'item' : 'items'}). The time you tracked stays.
+          Deletes the goal and its {itemCount} checklist {itemCount === 1 ? 'item' : 'items'}.
         </p>
         {error && (
           <p className="error" role="alert">

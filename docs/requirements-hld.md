@@ -132,16 +132,14 @@ For each active goal:
 | **Scheduled total** | Scheduled minutes of day tasks with this label across the whole goal range. |
 | **Expected by today** | `target × scheduled to date / scheduled total`. The goal is spread over the days that actually have this label scheduled, so days off don't count against the user. |
 | **Ahead / behind** | `done − expected by today`. Positive is ahead. |
-| **Planned remaining** | Scheduled minutes of day tasks with this label from tomorrow to the goal's end date. |
-| **Projected total** | `done + today's unfinished scheduled time + planned remaining`. Today's block may still be in progress, so its unfinished part counts toward the plan. |
 
-The goal card shows only **Done** of **Target** with a percentage, **Ahead / behind** ("2h behind", "On track"), and the FR-9.3 and FR-9.4 warnings. The other values are used to work these out and are not shown.
+The goal card shows only **Done** of **Target** with a percentage and **Ahead / behind** ("2h behind", "On track"). The other values are used to work these out and are not shown. The app keeps its text short: no warnings or explanations of how pace is worked out.
 
 Example: goal 10h, 1 to 10 Dec. French is scheduled 2h on 6 of those days (12h total), and 3 of those blocks have ended by now (6h). Expected by today is `10 × 6 / 12 = 5h`. With 4h done, the user is 1h behind.
 
 Rules for "expected by today":
 
-- FR-9.4 If **scheduled total is 0** (nothing planned for this label in the range), expected falls back to an even spread over calendar days: `target × days elapsed / total days`. Only full days count as elapsed: today isn't expected until it is over, so a new goal never says "behind" on its first day. The goal card shows "Nothing scheduled for this goal" so the user knows the plan is missing.
+- FR-9.4 If **scheduled total is 0** (nothing planned for this label in the range), expected falls back to an even spread over calendar days: `target × days elapsed / total days`. Only full days count as elapsed: today isn't expected until it is over, so a new goal never says "behind" on its first day.
 - FR-9.5 A task of today counts toward "scheduled to date" only once its end time has passed. Before then it isn't expected yet, so the card never says "behind" for a block that is still to come. If the user skips the block, they are behind from its end time.
 - FR-9.6 The value is recalculated whenever the routine is applied, a day is edited, a focus session is saved, and as the time of day passes the end of a task. Adding or removing scheduled time changes the expected value for the whole goal.
 
@@ -149,7 +147,7 @@ Also:
 
 - FR-9.1 Today's progress: focus minutes / scheduled minutes across today's tracked tasks. Can exceed 100%.
 - FR-9.2 **Time by label:** focus vs scheduled minutes for every tracked label, with or without a goal, over the last 7 days, the last 30 days, or all time. Shown as a bar chart and a table with a total row, most-focused label first.
-- FR-9.3 A warning on a goal when the projected total is below target, with the extra time a day that closes the gap: "Plan falls short by 11h. Add about 30m a day to reach 50h." The extra time is `shortfall / days left`, where days left are the days from today to the end date with this label scheduled, not counting today once its tasks are done. If none are scheduled, the calendar days from today to the end date are used. The hint is left out when no days are left.
+- FR-9.3 (Removed: a warning when the plan falls short of the target, with the extra time a day to close the gap. "Ahead / behind" says enough.)
 - FR-9.8 **Labels without a goal:** a card for each tracked label that has no active goal and was scheduled or focused in the last 14 days. It shows today and yesterday, this week (Monday to today) and last week (Monday to Sunday), the average a day over the 7 days before today, and a 14-day bar sparkline. Cards are ordered by this week's time. These are open-ended goals: time spent, with no target or pace.
 - FR-9.9 **Daily focus:** focus time per day across all tracked labels, as a bar chart with a 7-day average trend line, over the last 14, 30 or 90 days, with the period's total and daily average.
 - FR-9.10 **Label page:** every goal card, label card, and label in the Time by label table opens the label's page. It shows the label's goal card (if it has an active goal), the FR-9.8 figures, and the FR-9.9 chart for that label alone.
@@ -498,15 +496,12 @@ len(t)           = t.endMin - t.startMin
 done             = Σ focusSec / 60   over sessions  with date <= today
 scheduledToDate  = Σ len(t)          over day tasks with date <= today
 scheduledTotal   = Σ len(t)          over all day tasks in the range
-plannedRemaining = scheduledTotal - scheduledToDate   // from tomorrow
-todayRemaining   = max(0, scheduledToday - doneToday)
 
 expected = scheduledTotal > 0
   ? targetMin * scheduledToDate / scheduledTotal
   : targetMin * clamp(daysElapsed, 0, totalDays) / totalDays   // fallback, FR-9.4: full days before today
 
 aheadBehind = done - expected
-projected   = done + todayRemaining + plannedRemaining
 ```
 
 Data per user is small (thousands of rows per year), so stats are computed on demand with no caching.

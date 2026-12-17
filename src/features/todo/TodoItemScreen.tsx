@@ -99,7 +99,7 @@ function ItemPage({ item, parent }: { item: TodoItem; parent: { path: string; na
       {confirmDelete && (
         <Modal title="Delete item?" onClose={() => setConfirmDelete(false)}>
           <p>
-            This deletes “{item.text}”{item.description && ' and its description'}.
+            Deletes “{item.text}”{item.description && ' and its description'}.
           </p>
           <div className="actions">
             <span className="spacer" />

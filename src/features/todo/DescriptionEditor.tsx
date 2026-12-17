@@ -200,7 +200,7 @@ function LinkForm({ editor, onClose }: { editor: Editor; onClose: () => void }) 
         ? chain.insertContent({ type: 'text', text: url.trim(), marks: [{ type: 'link', attrs: { href } }] }).run()
         : chain.setLink({ href }).run());
     if (ok) close();
-    else setError('Enter a web address, such as leetcode.com/problems/two-sum');
+    else setError('Not a valid link');
   }
 
   return (

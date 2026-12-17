@@ -116,8 +116,8 @@ export function TodoItems({ listId, path, empty }: Props) {
         <Modal title={confirming.length === 1 ? 'Delete item?' : 'Delete items?'} onClose={() => setConfirming(null)}>
           <p>
             {confirming.length === 1
-              ? `This deletes “${confirming[0].text}” and its description.`
-              : `This deletes ${confirming.length} done items, including their descriptions.`}
+              ? `Deletes “${confirming[0].text}” and its description.`
+              : `Deletes ${confirming.length} done items and their descriptions.`}
           </p>
           <div className="actions">
             <span className="spacer" />
