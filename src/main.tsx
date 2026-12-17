@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { bootAuth } from './auth/auth';
 import { isGoogleSignInPopup } from './auth/google';
+// The calendar's base styles, before the app's own, which restyle it.
+import 'react-day-picker/style.css';
 import './index.css';
 
 const root = createRoot(document.getElementById('root')!);

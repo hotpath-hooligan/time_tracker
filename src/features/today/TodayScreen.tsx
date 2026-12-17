@@ -1,12 +1,13 @@
 import { addDays, format, parseISO } from 'date-fns';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useRef, useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { toISODate } from '../../domain/time';
 import type { DayTask, ISODate } from '../../domain/types';
 import { getTimerAlerts } from '../../platform';
 import { useLabels } from '../../ui/common';
+import { DatePickerSheet } from '../../ui/DatePicker';
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, SettingsIcon } from '../../ui/icons';
 import { TimeLog } from '../../ui/TimeLog';
 import { useToday } from '../../ui/useToday';
@@ -31,6 +32,7 @@ export function TodayScreen() {
   const [editing, setEditing] = useState<{ task?: DayTask } | null>(null);
   // A jump to a day further away (the date picker, Today) fades that day in from its side.
   const [jump, setJump] = useState<{ date: ISODate; from: 'next' | 'prev' } | null>(null);
+  const [picking, setPicking] = useState(false);
 
   // ?edit=<task id> opens that task's editor, e.g. from the timer's "make it end later".
   const editId = params.get('edit');
@@ -65,7 +67,7 @@ export function TodayScreen() {
   const show = (next: ISODate) => setParams(next === today ? {} : { date: next });
   const pager = useDayPager({
     date,
-    disabled: !!(shown || logFor),
+    disabled: !!(shown || logFor || picking),
     onSlid: (dir) => {
       setJump(null);
       show(dayAfter(date, dir));
@@ -80,17 +82,8 @@ export function TodayScreen() {
     show(next);
   };
 
-  // The heading opens the date picker; the arrows (or a swipe) go a day at a time.
-  const pickerRef = useRef<HTMLInputElement>(null);
-  const openPicker = () => {
-    const input = pickerRef.current;
-    if (!input) return;
-    // Older WebViews have no showPicker(); a click opens the picker there.
-    if (typeof input.showPicker === 'function') input.showPicker();
-    else input.click();
-  };
+  // The heading opens the calendar; the arrows (or a swipe) go a day at a time.
   const heading = isToday ? 'Today' : format(parseISO(date), 'EEE d MMM');
-  const pickDate = (value: string) => value && goTo(value);
 
   const pages: [PageRole, ISODate][] = [
     ['prev', dayAfter(date, -1)],
@@ -102,20 +95,22 @@ export function TodayScreen() {
     <section>
       <header className="screen-header day-header">
         <h1 className={isToday ? undefined : 'date-title'}>
-          <button className="date-heading" onClick={openPicker} aria-label={`${heading}, choose a day`}>
+          <button className="date-heading" onClick={() => setPicking(true)} aria-label={`${heading}, choose a day`}>
             <span>{heading}</span>
             <ChevronDownIcon />
           </button>
         </h1>
-        <input
-          ref={pickerRef}
-          className="sr-only"
-          type="date"
-          tabIndex={-1}
-          aria-hidden
-          value={date}
-          onChange={(e) => pickDate(e.target.value)}
-        />
+        {picking && (
+          <DatePickerSheet
+            title="Choose a day"
+            value={date}
+            onPick={(next) => {
+              setPicking(false);
+              goTo(next);
+            }}
+            onClose={() => setPicking(false)}
+          />
+        )}
         <div className="header-actions">
           {!isToday && (
             <button className="chip" onClick={() => goTo(today)}>

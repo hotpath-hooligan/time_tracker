@@ -3,6 +3,7 @@ import { repos } from '../db/repositories';
 import { formatHHmm, parseHHmm } from '../domain/time';
 import { isTracked } from '../domain/types';
 import { errorMessage, LABEL_COLORS, useLabels } from './common';
+import { TimeField } from './ClockPicker';
 import { Modal } from './Modal';
 
 export interface TaskFormValue {
@@ -29,7 +30,7 @@ const NEW_LABEL = '__new__';
 export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvernight = false }: Props) {
   const labels = useLabels();
   const [start, setStart] = useState(initial ? formatHHmm(initial.startMin) : '09:00');
-  // "24:00" isn't a valid <input type="time"> value; show 23:59 and save it as end of day.
+  // The clock has no 24:00: show 23:59 and save it as end of day.
   const [end, setEnd] = useState(initial ? formatHHmm(Math.min(initial.endMin, 1439)) : '10:00');
   const [labelId, setLabelId] = useState(initial?.labelId ?? '');
   const [newLabelName, setNewLabelName] = useState('');
@@ -81,14 +82,8 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvern
     <Modal title={title} onClose={onClose}>
       <form onSubmit={submit} className="form">
         <div className="row">
-          <label>
-            Start
-            <input type="time" required value={start} onChange={(e) => setStart(e.target.value)} />
-          </label>
-          <label>
-            End
-            <input type="time" required value={end} onChange={(e) => setEnd(e.target.value)} />
-          </label>
+          <TimeField label="Start" value={start} onChange={setStart} />
+          <TimeField label="End" value={end} onChange={setEnd} />
         </div>
         {overnight && (
           <p className="muted small">

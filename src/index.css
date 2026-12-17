@@ -1497,6 +1497,209 @@ input[type='checkbox'].switch:checked::before {
   font-size: 0.88rem;
 }
 
+/* A button in a form that shows a value and opens a picker for it, styled as an input. */
+.form button.field-button {
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--fg);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+/* ==== Calendar (react-day-picker) ==== */
+/* A sheet with one picker in it: the calendar, the clock. */
+.picker-sheet {
+  width: min(92vw, 380px);
+  padding: 14px 14px 18px;
+}
+
+@media (max-width: 599px) {
+  .picker-sheet {
+    width: 100%;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+}
+
+.calendar {
+  --rdp-accent-color: var(--accent);
+  --rdp-accent-background-color: var(--accent-soft);
+  --rdp-day-height: 46px;
+  --rdp-day-width: auto;
+  --rdp-day_button-height: 42px;
+  --rdp-day_button-width: 42px;
+  --rdp-nav-height: 44px;
+  --rdp-nav_button-height: 40px;
+  --rdp-nav_button-width: 40px;
+  --rdp-outside-opacity: 0.35;
+  --rdp-disabled-opacity: 0.3;
+  --rdp-weekday-opacity: 1;
+  --rdp-weekday-padding: 4px 0 6px;
+  --rdp-animation_duration: 0.22s;
+  overflow: hidden; /* weeks slide in from the side on a month change */
+  color: var(--fg);
+}
+
+.calendar .rdp-months,
+.calendar .rdp-month,
+.calendar .rdp-month_grid {
+  width: 100%;
+  max-width: none;
+}
+
+.calendar .rdp-month_caption {
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.calendar .rdp-weekday {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.calendar .rdp-button_previous,
+.calendar .rdp-button_next {
+  min-height: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+
+.calendar .rdp-button_previous:hover:not(:disabled),
+.calendar .rdp-button_next:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.calendar .rdp-day_button {
+  margin: 0 auto;
+  min-height: 0;
+  border: none;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.15s;
+}
+
+.calendar .rdp-day_button:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.calendar .rdp-today:not(.rdp-outside, .rdp-selected) .rdp-day_button {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.calendar .rdp-selected {
+  font-size: inherit;
+}
+
+.calendar .rdp-selected .rdp-day_button,
+.calendar .rdp-selected .rdp-day_button:hover {
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 650;
+}
+
+/* ==== Clock: the time on a dial, the hour first and then the minutes ==== */
+.clock-caption {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.clock-time {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin: 2px 0 18px;
+  color: var(--muted);
+  font-size: 3rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.clock-time button {
+  min-height: 0;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+}
+
+.clock-time button.on,
+.clock-time button.on:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.clock-dial {
+  display: block;
+  width: min(280px, 100%);
+  height: auto;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: none; /* a drag on the dial moves the hand, not the sheet */
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A tap focuses the dial too: only the keyboard shows the ring. */
+.clock-dial:focus {
+  outline: none;
+}
+
+.clock-dial:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.clock-face {
+  fill: var(--surface-2);
+}
+
+.clock-hand {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.clock-pin,
+.clock-knob {
+  fill: var(--accent);
+}
+
+.clock-dot {
+  fill: var(--accent-fg);
+}
+
+.clock-num {
+  fill: var(--fg);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.clock-num.inner {
+  fill: var(--muted);
+  font-size: 12.5px;
+}
+
+.clock-num.on {
+  fill: var(--accent-fg);
+  font-weight: 650;
+}
+
 /* ==== Timer: a focus mode, with no tab bar ==== */
 .screen:has(.timer-screen) {
   padding-bottom: calc(24px + env(safe-area-inset-bottom));

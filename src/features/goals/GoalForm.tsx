@@ -6,6 +6,7 @@ import { repos } from '../../db/repositories';
 import { toISODate } from '../../domain/time';
 import type { Goal } from '../../domain/types';
 import { errorMessage, useLabels } from '../../ui/common';
+import { DateField } from '../../ui/DatePicker';
 import { Modal } from '../../ui/Modal';
 import { useToday } from '../../ui/useToday';
 
@@ -137,14 +138,15 @@ export function GoalForm({ initial, onClose, onDeleted }: Props) {
           </div>
 
           <div className="row">
-            <label>
-              From
-              <input type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-            </label>
-            <label>
-              To
-              <input type="date" required min={startDate} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-            </label>
+            <DateField
+              label="From"
+              value={startDate}
+              onChange={(date) => {
+                setStartDate(date);
+                if (date > endDate) setEndDate(date);
+              }}
+            />
+            <DateField label="To" value={endDate} min={startDate} onChange={setEndDate} />
           </div>
 
           {error && (

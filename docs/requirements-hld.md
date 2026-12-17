@@ -250,6 +250,7 @@ The platform is detected once at startup (`Capacitor.isNativePlatform()`) and th
 | State | Zustand | Small, minimal boilerplate |
 | Dates | `date-fns` | Date maths |
 | Charts | Recharts | Statistics charts |
+| Calendar | `react-day-picker` | The date picker, styled like the app (the web view's own picker isn't). Task times use the app's own clock dial |
 | Rich text | Tiptap | Todo descriptions. Loaded only when an item is opened |
 | Routing | React Router (hash router) | Avoids 404s on GitHub Pages, works in Capacitor |
 | Tests | Vitest, React Testing Library, Playwright | |
