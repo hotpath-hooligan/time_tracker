@@ -5,7 +5,7 @@ Date: 2026-12-11
 
 ## 1. Overview
 
-A time-blocking app, similar to TimeTune, with a built-in Pomodoro timer. The user defines a daily routine of time blocks, applies it to days, and tracks progress on each task only by running a Pomodoro timer on it. Goals set a target number of focus hours per label, and a Statistics screen shows whether the user is ahead or behind.
+A time-blocking app, similar to TimeTune, with a built-in Pomodoro timer. The user plans each day as time blocks and tracks progress on each task only by running a Pomodoro timer on it. Goals set a target number of focus hours per label, and a Statistics screen shows whether the user is ahead or behind.
 
 The app is one React web codebase shipped two ways:
 
@@ -22,17 +22,14 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 
 | Term | Meaning |
 |---|---|
-| **Routine** | A reusable template of tasks for one day. v1 has exactly one routine. |
-| **Task** | One item in the routine: start time, end time, and a label. |
+| **Task** | A time block on a specific date: start time, end time, and a label. Also called a day task. |
 | **Label** | A category such as `learn_french`. Goals and stats are grouped by label. |
-| **Day plan** | The routine applied to a specific date. Applying copies the routine's tasks into that date. |
-| **Day task** | A task on a specific date. Starts as a copy of a routine task, and can be edited for that day only. |
 | **Focus session** | A recorded period of Pomodoro focus time on one day task. The only source of progress. |
 | **Active timer** | The single Pomodoro timer currently running, paused, or on a break. |
 | **Goal** | A target focus duration for a label within a date range, e.g. `learn_french`, 10 hours, 1 to 31 Dec. |
 | **Account** | A user identified by their Google account (the ID token's `sub` claim). |
 | **Session token** | A random token the Worker issues after sign-in. The app sends it with every API request. |
-| **Synced record** | Any stored item that syncs: label, routine, routine task, day plan, day task, focus session, goal, timer settings. |
+| **Synced record** | Any stored item that syncs: label, day task, focus session, goal, timer settings, todo list, todo item. |
 | **Tombstone** | A record marked as deleted, kept so other devices learn about the delete. |
 | **Pending change** | A local change not yet accepted by the server. |
 
@@ -40,33 +37,28 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 
 ### FR-1 Routine
 
-- FR-1.1 The app has a single routine (v1). The user can add, edit, and delete its tasks.
-- FR-1.2 Each task has a start time, an end time, and a label.
-- FR-1.3 Editing the routine does **not** change days it has already been applied to.
+(Removed: a routine was a template of tasks for one day, applied to dates. Days are planned by hand. When the app updates, its database drops the routine and day plan tables and any of their changes not yet synced; the server deletes their records and no longer accepts them.)
 
 ### FR-2 Tasks and labels
 
 - FR-2.1 A task has `start` and `end` times (HH:mm, local time) and exactly one label.
 - FR-2.2 `end` must be after `start` on the same day. Tasks crossing midnight are not supported in v1.
-- FR-2.3 Tasks in the routine must not overlap. The same applies to day tasks within one day.
+- FR-2.3 Tasks within one day must not overlap.
 - FR-2.4 The user picks an existing label or creates one inline. A label has a unique name (case-insensitive) and a color.
 - FR-2.5 Labels cannot be renamed or deleted in v1. (Label IDs are derived from the name, 6.3.)
-- FR-2.6 Each task (routine or day) has a **Track time** checkbox, on by default. It is turned off for daily activities such as lunch or commute: untracked tasks appear on the day greyed out, cannot be timed, and are left out of all progress, goal and statistics totals. A routine task's setting is copied to the day tasks made from it, and both parts of a task that runs past midnight get it. A task with focus time recorded, or a running timer, can't be turned off. Labels have no tracking setting.
+- FR-2.6 Each task has a **Track time** checkbox, on by default. It is turned off for daily activities such as lunch or commute: untracked tasks appear on the day greyed out, cannot be timed, and are left out of all progress, goal and statistics totals. Both parts of a task that runs past midnight get it. A task with focus time recorded, or a running timer, can't be turned off. Labels have no tracking setting.
 - FR-2.7 (Removed: labels also had a Track time setting, which tasks without their own followed. When the app opens and after each sync, an untracked label's setting is copied onto its tasks that had none, except tasks with focus recorded, and removed from the label.)
 
 ### FR-3 Applying the routine to days
 
-- FR-3.1 The user applies the routine to one date or a date range.
-- FR-3.2 Applying creates day tasks for each date by copying the routine's current tasks.
-- FR-3.3 If a date already has a day plan, the app asks before replacing it. Replacing deletes that day's tasks and focus sessions, and the warning says how much focus time will be lost.
-- FR-3.4 The user can remove a day plan from a date, with the same warning.
+(Removed with routines, FR-1.)
 
 ### FR-4 Editing a single day
 
-- FR-4.1 The user can add, edit (times, label), and delete day tasks on one date without changing the routine. On Today, holding a task (long-press, or right-click with a mouse) opens it for editing; tapping still opens the timer or the time log. The task scheduled now has a start button that starts focus on it in one tap. A day can be planned entirely by hand: no routine is needed.
+- FR-4.1 The user can add, edit (times, label), and delete day tasks on one date. On Today, holding a task (long-press, or right-click with a mouse) opens it for editing; tapping still opens the timer or the time log. The task scheduled now has a start button that starts focus on it in one tap.
 - FR-4.2 Deleting a day task that has focus sessions asks for confirmation and deletes those sessions.
 - FR-4.3 Changing a day task's label moves its focus time to the new label in goal stats.
-- FR-4.4 A day task whose end time is before its start time runs past midnight. It is saved as two day tasks with the same label: the start time to 24:00 on that date, and 00:00 to the end time on the next date. Both are saved or neither is (for example, when the part after midnight overlaps a task). An end time of 00:00 means midnight. Routine tasks can't run past midnight, because applying the routine to one date would change the next date's plan.
+- FR-4.4 A day task whose end time is before its start time runs past midnight. It is saved as two day tasks with the same label: the start time to 24:00 on that date, and 00:00 to the end time on the next date. Both are saved or neither is (for example, when the part after midnight overlaps a task). An end time of 00:00 means midnight.
 
 ### FR-5 Pomodoro timer
 
@@ -141,7 +133,7 @@ Rules for "expected by today":
 
 - FR-9.4 If **scheduled total is 0** (nothing planned for this label in the range), expected falls back to an even spread over calendar days: `target × days elapsed / total days`. Only full days count as elapsed: today isn't expected until it is over, so a new goal never says "behind" on its first day.
 - FR-9.5 A task of today counts toward "scheduled to date" only once its end time has passed. Before then it isn't expected yet, so the card never says "behind" for a block that is still to come. If the user skips the block, they are behind from its end time.
-- FR-9.6 The value is recalculated whenever the routine is applied, a day is edited, a focus session is saved, and as the time of day passes the end of a task. Adding or removing scheduled time changes the expected value for the whole goal.
+- FR-9.6 The value is recalculated whenever a day is edited, a focus session is saved, and as the time of day passes the end of a task. Adding or removing scheduled time changes the expected value for the whole goal.
 
 Also:
 
@@ -170,7 +162,7 @@ Also:
 - FR-11.3 Sync runs when the app starts, when it returns to the foreground, when the network comes back, a few seconds after any local change, and every 5 minutes while the app is open.
 - FR-11.4 If two devices change the same record, the change made last (by device clock) wins for the whole record.
 - FR-11.5 Deletes sync. A record deleted on one device is deleted on the others.
-- FR-11.6 Applying the routine to the same day on two devices gives the same tasks, not duplicates. Creating a label with the same name on two devices gives one label.
+- FR-11.6 Creating a label with the same name on two devices gives one label.
 - FR-11.7 Settings shows the sync status: last synced time, number of pending changes, and an error message if the last sync failed. A **Sync now** button runs a sync immediately.
 
 ### FR-12 Todo lists
@@ -181,7 +173,7 @@ Todo lists are separate from the plan: they have nothing to do with tasks, label
 - FR-12.2 A list holds items: one line of text each (1 to 300 characters) with a done checkbox. The user can add, tick and untick, open, and delete items. Deleting items that have a description (FR-12.6), one by one or with **Clear done**, asks for confirmation.
 - FR-12.3 Open items are shown oldest first, then done items, most recently ticked first, struck through. **Clear done** deletes the list's done items.
 - FR-12.4 Lists and items sync like every other record (FR-11).
-- FR-12.5 Todo is a tab in the bottom bar, which reads Today, Stats, Todo, Routine, Goals. Settings moved out of the bar to a gear button on the Today screen.
+- FR-12.5 Todo is a tab in the bottom bar, which reads Today, Stats, Todo, Goals (Routine was removed, FR-1). Settings moved out of the bar to a gear button on the Today screen.
 - FR-12.6 **Descriptions.** Tapping an item opens its page, where its text can be edited and a description added: up to 15,000 characters, with bold, italic, strikethrough, headings, bullet and numbered lists, links, and code blocks. Both save as they are typed. A description can also be written while adding an item, in a box under **Add an item**; it is saved with the item. While typing on a touch screen, the formatting toolbar sits above the keyboard in place of the tab bar. Items with a description show an icon in their list. Images are not supported, because a synced record can be at most 64 KB (6.12).
 
 ## 4. Non-functional requirements
@@ -200,7 +192,6 @@ Todo lists are separate from the plan: they have nothing to do with tasks, label
 
 ## 5. Out of scope for v1
 
-- Multiple routines, or different routines per weekday
 - Tasks that cross midnight
 - Repeating goals
 - Logging time for a label that is not in that day's plan
@@ -222,7 +213,7 @@ Todo lists are separate from the plan: they have nothing to do with tasks, label
 ┌──────────────────────── Shared web app (React + TS) ────────────────────────┐
 │  UI screens                                                                  │
 │      │                                                                       │
-│  Domain services: routine, day plans, timer engine, goal stats               │
+│  Domain services: day tasks, timer engine, goal stats                        │
 │      │                                  │                                    │
 │  Repository layer (Dexie → IndexedDB)   TimerAlerts interface                │
 │      │  every write also records a pending change                            │
@@ -285,37 +276,12 @@ interface Label {
   updatedAt: number;
 }
 
-interface Routine {
-  id: string;              // v1: one fixed routine, id "default"
-  name: string;
-  updatedAt: number;
-}
-
-interface RoutineTask {
-  id: string;              // UUID
-  routineId: string;
-  labelId: string;
-  startMin: number;        // 0..1439
-  endMin: number;          // startMin < endMin <= 1440
-  tracked?: boolean;       // FR-2.6; missing means tracked
-  updatedAt: number;
-}
-
-interface DayPlan {
-  date: string;            // "YYYY-MM-DD", primary key
-  routineId: string;
-  appliedAt: number;
-  edited: boolean;         // true once a day task is changed by hand (FR-4)
-  updatedAt: number;
-}
-
 interface DayTask {
-  id: string;              // from the routine: date + ":" + routineTaskId (FR-11.6). Added by hand: UUID
+  id: string;              // UUID (tasks once copied from a routine: date + ":" + routine task id)
   date: string;
   labelId: string;
   startMin: number;
   endMin: number;
-  sourceRoutineTaskId: string | null;   // null if added by hand
   tracked?: boolean;       // FR-2.6; missing means tracked
   updatedAt: number;
 }
@@ -371,8 +337,7 @@ interface TimerSettings {
 interface PendingChange { kind: RecordKind; id: string; updatedAt: number; deleted: boolean }
 interface Tombstone     { kind: RecordKind; id: string; updatedAt: number }
 interface SyncState     { lastRev: number; lastSyncedAt: number | null; lastError: string | null }
-type RecordKind = 'label' | 'routine' | 'routineTask' | 'dayPlan' | 'dayTask' | 'focusSession' | 'goal' | 'settings'
-                | 'todoList' | 'todoItem';
+type RecordKind = 'label' | 'dayTask' | 'focusSession' | 'goal' | 'settings' | 'todoList' | 'todoItem';
 
 // Singleton. Where the focus cycle stands; outlives the timer (FR-5.7). Device-local, not synced.
 interface TimerCycle {
@@ -401,9 +366,6 @@ interface ActiveTimer {
 | Store | Key | Indexes |
 |---|---|---|
 | `labels` | `id` | `name` |
-| `routines` | `id` | |
-| `routineTasks` | `id` | `routineId` |
-| `dayPlans` | `date` | |
 | `dayTasks` | `id` | `date`, `[labelId+date]` |
 | `focusSessions` | `id` | `dayTaskId`, `[labelId+date]` |
 | `goals` | `id` | `labelId` |
@@ -418,9 +380,7 @@ interface ActiveTimer {
 
 **One local database per account.** The IndexedDB database is named `time-tracker-<userId>`. Signing out deletes it (FR-10.6), and a different account on the same device opens its own database (FR-10.8). The session token and user profile are stored in a small separate database, `time-tracker-auth`.
 
-**Why day tasks are copies of routine tasks:** past days must keep the schedule they actually had, so routine edits don't change past stats (FR-1.3), and single-day edits don't change the routine (FR-4).
-
-**Why some IDs are derived instead of random (FR-11.6):** two offline devices that apply the routine to the same day, or create the same label, must produce the same records. Otherwise sync would merge them into duplicates. Day tasks copied from the routine use `date:routineTaskId`, and labels use their lower-cased name. Labels cannot be renamed in v1, so a name-based ID is stable. Day plans already use the date as their key.
+**Why label IDs are derived instead of random (FR-11.6):** two offline devices that create the same label must produce the same record. Otherwise sync would merge them into duplicates. Labels use their lower-cased name; they cannot be renamed in v1, so a name-based ID is stable.
 
 **Why focus is stored as sessions, not a running total:** sessions keep an audit trail with timestamps, allow progress over 100% with no special case, and make goal stats a sum over one index.
 
@@ -486,8 +446,6 @@ So nothing changes when a phase ends: the break end alert set at focus start sta
 
 ### 6.7 Key flows
 
-**Apply routine (FR-3):** in one Dexie transaction, delete existing day tasks and their focus sessions for confirmed dates, write `DayPlan` rows, and copy each routine task into a day task with ID `date:routineTaskId`. Deletes and new rows are recorded as pending changes in the same transaction.
-
 **Goal stats (FR-9):** for each goal, query `focusSessions` and `dayTasks` by `[labelId+date]` between `[labelId, startDate]` and `[labelId, endDate]`:
 
 ```ts
@@ -509,10 +467,8 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 
 | Screen | Purpose |
 |---|---|
-| **Today** (home) | The day's progress (FR-9.1), then its tasks as a timeline: start and end times beside each task, free time between tasks, a line at the current time, and a progress bar on each task with focus; untracked tasks greyed out. The task scheduled now is outlined and has a start button (FR-4.1). Tap a task to open the timer on it; hold a task to edit or delete it (FR-4.1). Swipe left or right, or use the arrows, to view other days; the date in the heading opens a date picker, and **Today** returns to today. The day follows the finger, with the next day beside it, and slides into place on release (or springs back after a short drag); the arrows slide the same way, and a jump further through the date picker fades the day in. On a past day, tapping a task opens its time log (FR-7.3). **Add task** adds a task to the shown day without a routine (FR-4.1); an empty day also offers **Apply routine** (or **Create a routine** if there is none). |
+| **Today** (home) | The day's progress (FR-9.1), then its tasks as a timeline: start and end times beside each task, free time between tasks, and a progress bar on each task with focus; untracked tasks greyed out. The task scheduled now is outlined and has a start button (FR-4.1). Tap a task to open the timer on it; hold a task to edit or delete it (FR-4.1). Swipe left or right, or use the arrows, to view other days; the date in the heading opens a date picker, and **Today** returns to today. The day follows the finger, with the next day beside it, and slides into place on release (or springs back after a short drag); the arrows slide the same way, and a jump further through the date picker fades the day in. On a past day, tapping a task opens its time log (FR-7.3). **Add task** adds a task to the shown day (FR-4.1). |
 | **Timer** | A full-screen focus mode without the tab bar: the task as the title (tap it to pick another tracked task), countdown, phase, focus so far against the task's time, **Adjust time**, one main button (start, pause, resume or skip break) and **Stop**. A small timer bar, with a pause button and a line showing the phase's progress, stays visible on other screens while a timer is active. |
-| **Routine** | The routine's tasks as a timeline, like Today; add, edit and delete them, then **Apply to days…**. |
-| **Apply** | Pick a date or range and apply the routine. |
 | **Goals** | Goals with their progress and checklist counts; create goals. One goal: its progress, checklist, and **Edit** (FR-8.4). |
 | **Statistics** | Goal cards, cards for labels without a goal, daily focus chart with trend, time by label (7 days, 30 days, all time). |
 | **Label** | One label: its goal card, today / yesterday / this week / last week / 7-day average, and daily history with trend (FR-9.10). |
@@ -528,8 +484,6 @@ src/
   features/
     today/          timeline, task row, day task editor
     timer/          timer screen, timer bar
-    routine/        routine editor, label picker
-    apply/
     goals/
     statistics/
     settings/
@@ -658,8 +612,8 @@ The app sends the token as a Bearer header, not a cookie. This works across orig
 
 | Rule | Where |
 |---|---|
-| `0 <= startMin < endMin <= 1440` (a day task ending after midnight is split first, FR-4.4) | Routine and day task forms |
-| No overlapping tasks in the routine or within one day | Routine and day task forms |
+| `0 <= startMin < endMin <= 1440` (a day task ending after midnight is split first, FR-4.4) | Day task form |
+| No overlapping tasks within one day | Day task form |
 | Timer settings: focus 1 to 120 min, breaks 1 to 60 min, long-break interval 1 to 10 | Settings |
 | `targetMin > 0`, `startDate <= endDate` | Goal form |
 | No two goals for one label with overlapping ranges | Goal form |
@@ -672,10 +626,10 @@ The app sends the token as a Bearer header, not a cookie. This works across orig
 ## 8. Testing
 
 - **Unit (`domain/`):** timer remaining-time maths, pause/resume, reconciliation when the app was closed during focus, during break, and across both; long-break counting; goal stats edge cases (goal not started, ended, last day, over-completion, nothing scheduled in range, days with no plan in the middle of the range, scheduled time added or removed after the goal was created).
-- **Sync (`src/sync`):** pending changes recorded in the same transaction as writes; push removes only unchanged pending changes; pull applies newer remote changes, ignores older ones, respects local tombstones and newer pending changes; two simulated devices converge after applying the routine to the same day.
+- **Sync (`src/sync`):** pending changes recorded in the same transaction as writes; push removes only unchanged pending changes; pull applies newer remote changes, ignores older ones, respects local tombstones and newer pending changes; two simulated devices converge after editing the same records offline.
 - **Server (`server/`, in the Workers runtime with a local D1):** ID token checks (bad signature, wrong `aud`, wrong `iss`, expired) using a test key set; session expiry and logout; push last-write-wins and future-timestamp clamping; pull paging by rev; one user cannot read or write another user's records; account deletion removes everything; CORS allows only configured origins.
 - **Component:** timer controls, task switch confirmation, day task form overlap errors.
-- **End-to-end (Playwright, web):** create routine, apply to a week, run a short focus session with a 1-minute setting, check the Statistics screen. Repeat with the network off. Run two browser profiles against a local Worker and check that changes made in one appear in the other.
+- **End-to-end (Playwright, web):** add tasks to a few days, run a short focus session with a 1-minute setting, check the Statistics screen. Repeat with the network off. Run two browser profiles against a local Worker and check that changes made in one appear in the other.
 - **Manual on real devices (required before release):**
   - Android: start a 25-minute timer, lock the screen, and confirm the alert rings on time. Repeat with the device forced into Doze (`adb shell dumpsys deviceidle force-idle`), with the app swiped away, and on at least one Xiaomi or Samsung phone.
   - iOS: same, with the app swiped away, in a Focus mode, and in silent mode.

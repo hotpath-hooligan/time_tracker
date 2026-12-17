@@ -93,7 +93,7 @@ export function GoalForm({ initial, onClose, onDeleted }: Props) {
       {choices.length === 0 ? (
         <>
           <p>
-            Goals are set per label. <Link to="/routine">Add a task to your routine</Link> to create one.
+            Goals are set per label. <Link to="/today">Add a task</Link> to create one.
           </p>
           <div className="actions">
             <span className="spacer" />

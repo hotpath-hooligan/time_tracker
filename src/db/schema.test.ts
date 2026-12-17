@@ -18,4 +18,36 @@ describe('schema upgrades', () => {
     expect(await db.todoLists.count()).toBe(1);
     db.close();
   });
+
+  it('v4 drops routines and day plans, with their unsent changes and tombstones', async () => {
+    const name = `test-${crypto.randomUUID()}`;
+    const old = new Dexie(name);
+    old.version(3).stores({
+      routines: 'id',
+      routineTasks: 'id, routineId',
+      dayPlans: 'date',
+      dayTasks: 'id, date, [labelId+date]',
+      pendingChanges: '[kind+id]',
+      tombstones: '[kind+id]',
+    });
+    await old.table('routineTasks').put({ id: 'r1', routineId: 'default', updatedAt: 1 });
+    await old.table('pendingChanges').bulkPut([
+      { kind: 'dayPlan', id: '2026-12-10', updatedAt: 1, deleted: false },
+      { kind: 'routineTask', id: 'r1', updatedAt: 1, deleted: false },
+      { kind: 'dayTask', id: 'd1', updatedAt: 1, deleted: false },
+    ]);
+    await old.table('tombstones').bulkPut([
+      { kind: 'routineTask', id: 'r0', updatedAt: 1 },
+      { kind: 'dayTask', id: 'd0', updatedAt: 1 },
+    ]);
+    old.close();
+
+    const db = new TimeTrackerDB(name);
+    await db.open();
+    expect(db.tables.map((t) => t.name)).not.toContain('routineTasks');
+    expect(db.tables.map((t) => t.name)).not.toContain('dayPlans');
+    expect((await db.pendingChanges.toArray()).map((p) => p.id)).toEqual(['d1']);
+    expect((await db.tombstones.toArray()).map((t) => t.id)).toEqual(['d0']);
+    db.close();
+  });
 });

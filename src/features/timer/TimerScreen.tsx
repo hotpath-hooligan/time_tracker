@@ -95,7 +95,7 @@ export function TimerScreen() {
           <span className="timer-header-end" />
         </header>
         <p className="placeholder center">
-          No tracked tasks today. <Link to="/apply">Apply your routine</Link> or <Link to="/today">add a task</Link>.
+          No tracked tasks today. <Link to="/today">Add a task</Link>.
         </p>
       </section>
     );

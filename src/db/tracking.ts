@@ -10,9 +10,6 @@ export type SyncedRow = { updatedAt: number } & Record<string, unknown>;
 
 const TABLE_NAMES: Record<RecordKind, string> = {
   label: 'labels',
-  routine: 'routines',
-  routineTask: 'routineTasks',
-  dayPlan: 'dayPlans',
   dayTask: 'dayTasks',
   focusSession: 'focusSessions',
   goal: 'goals',
@@ -25,24 +22,19 @@ export function syncedTable(db: TimeTrackerDB, kind: RecordKind): Table<SyncedRo
   return db.table(TABLE_NAMES[kind]);
 }
 
-/** Day plans are keyed by date; everything else by id. */
-export function recordId(kind: RecordKind, record: Record<string, unknown>): string {
-  return String(kind === 'dayPlan' ? record.date : record.id);
-}
-
 /**
  * Writes records and records a pending change for each. updatedAt is set to
  * max(now, previous + 1), so successive edits always order correctly, even within one
  * millisecond or after a remote copy with a slightly-ahead clock. Clears any tombstone.
  */
-export async function putTracked<T extends { updatedAt: number }>(
+export async function putTracked<T extends { id: string; updatedAt: number }>(
   db: TimeTrackerDB,
   kind: RecordKind,
   records: (Omit<T, 'updatedAt'> & { updatedAt?: number })[],
 ): Promise<T[]> {
   if (records.length === 0) return [];
   const table = syncedTable(db, kind);
-  const ids = records.map((r) => recordId(kind, r as Record<string, unknown>));
+  const ids = records.map((r) => r.id);
   const keys = ids.map((id): [RecordKind, string] => [kind, id]);
   const [previous, tombstones] = await Promise.all([table.bulkGet(ids), db.tombstones.bulkGet(keys)]);
 

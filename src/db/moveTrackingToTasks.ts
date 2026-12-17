@@ -1,4 +1,4 @@
-import type { DayTask, Label, RoutineTask } from '../domain/types';
+import type { DayTask, Label } from '../domain/types';
 import type { TimeTrackerDB } from './schema';
 import { putTracked } from './tracking';
 
@@ -14,20 +14,18 @@ type OldLabel = Label & { tracked?: boolean };
  * is moved too. It does nothing once no label has the setting. Remove when every device has updated.
  */
 export async function moveTrackingToTasks(db: TimeTrackerDB): Promise<void> {
-  const tables = [db.labels, db.routineTasks, db.dayTasks, db.focusSessions, db.pendingChanges, db.tombstones];
+  const tables = [db.labels, db.dayTasks, db.focusSessions, db.pendingChanges, db.tombstones];
   await db.transaction('rw', tables, async () => {
     const labels = (await db.labels.toArray()) as OldLabel[];
     const withSetting = labels.filter((l) => l.tracked !== undefined);
     if (withSetting.length === 0) return;
 
     const untracked = new Set(withSetting.filter((l) => l.tracked === false).map((l) => l.id));
-    const followsUntracked = (t: RoutineTask | DayTask) => untracked.has(t.labelId) && t.tracked === undefined;
-    const routineTasks = await db.routineTasks.filter(followsUntracked).toArray();
+    const followsUntracked = (t: DayTask) => untracked.has(t.labelId) && t.tracked === undefined;
     const dayTasks = await db.dayTasks.filter(followsUntracked).toArray();
     const sessions = await db.focusSessions.where('dayTaskId').anyOf(dayTasks.map((t) => t.id)).toArray();
     const withFocus = new Set(sessions.map((s) => s.dayTaskId));
 
-    await putTracked<RoutineTask>(db, 'routineTask', routineTasks.map((t) => ({ ...t, tracked: false })));
     await putTracked<DayTask>(
       db,
       'dayTask',

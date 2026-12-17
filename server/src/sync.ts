@@ -4,9 +4,6 @@ import { HttpError } from './http';
 // Must match RecordKind in the app (src/domain/types.ts).
 export const RECORD_KINDS = new Set([
   'label',
-  'routine',
-  'routineTask',
-  'dayPlan',
   'dayTask',
   'focusSession',
   'goal',

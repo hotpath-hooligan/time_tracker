@@ -21,35 +21,12 @@ export interface Label extends Synced {
  */
 export const isTracked = (task: { tracked?: boolean }): boolean => task.tracked !== false;
 
-export interface Routine extends Synced {
-  id: string;
-  name: string;
-}
-
-export interface RoutineTask extends Synced {
-  id: string;
-  routineId: string;
-  labelId: string;
-  startMin: number; // 0..1439
-  endMin: number; // startMin < endMin <= 1440
-  /** FR-2.6: false for daily activities (lunch, commute) that aren't timed or counted. Absent: tracked. */
-  tracked?: boolean;
-}
-
-export interface DayPlan extends Synced {
-  date: ISODate;
-  routineId: string;
-  appliedAt: number;
-  edited: boolean;
-}
-
 export interface DayTask extends Synced {
-  id: string; // from the routine: dayTaskIdFor(date, routineTaskId). Added by hand: UUID
+  id: string; // UUID. Tasks copied from a routine before routines were removed: date + ":" + routine task id
   date: ISODate;
   labelId: string;
   startMin: number;
   endMin: number;
-  sourceRoutineTaskId: string | null;
   /** FR-2.6: false for daily activities (lunch, commute) that aren't timed or counted. Absent: tracked. */
   tracked?: boolean;
 }
@@ -159,9 +136,6 @@ export interface TodoItem extends Synced {
 /** Must match RECORD_KINDS in server/src/sync.ts. */
 export type RecordKind =
   | 'label'
-  | 'routine'
-  | 'routineTask'
-  | 'dayPlan'
   | 'dayTask'
   | 'focusSession'
   | 'goal'
@@ -171,9 +145,6 @@ export type RecordKind =
 
 export const RECORD_KINDS: readonly RecordKind[] = [
   'label',
-  'routine',
-  'routineTask',
-  'dayPlan',
   'dayTask',
   'focusSession',
   'goal',
@@ -209,5 +180,3 @@ export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
   longBreakMin: 15,
   sessionsBeforeLongBreak: 4,
 };
-
-export const DEFAULT_ROUTINE_ID = 'default';

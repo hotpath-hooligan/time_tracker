@@ -209,7 +209,7 @@ function AccountSection({ session }: { session: StoredSession }) {
       {confirm?.kind === 'delete' && (
         <Modal title="Delete account?" onClose={() => setConfirm(null)}>
           <p>
-            This permanently deletes your routine, tasks, focus sessions, goals and settings from the server and from this
+            This permanently deletes your tasks, focus sessions, goals and settings from the server and from this
             device. Other devices stop syncing and keep their copy until you sign out on them.
           </p>
           {busy && (

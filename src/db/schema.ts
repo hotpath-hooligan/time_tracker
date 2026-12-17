@@ -1,15 +1,12 @@
 import Dexie, { type EntityTable, type Table } from 'dexie';
 import type {
   ActiveTimer,
-  DayPlan,
   DayTask,
   FocusSession,
   Goal,
   Label,
   PendingChange,
   RecordKind,
-  Routine,
-  RoutineTask,
   SettingsRecord,
   SyncState,
   TimerCycle,
@@ -33,14 +30,14 @@ export interface SyncStateRow extends SyncState {
   key: typeof SINGLETON_KEY;
 }
 
+/** Record kinds that are no longer stored or synced. */
+const REMOVED_KINDS = ['routine', 'routineTask', 'dayPlan'];
+
 /** HLD 6.3: one database per account. */
 export const userDbName = (userId: string) => `time-tracker-${userId}`;
 
 export class TimeTrackerDB extends Dexie {
   labels!: EntityTable<Label, 'id'>;
-  routines!: EntityTable<Routine, 'id'>;
-  routineTasks!: EntityTable<RoutineTask, 'id'>;
-  dayPlans!: EntityTable<DayPlan, 'date'>;
   dayTasks!: EntityTable<DayTask, 'id'>;
   focusSessions!: EntityTable<FocusSession, 'id'>;
   goals!: EntityTable<Goal, 'id'>;
@@ -78,5 +75,14 @@ export class TimeTrackerDB extends Dexie {
       .upgrade((tx) => tx.table('syncState').toCollection().modify({ lastRev: 0 }));
     // Where the focus cycle stands, kept when the timer stops (HLD 6.4). Device-local, not synced.
     this.version(3).stores({ timerCycle: 'key' });
+    // Routines, and the day plans that recorded where one was applied, are gone. Drop their tables
+    // and any changes to them not yet pushed: the server no longer accepts them.
+    this.version(4)
+      .stores({ routines: null, routineTasks: null, dayPlans: null })
+      .upgrade(async (tx) => {
+        const removed = (r: { kind: string }) => REMOVED_KINDS.includes(r.kind);
+        await tx.table('pendingChanges').filter(removed).delete();
+        await tx.table('tombstones').filter(removed).delete();
+      });
   }
 }

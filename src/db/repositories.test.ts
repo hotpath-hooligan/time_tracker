@@ -19,39 +19,12 @@ describe('repositories', () => {
     await expect(repos.labels.create('Learn_French', '#000000')).rejects.toBeInstanceOf(ValidationError);
   });
 
-  it('rejects overlapping routine tasks (FR-2.3)', async () => {
+  it('rejects overlapping tasks on one day (FR-2.3)', async () => {
     const label = await repos.labels.create('study', '#000000');
-    await repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600 });
-    await expect(repos.routine.saveTask({ labelId: label.id, startMin: 570, endMin: 630 })).rejects.toThrow(
-      'Overlaps',
-    );
-  });
-
-  it('applies the routine as copies and replacing it deletes focus time (FR-1.3, FR-3.3)', async () => {
-    const label = await repos.labels.create('study', '#000000');
-    const rt = await repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600 });
-    await repos.days.applyRoutine(['2026-12-10']);
-
-    const [dayTask] = await repos.days.listTasks('2026-12-10');
-    expect(dayTask.sourceRoutineTaskId).toBe(rt.id);
-
-    // Editing the routine does not change the applied day.
-    await repos.routine.saveTask({ ...rt, endMin: 660 });
-    expect((await repos.days.listTasks('2026-12-10'))[0].endMin).toBe(600);
-
-    await repos.focus.add({
-      dayTaskId: dayTask.id,
-      date: dayTask.date,
-      labelId: label.id,
-      startedAt: 0,
-      endedAt: 1_500_000,
-      focusSec: 1500,
-    });
-    expect(await repos.days.focusMinOnDates(['2026-12-10'])).toBe(25);
-
-    await repos.days.applyRoutine(['2026-12-10']);
-    expect(await db.focusSessions.count()).toBe(0);
-    expect((await repos.days.listTasks('2026-12-10'))[0].endMin).toBe(660);
+    await repos.days.saveTask({ date: '2026-12-10', labelId: label.id, startMin: 540, endMin: 600 });
+    await expect(
+      repos.days.saveTask({ date: '2026-12-10', labelId: label.id, startMin: 570, endMin: 630 }),
+    ).rejects.toThrow('Overlaps study 09:00–10:00 on this day');
   });
 
   it('moves focus time to the new label when a day task is relabelled (FR-4.3)', async () => {
@@ -62,7 +35,6 @@ describe('repositories', () => {
 
     await repos.days.saveTask({ ...task, labelId: b.id });
     expect(await repos.focus.listForLabel(b.id, '2026-12-01', '2026-12-31')).toHaveLength(1);
-    expect((await repos.days.getPlan('2026-12-10'))?.edited).toBe(true);
   });
 
   it('saves a task that runs past midnight as two tasks, or neither (FR-4.4)', async () => {
@@ -71,7 +43,6 @@ describe('repositories', () => {
 
     expect(task).toMatchObject({ date: '2026-12-31', startMin: 1380, endMin: 1440 });
     expect(await repos.days.listTasks('2027-01-01')).toMatchObject([{ labelId: label.id, startMin: 0, endMin: 120 }]);
-    expect((await repos.days.getPlan('2027-01-01'))?.edited).toBe(true);
 
     // The next day's 01:00 is taken, so the whole save fails and nothing new is written.
     await repos.days.saveTask({ date: '2027-01-02', labelId: label.id, startMin: 30, endMin: 90 });
@@ -79,13 +50,6 @@ describe('repositories', () => {
       repos.days.saveTask({ date: '2027-01-01', labelId: label.id, startMin: 1320, endMin: 60 }),
     ).rejects.toThrow('The part after midnight overlaps maths 00:30–01:30 on Sat 2 Jan');
     expect(await repos.days.listTasks('2027-01-01')).toHaveLength(1);
-  });
-
-  it('refuses routine tasks that run past midnight (FR-4.4)', async () => {
-    const label = await repos.labels.create('maths', '#000000');
-    await expect(repos.routine.saveTask({ labelId: label.id, startMin: 1380, endMin: 120 })).rejects.toThrow(
-      "Routine tasks can't cross midnight",
-    );
   });
 
   it('commits timer state and credits sessions to the task day and label (FR-5.12)', async () => {
@@ -139,19 +103,10 @@ describe('change tracking for sync (HLD 6.11)', () => {
   it('records a pending change in the same transaction as each write', async () => {
     const label = await repos.labels.create('Learn_French', '#000000');
     expect(label.id).toBe('lbl:learn_french');
-    const rt = await repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600 });
+    const task = await repos.days.saveTask({ date: '2026-12-10', labelId: label.id, startMin: 540, endMin: 600 });
     await repos.settings.setTimer({ ...DEFAULT_TIMER_SETTINGS, focusMin: 50 });
 
-    expect(await pending()).toEqual(['label:lbl:learn_french', `routineTask:${rt.id}`, 'settings:timer']);
-    // The fixed routine container is created locally and not synced.
-    expect(await db.routines.get('default')).toMatchObject({ updatedAt: 0 });
-  });
-
-  it('gives routine-derived day tasks deterministic ids (FR-11.6)', async () => {
-    const label = await repos.labels.create('fr', '#000000');
-    const rt = await repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600 });
-    await repos.days.applyRoutine(['2026-12-10']);
-    expect((await repos.days.listTasks('2026-12-10')).map((t) => t.id)).toEqual([`2026-12-10:${rt.id}`]);
+    expect(await pending()).toEqual([`dayTask:${task.id}`, 'label:lbl:learn_french', 'settings:timer']);
   });
 
   it('leaves tombstones and pending deletes for deleted records, including cascades', async () => {
@@ -168,44 +123,40 @@ describe('change tracking for sync (HLD 6.11)', () => {
     await db.pendingChanges.clear(); // as if already synced
 
     await repos.days.deleteTask(task.id);
-    // The day plan was already marked edited when the task was added, so it isn't written again.
     expect(await pending()).toEqual([`dayTask:${task.id} (deleted)`, `focusSession:${session.id} (deleted)`]);
     expect(await db.tombstones.count()).toBe(2);
   });
 
   it('orders successive edits even within one millisecond', async () => {
     const label = await repos.labels.create('fr', '#000000');
-    const a = await repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600 });
-    const b = await repos.routine.saveTask({ ...a, endMin: 610 });
-    const c = await repos.routine.saveTask({ ...b, endMin: 620 });
+    const a = await repos.days.saveTask({ date: '2026-12-10', labelId: label.id, startMin: 540, endMin: 600 });
+    const b = await repos.days.saveTask({ ...a, endMin: 610 });
+    const c = await repos.days.saveTask({ ...b, endMin: 620 });
     expect(b.updatedAt).toBeGreaterThan(a.updatedAt);
     expect(c.updatedAt).toBeGreaterThan(b.updatedAt);
-    expect((await db.pendingChanges.get(['routineTask', a.id]))?.updatedAt).toBe(c.updatedAt);
+    expect((await db.pendingChanges.get(['dayTask', a.id]))?.updatedAt).toBe(c.updatedAt);
   });
 
   it('clears the tombstone when a deleted record is written again', async () => {
     const label = await repos.labels.create('fr', '#000000');
-    const rt = await repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600 });
-    await repos.routine.deleteTask(rt.id);
-    expect(await db.tombstones.get(['routineTask', rt.id])).toBeDefined();
-    const again = await repos.routine.saveTask({ ...rt });
-    expect(await db.tombstones.get(['routineTask', rt.id])).toBeUndefined();
-    expect(again.updatedAt).toBeGreaterThan(rt.updatedAt);
+    const task = await repos.days.saveTask({ date: '2026-12-10', labelId: label.id, startMin: 540, endMin: 600 });
+    await repos.days.deleteTask(task.id);
+    expect(await db.tombstones.get(['dayTask', task.id])).toBeDefined();
+    const again = await repos.days.saveTask({ ...task });
+    expect(await db.tombstones.get(['dayTask', task.id])).toBeUndefined();
+    expect(again.updatedAt).toBeGreaterThan(task.updatedAt);
   });
 });
 
 describe('task time tracking (FR-2.6)', () => {
-  it('turns tracking off for one day task, and copies a routine task setting when applied', async () => {
+  it('turns tracking off for one day task', async () => {
     const label = await repos.labels.create('lld', '#000000');
     const task = await repos.days.saveTask({ date: '2026-12-13', labelId: label.id, startMin: 1080, endMin: 1170 });
     const off = await repos.days.saveTask({ ...task, tracked: false });
     expect(isTracked(off)).toBe(false);
     await expect(repos.focus.addManual(off.id, 10, '2026-12-13')).rejects.toThrow('not tracked');
 
-    await repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600, tracked: false });
-    await repos.days.applyRoutine(['2026-12-14']);
-    expect((await repos.days.listTasks('2026-12-14'))[0].tracked).toBe(false);
-    expect(await repos.goals.listDayTasksForLabel(label.id, '2026-12-13', '2026-12-14')).toEqual([]);
+    expect(await repos.goals.listDayTasksForLabel(label.id, '2026-12-13', '2026-12-13')).toEqual([]);
   });
 
   it('keeps the setting on both parts of a task that runs past midnight', async () => {

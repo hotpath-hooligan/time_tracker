@@ -1,10 +1,9 @@
 import { format, parseISO } from 'date-fns';
-import { dayTaskIdFor, labelIdFor, MAX_LABEL_LENGTH } from '../domain/ids';
+import { labelIdFor, MAX_LABEL_LENGTH } from '../domain/ids';
 import type { NewFocusSession } from '../domain/timer';
 import { shiftDate } from '../domain/focusHistory';
 import { findOverlap, formatHHmm, isValidRange, MINUTES_PER_DAY, splitAtMidnight, type TimeRange } from '../domain/time';
 import {
-  DEFAULT_ROUTINE_ID,
   DEFAULT_TIMER_SETTINGS,
   isTracked,
   MAX_NOTE_LENGTH,
@@ -13,13 +12,11 @@ import {
   MAX_TODO_TEXT,
   TIMER_SETTINGS_ID,
   type ActiveTimer,
-  type DayPlan,
   type DayTask,
   type FocusSession,
   type Goal,
   type ISODate,
   type Label,
-  type RoutineTask,
   type SettingsRecord,
   type TimerCycle,
   type TimerSettings,
@@ -70,59 +67,10 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     },
   };
 
-  // ---- Routine (FR-1) ----
-  /**
-   * The routine row is a fixed container. It's written locally with updatedAt 0 and not
-   * tracked, so every device has it without creating a change to sync.
-   */
-  async function ensureRoutine(db: TimeTrackerDB) {
-    if (!(await db.routines.get(DEFAULT_ROUTINE_ID))) {
-      await db.routines.put({ id: DEFAULT_ROUTINE_ID, name: 'My routine', updatedAt: 0 });
-    }
-  }
-
-  const routine = {
-    ensure: () => ensureRoutine(getDb()),
-
-    listTasks: () => getDb().routineTasks.where('routineId').equals(DEFAULT_ROUTINE_ID).sortBy('startMin'),
-
-    async saveTask(input: Omit<Input<RoutineTask>, 'id' | 'routineId'> & { id?: string }) {
-      if (input.endMin < input.startMin) {
-        throw new ValidationError("Routine tasks can't cross midnight. Make two: one ending at 23:59, one starting at 00:00.");
-      }
-      assertRange(input);
-      const db = getDb();
-      return db.transaction('rw', tracked(db, db.routines, db.routineTasks), async () => {
-        await ensureRoutine(db);
-        const others = (await db.routineTasks.where('routineId').equals(DEFAULT_ROUTINE_ID).toArray()).filter(
-          (t) => t.id !== input.id,
-        );
-        if (findOverlap(input, others)) throw new ValidationError('Overlaps another task in the routine');
-        const [task] = await putTracked<RoutineTask>(db, 'routineTask', [
-          { ...input, id: input.id ?? newId(), routineId: DEFAULT_ROUTINE_ID },
-        ]);
-        return task;
-      });
-    },
-
-    deleteTask(id: string) {
-      const db = getDb();
-      return db.transaction('rw', tracked(db, db.routineTasks), () => deleteTracked(db, 'routineTask', [id]));
-    },
-  };
-
-  // ---- Day plans and day tasks (FR-3, FR-4) ----
-  const dayTables = (db: TimeTrackerDB) => tracked(db, db.dayPlans, db.dayTasks, db.focusSessions, db.activeTimer);
+  // ---- Day tasks (FR-4) ----
+  const dayTables = (db: TimeTrackerDB) => tracked(db, db.dayTasks, db.focusSessions, db.activeTimer);
 
   const days = {
-    getPlan: (date: ISODate) => getDb().dayPlans.get(date),
-
-    /** Dates from `dates` that already have a day plan (FR-3.3 warning). */
-    async existingPlanDates(dates: ISODate[]): Promise<ISODate[]> {
-      const plans = await getDb().dayPlans.bulkGet(dates);
-      return plans.filter((p) => p !== undefined).map((p) => p.date);
-    },
-
     listTasks: (date: ISODate) => getDb().dayTasks.where('date').equals(date).sortBy('startMin'),
 
     getTask: (id: string) => getDb().dayTasks.get(id),
@@ -131,56 +79,13 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     listTasksBetween: (from: ISODate, to: ISODate) =>
       getDb().dayTasks.where('date').between(from, to, true, true).toArray(),
 
-    /** Focus minutes that applying/removing would delete, for the FR-3.3 warning. */
-    async focusMinOnDates(dates: ISODate[]): Promise<number> {
-      const db = getDb();
-      const tasks = await db.dayTasks.where('date').anyOf(dates).toArray();
-      const sessions = await db.focusSessions.where('dayTaskId').anyOf(tasks.map((t) => t.id)).toArray();
-      return sessions.reduce((sum, s) => sum + s.focusSec, 0) / 60;
-    },
-
-    /**
-     * FR-3.2/3.3: replaces each date's plan with a copy of the current routine. Day task ids are
-     * derived from the date and routine task, so two devices applying the same routine to the
-     * same day produce the same records (FR-11.6).
-     */
-    async applyRoutine(dates: ISODate[]) {
-      const db = getDb();
-      await db.transaction('rw', [...dayTables(db), db.routines, db.routineTasks], async () => {
-        await ensureRoutine(db);
-        const template = await db.routineTasks.where('routineId').equals(DEFAULT_ROUTINE_ID).toArray();
-        await removePlans(db, dates);
-        const appliedAt = Date.now();
-        await putTracked<DayPlan>(
-          db,
-          'dayPlan',
-          dates.map((date) => ({ date, routineId: DEFAULT_ROUTINE_ID, appliedAt, edited: false })),
-        );
-        await putTracked<DayTask>(
-          db,
-          'dayTask',
-          dates.flatMap((date) =>
-            template.map((t) => ({
-              id: dayTaskIdFor(date, t.id),
-              date,
-              labelId: t.labelId,
-              startMin: t.startMin,
-              endMin: t.endMin,
-              sourceRoutineTaskId: t.id,
-              tracked: isTracked(t),
-            })),
-          ),
-        );
-      });
-    },
-
     /**
      * FR-4.1, FR-4.3: add or edit a task on one day. Label changes move focus time with it.
      * FR-4.4: a task that runs past midnight is saved as two tasks, this day's part and the next
      * day's, in one transaction: if either part overlaps another task, neither is saved.
      * Returns this day's task.
      */
-    async saveTask(input: Omit<Input<DayTask>, 'id' | 'sourceRoutineTaskId'> & { id?: string }) {
+    async saveTask(input: Omit<Input<DayTask>, 'id'> & { id?: string }) {
       const split = splitAtMidnight(input);
       const thisDay = split ? { ...input, ...split.thisDay } : input;
       assertRange(thisDay);
@@ -204,20 +109,18 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     deleteTask(id: string) {
       const db = getDb();
       return db.transaction('rw', dayTables(db), async () => {
-        const task = await db.dayTasks.get(id);
-        if (!task) return;
+        if (!(await db.dayTasks.get(id))) return;
         const sessionIds = (await db.focusSessions.where('dayTaskId').equals(id).primaryKeys()) as string[];
         await deleteTracked(db, 'focusSession', sessionIds);
         await deleteTracked(db, 'dayTask', [id]);
         await clearTimerFor(db, [id]);
-        await markEdited(db, task.date);
       });
     },
   };
 
   async function putDayTask(
     db: TimeTrackerDB,
-    input: Omit<Input<DayTask>, 'id' | 'sourceRoutineTaskId'> & { id?: string },
+    input: Omit<Input<DayTask>, 'id'> & { id?: string },
     /** Gets the clashing task as "LLD 00:00–02:00", so the user knows what to move. */
     overlapMessage: (clash: string) => string,
   ) {
@@ -229,14 +132,11 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     }
     const existing = input.id ? await db.dayTasks.get(input.id) : undefined;
     if (existing && isTracked(existing) && !isTracked(input)) await assertCanUntrack(db, existing.id);
-    const [task] = await putTracked<DayTask>(db, 'dayTask', [
-      { ...input, id: input.id ?? newId(), sourceRoutineTaskId: existing?.sourceRoutineTaskId ?? null },
-    ]);
+    const [task] = await putTracked<DayTask>(db, 'dayTask', [{ ...input, id: input.id ?? newId() }]);
     if (existing && existing.labelId !== task.labelId) {
       const sessions = await db.focusSessions.where('dayTaskId').equals(task.id).toArray();
       await putTracked<FocusSession>(db, 'focusSession', sessions.map((s) => ({ ...s, labelId: task.labelId })));
     }
-    await markEdited(db, input.date);
     return task;
   }
 
@@ -250,27 +150,10 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     }
   }
 
-  async function removePlans(db: TimeTrackerDB, dates: ISODate[]) {
-    const taskIds = (await db.dayTasks.where('date').anyOf(dates).primaryKeys()) as string[];
-    const sessionIds = (await db.focusSessions.where('dayTaskId').anyOf(taskIds).primaryKeys()) as string[];
-    await deleteTracked(db, 'focusSession', sessionIds);
-    await deleteTracked(db, 'dayTask', taskIds);
-    await deleteTracked(db, 'dayPlan', dates);
-    await clearTimerFor(db, taskIds);
-  }
-
   /** A running timer on a deleted task would ring for nothing, so remove it too. */
   async function clearTimerFor(db: TimeTrackerDB, taskIds: string[]) {
     const timer = await db.activeTimer.get(SINGLETON_KEY);
     if (timer && taskIds.includes(timer.dayTaskId)) await db.activeTimer.delete(SINGLETON_KEY);
-  }
-
-  async function markEdited(db: TimeTrackerDB, date: ISODate) {
-    const plan = await db.dayPlans.get(date);
-    if (plan?.edited) return;
-    await putTracked<DayPlan>(db, 'dayPlan', [
-      plan ? { ...plan, edited: true } : { date, routineId: DEFAULT_ROUTINE_ID, appliedAt: Date.now(), edited: true },
-    ]);
   }
 
   // ---- Focus sessions (FR-5, FR-7) ----
@@ -616,7 +499,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     },
   };
 
-  return { labels, routine, days, focus, goals, settings, activeTimer, todos };
+  return { labels, days, focus, goals, settings, activeTimer, todos };
 }
 
 export type Repositories = ReturnType<typeof createRepositories>;

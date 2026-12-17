@@ -56,16 +56,17 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('sync engine', () => {
-  it('copies a routine, applied days, and settings to a second device', async () => {
+  it('copies labels, days, and settings to a second device', async () => {
     const a = device();
     const b = device();
     const label = await a.repos.labels.create('learn_french', '#4f46e5');
-    await a.repos.routine.saveTask({ labelId: label.id, startMin: 420, endMin: 480 });
-    await a.repos.days.applyRoutine(['2026-12-11', '2026-12-12']);
+    for (const date of ['2026-12-11', '2026-12-12']) {
+      await a.repos.days.saveTask({ date, labelId: label.id, startMin: 420, endMin: 480 });
+    }
     await a.repos.settings.setTimer({ ...DEFAULT_TIMER_SETTINGS, focusMin: 50 });
 
     const pushed = await syncOnce(a.db, server);
-    expect(pushed.pushed).toBe(7); // label, routine task, 2 day plans, 2 day tasks, settings
+    expect(pushed.pushed).toBe(4); // label, 2 day tasks, settings
     expect(await a.db.pendingChanges.count()).toBe(0);
 
     const pulled = await syncOnce(b.db, server);
@@ -77,26 +78,19 @@ describe('sync engine', () => {
     expect((await getSyncState(b.db)).lastRev).toBe(server.rev);
   });
 
-  it('does not duplicate tasks when two offline devices apply the routine to the same day (FR-11.6)', async () => {
+  it('does not duplicate a label two offline devices create with the same name (FR-11.6)', async () => {
     const a = device();
     const b = device();
-    const label = await a.repos.labels.create('fr', '#000000');
-    await a.repos.routine.saveTask({ labelId: label.id, startMin: 420, endMin: 480 });
-    await a.repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600 });
-    await syncOnce(a.db, server);
-    await syncOnce(b.db, server);
-
-    // Both offline, both apply to the same day.
     at(2_000_000);
-    await a.repos.days.applyRoutine(['2026-12-11']);
+    await a.repos.labels.create('fr', '#000000');
     at(2_000_500);
-    await b.repos.days.applyRoutine(['2026-12-11']);
+    await b.repos.labels.create('FR', '#ffffff');
 
     await syncOnce(a.db, server);
     await syncOnce(b.db, server);
     await syncOnce(a.db, server);
 
-    for (const d of [a, b]) expect(await d.repos.days.listTasks('2026-12-11')).toHaveLength(2);
+    for (const d of [a, b]) expect((await d.repos.labels.list()).map((l) => l.name)).toEqual(['FR']);
   });
 
   it('keeps the later edit when two devices change the same record (last write wins)', async () => {
@@ -160,17 +154,17 @@ describe('sync engine', () => {
   it('keeps a pending change that was edited again while its push was in flight', async () => {
     const a = device();
     const label = await a.repos.labels.create('fr', '#000000');
-    const rt = await a.repos.routine.saveTask({ labelId: label.id, startMin: 420, endMin: 480 });
+    const task = await a.repos.days.saveTask({ date: '2026-12-11', labelId: label.id, startMin: 420, endMin: 480 });
     server.onPush = async () => {
       server.onPush = undefined;
       at(clock + 10);
-      await a.repos.routine.saveTask({ ...rt, endMin: 490 }); // edit during the request
+      await a.repos.days.saveTask({ ...task, endMin: 490 }); // edit during the request
     };
 
     await syncOnce(a.db, server);
     // The second round pushed the newer edit, so nothing is left and the server has it.
     expect(await a.db.pendingChanges.count()).toBe(0);
-    expect(server.records.get(`routineTask/${rt.id}`)?.data).toMatchObject({ endMin: 490 });
+    expect(server.records.get(`dayTask/${task.id}`)?.data).toMatchObject({ endMin: 490 });
   });
 
   it('splits a push that would be over the request size limit, and sends all of it', async () => {
@@ -246,15 +240,15 @@ describe('sync engine', () => {
     const remote = (kind: RemoteChange['kind'], id: string, data: Record<string, unknown>) =>
       server.records.set(`${kind}/${id}`, { kind, id, updatedAt: 1, deleted: false, data, rev: ++server.rev });
     remote('label', 'lbl:lunch', { id: 'lbl:lunch', name: 'lunch', color: '#000', tracked: false });
-    remote('routineTask', 'r1', { id: 'r1', routineId: 'default', labelId: 'lbl:lunch', startMin: 720, endMin: 780 });
+    remote('dayTask', 'd1', { id: 'd1', date: '2026-12-11', labelId: 'lbl:lunch', startMin: 720, endMin: 780 });
 
     const b = device();
     await syncOnce(b.db, server);
-    expect((await b.db.routineTasks.get('r1'))?.tracked).toBe(false);
+    expect((await b.db.dayTasks.get('d1'))?.tracked).toBe(false);
     expect(await b.db.labels.get('lbl:lunch')).not.toHaveProperty('tracked');
 
     await syncOnce(b.db, server);
-    expect(server.records.get('routineTask/r1')?.data).toMatchObject({ tracked: false });
+    expect(server.records.get('dayTask/d1')?.data).toMatchObject({ tracked: false });
     expect(server.records.get('label/lbl:lunch')?.data).not.toHaveProperty('tracked');
   });
 });

@@ -1,7 +1,7 @@
 import { RECORD_KINDS, type PendingChange, type RecordKind, type SyncState } from '../domain/types';
 import { moveTrackingToTasks } from '../db/moveTrackingToTasks';
 import { SINGLETON_KEY, type TimeTrackerDB } from '../db/schema';
-import { recordId, syncedTable } from '../db/tracking';
+import { syncedTable } from '../db/tracking';
 import { MAX_PUSH, MAX_PUSH_BYTES, PULL_LIMIT, type RemoteChange, type SyncApi } from './protocol';
 
 // HLD 6.11 "Client sync loop". One run pushes every pending change, then pulls everything new.
@@ -153,10 +153,9 @@ export async function applyRemote(db: TimeTrackerDB, change: RemoteChange): Prom
   }
 
   if (!change.data || typeof change.data !== 'object') return false;
-  const record = { ...change.data, updatedAt: change.updatedAt };
-  // The key field must match the id the change was stored under.
-  if (recordId(change.kind, record) !== change.id) return false;
-  await table.put(record);
+  // The record's id must match the id the change was stored under.
+  if (change.data.id !== change.id) return false;
+  await table.put({ ...change.data, updatedAt: change.updatedAt });
   if (tombstone) await db.tombstones.delete(key);
   return true;
 }

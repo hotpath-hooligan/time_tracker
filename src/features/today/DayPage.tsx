@@ -1,5 +1,4 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Link } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import type { DayTask, ISODate } from '../../domain/types';
 import type { Labels } from '../../ui/common';
@@ -14,7 +13,6 @@ interface Props {
   role: PageRole;
   isToday: boolean;
   labels: Labels;
-  routineCount: number | undefined;
   /** After a jump to a day further away, it fades in from this side once it has loaded. */
   enter?: 'next' | 'prev';
   /** The task the timer is running on, if any. */
@@ -33,7 +31,6 @@ export function DayPage({
   role,
   isToday,
   labels,
-  routineCount,
   enter,
   timedTaskId,
   editHint,
@@ -63,7 +60,7 @@ export function DayPage({
         onStart={onStart}
       />
 
-      {/* FR-4.1: a day can be planned by hand; the routine is optional. */}
+      {/* FR-4.1: days are planned by hand. */}
       {tasks.length === 0 ? (
         <div className="empty">
           <p className="placeholder">Nothing planned for this day.</p>
@@ -71,15 +68,6 @@ export function DayPage({
             <button className="primary" onClick={onAddTask}>
               Add task
             </button>
-            {routineCount ? (
-              <Link className="button" to="/apply">
-                Apply routine
-              </Link>
-            ) : (
-              <Link className="button" to="/routine">
-                Create a routine
-              </Link>
-            )}
           </div>
         </div>
       ) : (

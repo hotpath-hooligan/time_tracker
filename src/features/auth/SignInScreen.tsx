@@ -7,7 +7,7 @@ export function SignInScreen() {
   return (
     <main className="screen sign-in">
       <h1>Time Tracker</h1>
-      <p className="muted">Plan your day, time your focus, and keep your routine in sync across your devices.</p>
+      <p className="muted">Plan your day, time your focus, and keep it in sync across your devices.</p>
       <SignInForm />
     </main>
   );

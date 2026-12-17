@@ -41,7 +41,6 @@ export function TodayScreen() {
     if (editId) setParams(isToday ? {} : { date }, { replace: true });
   };
 
-  const routineCount = useLiveQuery(async () => (await repos.routine.listTasks()).length, []);
   // The task a focus or break is running on: its row needs no start button.
   const timedTaskId = useLiveQuery(async () => {
     const t = await repos.activeTimer.get();
@@ -146,7 +145,6 @@ export function TodayScreen() {
                 role={role}
                 isToday={day === today}
                 labels={labels}
-                routineCount={routineCount}
                 enter={role === 'cur' && jump?.date === day ? jump.from : undefined}
                 timedTaskId={timedTaskId}
                 editHint={editHint && role === 'cur'}

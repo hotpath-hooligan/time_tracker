@@ -6,8 +6,6 @@ import { SignInForm, SignInScreen } from '../features/auth/SignInScreen';
 import { Modal } from '../ui/Modal';
 import { TodayScreen } from '../features/today/TodayScreen';
 import { TimerScreen } from '../features/timer/TimerScreen';
-import { RoutineScreen } from '../features/routine/RoutineScreen';
-import { ApplyScreen } from '../features/apply/ApplyScreen';
 import { GoalScreen } from '../features/goals/GoalScreen';
 import { GoalsScreen } from '../features/goals/GoalsScreen';
 import { LabelScreen } from '../features/statistics/LabelScreen';
@@ -18,7 +16,7 @@ import { TimerBar } from '../features/timer/TimerBar';
 import { TodoItemScreen } from '../features/todo/TodoItemScreen';
 import { TodoListScreen } from '../features/todo/TodoListScreen';
 import { TodoListsScreen } from '../features/todo/TodoListsScreen';
-import { GoalsIcon, RoutineIcon, StatsIcon, TodayIcon, TodoIcon } from '../ui/icons';
+import { GoalsIcon, StatsIcon, TodayIcon, TodoIcon } from '../ui/icons';
 
 /** The bottom bar. `also`: screens opened from that tab, so the tab stays lit there. */
 const NAV = [
@@ -26,7 +24,6 @@ const NAV = [
   { to: '/today', label: 'Today', icon: <TodayIcon />, also: ['/settings'] },
   { to: '/statistics', label: 'Stats', icon: <StatsIcon />, also: ['/labels'] },
   { to: '/todo', label: 'Todo', icon: <TodoIcon />, also: [] },
-  { to: '/routine', label: 'Routine', icon: <RoutineIcon />, also: ['/apply'] },
   { to: '/goals', label: 'Goals', icon: <GoalsIcon />, also: [] },
 ];
 
@@ -60,8 +57,6 @@ function SignedInApp({ expired }: { expired: boolean }) {
           <Route path="/today" element={<TodayScreen />} />
           <Route path="/timer" element={<TimerScreen />} />
           <Route path="/day/:date" element={<DayRedirect />} />
-          <Route path="/routine" element={<RoutineScreen />} />
-          <Route path="/apply" element={<ApplyScreen />} />
           <Route path="/goals" element={<GoalsScreen />} />
           <Route path="/goals/:goalId" element={<GoalScreen />} />
           <Route path="/goals/:listId/:itemId" element={<TodoItemScreen />} />

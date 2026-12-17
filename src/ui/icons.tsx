@@ -28,15 +28,6 @@ export const TodayIcon = () => (
   </Icon>
 );
 
-export const RoutineIcon = () => (
-  <Icon>
-    <path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5" />
-    <path d="M20 4v4.5h-4.5" />
-    <path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.5" />
-    <path d="M4 20v-4.5h4.5" />
-  </Icon>
-);
-
 export const GoalsIcon = () => (
   <Icon>
     <circle cx="12" cy="12" r="8.5" />
