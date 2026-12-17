@@ -436,3 +436,39 @@ describe('todo lists (FR-12)', () => {
     await repos.todos.setDescription(item.id, `<p>${'अ'.repeat(MAX_DESCRIPTION_LENGTH)}</p>`);
   });
 });
+
+describe('goal checklists (FR-8.4)', () => {
+  const newGoal = async (name: string) => {
+    const label = await repos.labels.create(name, '#000000');
+    return repos.goals.save({ labelId: label.id, targetMin: 300, startDate: '2026-12-18', endDate: '2026-12-23' });
+  };
+
+  it("keeps a goal's items under the goal, out of the todo lists", async () => {
+    const dsa = await newGoal('dsa');
+    const lld = await newGoal('lld');
+    const graphs = await repos.todos.addItem(dsa.id, 'graphs');
+    await repos.todos.addItem(dsa.id, 'heaps');
+    await repos.todos.addItem(lld.id, 'parking lot');
+    await repos.todos.setDone(graphs.id, true);
+
+    expect((await repos.todos.listItems(dsa.id)).map((i) => i.text)).toEqual(['heaps', 'graphs']);
+    expect(await repos.todos.counts()).toEqual({ [dsa.id]: { done: 1, total: 2 }, [lld.id]: { done: 0, total: 1 } });
+    expect(await repos.todos.listLists()).toEqual([]);
+  });
+
+  it('keeps the checklist when the goal is edited, and deletes it with the goal', async () => {
+    const dsa = await newGoal('dsa');
+    const lld = await newGoal('lld');
+    const graphs = await repos.todos.addItem(dsa.id, 'graphs');
+    const parking = await repos.todos.addItem(lld.id, 'parking lot');
+    await repos.goals.save({ ...dsa, targetMin: 600 });
+    expect(await repos.todos.listItems(dsa.id)).toHaveLength(1);
+
+    await repos.goals.delete(dsa.id);
+    expect(await repos.goals.get(dsa.id)).toBeUndefined();
+    expect(await db.pendingChanges.get(['todoItem', graphs.id])).toMatchObject({ deleted: true });
+    expect(await repos.todos.getItem(graphs.id)).toBeUndefined();
+    expect(await repos.todos.getItem(parking.id)).toBeDefined();
+    await expect(repos.todos.addItem(dsa.id, 'late')).rejects.toThrow('no longer exists');
+  });
+});

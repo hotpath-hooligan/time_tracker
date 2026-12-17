@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { formatDuration } from '../../domain/time';
 import type { Goal, ISODate, Label } from '../../domain/types';
@@ -17,16 +18,17 @@ const SECTIONS: { timing: GoalTiming; title: string }[] = [
 export function GoalsScreen() {
   const goals = useLiveQuery(() => repos.goals.list(), []);
   const labels = useLabels();
+  const counts = useLiveQuery(() => repos.todos.counts(), []);
   const today = useToday();
-  const [editing, setEditing] = useState<{ goal?: Goal } | null>(null);
+  const [creating, setCreating] = useState(false);
 
-  if (!goals || !labels) return null;
+  if (!goals || !labels || !counts) return null;
 
   return (
     <section>
       <header className="screen-header">
         <h1>Goals</h1>
-        <button className="primary" onClick={() => setEditing({})}>
+        <button className="primary" onClick={() => setCreating(true)}>
           New goal
         </button>
       </header>
@@ -45,30 +47,41 @@ export function GoalsScreen() {
             <h2>{title}</h2>
             <ul className="task-list">
               {inSection.map((g) => (
-                <GoalRow key={g.id} goal={g} label={labels.byId.get(g.labelId)} today={today} onClick={() => setEditing({ goal: g })} />
+                <GoalRow key={g.id} goal={g} label={labels.byId.get(g.labelId)} today={today} items={counts[g.id]} />
               ))}
             </ul>
           </div>
         );
       })}
 
-      {editing && <GoalForm initial={editing.goal} onClose={() => setEditing(null)} />}
+      {creating && <GoalForm onClose={() => setCreating(false)} />}
     </section>
   );
 }
 
-function GoalRow({ goal, label, today, onClick }: { goal: Goal; label?: Label; today: ISODate; onClick: () => void }) {
+interface RowProps {
+  goal: Goal;
+  label?: Label;
+  today: ISODate;
+  /** The checklist's counts (FR-8.4). Absent when it's empty. */
+  items?: { done: number; total: number };
+}
+
+function GoalRow({ goal, label, today, items }: RowProps) {
   const stats = useGoalStats(goal, today);
   const pct = stats ? Math.round((stats.doneMin / goal.targetMin) * 100) : 0;
   const pace = stats ? paceText(goal, stats, today) : null;
 
   return (
     <li className="task-row" style={{ '--c': label?.color ?? '#9ca3af' } as CSSProperties}>
-      <button type="button" className="task-button" onClick={onClick}>
+      <Link className="task-button" to={`/goals/${goal.id}`}>
         <span className="swatch" style={{ background: label?.color ?? '#9ca3af' }} aria-hidden />
         <span className="task-main">
           <span className="task-label">{label?.name ?? 'Unknown label'}</span>
-          <span className="task-time">{formatDateRange(goal)}</span>
+          <span className="task-time">
+            {formatDateRange(goal)}
+            {items && ` · ${items.done} of ${items.total} done`}
+          </span>
           {stats && (
             <>
               <span className="progress-text">
@@ -81,7 +94,7 @@ function GoalRow({ goal, label, today, onClick }: { goal: Goal; label?: Label; t
             </>
           )}
         </span>
-      </button>
+      </Link>
     </li>
   );
 }

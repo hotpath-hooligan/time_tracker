@@ -3,7 +3,7 @@ import { lazy, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { MAX_TODO_TEXT, type TodoItem } from '../../domain/types';
-import { errorMessage } from '../../ui/common';
+import { errorMessage, useLabels } from '../../ui/common';
 import { LazyBoundary } from '../../ui/LazyBoundary';
 import { Modal } from '../../ui/Modal';
 import { useAutosave } from '../../ui/useAutosave';
@@ -12,18 +12,28 @@ import { useAutosave } from '../../ui/useAutosave';
 const DescriptionEditor = lazy(() => import('./DescriptionEditor'));
 
 /**
- * FR-12.6: one item, with its description.
+ * FR-12.6: one item, with its description. Opened from a todo list (/todo/:listId/:itemId) or a
+ * goal's checklist (/goals/:listId/:itemId).
  */
 export function TodoItemScreen() {
   const { listId = '', itemId = '' } = useParams();
+  const labels = useLabels();
   const data = useLiveQuery(async () => {
-    const [item, list] = await Promise.all([repos.todos.getItem(itemId), repos.todos.getList(listId)]);
-    return { item: item?.listId === listId ? item : undefined, list };
+    const [item, list, goal] = await Promise.all([
+      repos.todos.getItem(itemId),
+      repos.todos.getList(listId),
+      repos.goals.get(listId),
+    ]);
+    return { item: item?.listId === listId ? item : undefined, list, goal };
   }, [listId, itemId]);
 
-  if (!data) return null;
-  const { item, list } = data;
-  const parent = list ? { path: `/todo/${list.id}`, name: list.name } : { path: '/todo', name: 'Lists' };
+  if (!data || !labels) return null;
+  const { item, list, goal } = data;
+  const parent = goal
+    ? { path: `/goals/${goal.id}`, name: labels.byId.get(goal.labelId)?.name ?? 'Goal' }
+    : list
+      ? { path: `/todo/${list.id}`, name: list.name }
+      : { path: '/todo', name: 'Lists' };
 
   if (!item) {
     return (

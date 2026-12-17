@@ -1,4 +1,5 @@
 import { addDays, parseISO } from 'date-fns';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { repos } from '../../db/repositories';
@@ -11,9 +12,10 @@ import { useToday } from '../../ui/useToday';
 interface Props {
   initial?: Goal;
   onClose: () => void;
+  onDeleted?: () => void;
 }
 
-export function GoalForm({ initial, onClose }: Props) {
+export function GoalForm({ initial, onClose, onDeleted }: Props) {
   const labels = useLabels();
   const today = useToday();
   const [labelId, setLabelId] = useState(initial?.labelId ?? '');
@@ -23,6 +25,8 @@ export function GoalForm({ initial, onClose }: Props) {
   const [endDate, setEndDate] = useState(initial?.endDate ?? toISODate(addDays(parseISO(today), 29)));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const itemCount = useLiveQuery(async () => (initial ? (await repos.todos.listItems(initial.id)).length : 0), [initial?.id]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -49,13 +53,39 @@ export function GoalForm({ initial, onClose }: Props) {
     try {
       await repos.goals.delete(initial.id);
       onClose();
+      onDeleted?.();
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
     }
   }
 
-  if (!labels) return null;
+  if (!labels || itemCount === undefined) return null;
+
+  if (confirmDelete) {
+    return (
+      <Modal title="Delete goal?" onClose={onClose}>
+        <p>
+          This deletes the goal and its checklist ({itemCount} {itemCount === 1 ? 'item' : 'items'}). The time you tracked stays.
+        </p>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="actions">
+          <span className="spacer" />
+          <button disabled={busy} onClick={onClose}>
+            Cancel
+          </button>
+          <button className="danger" disabled={busy} onClick={() => void remove()}>
+            Delete goal
+          </button>
+        </div>
+      </Modal>
+    );
+  }
+
   // FR-2.6: goals count tracked time, so only tracked labels can have one.
   const choices = labels.list.filter((l) => isTracked(l));
 
@@ -127,7 +157,12 @@ export function GoalForm({ initial, onClose }: Props) {
 
           <div className="actions">
             {initial && (
-              <button type="button" className="danger" disabled={busy} onClick={remove}>
+              <button
+                type="button"
+                className="danger"
+                disabled={busy}
+                onClick={() => (itemCount > 0 ? setConfirmDelete(true) : void remove())}
+              >
                 Delete
               </button>
             )}

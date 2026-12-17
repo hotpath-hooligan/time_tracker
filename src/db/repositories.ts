@@ -390,6 +390,8 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
   const goals = {
     list: () => getDb().goals.toArray(),
 
+    get: (id: string) => getDb().goals.get(id),
+
     async save(input: Omit<Input<Goal>, 'id'> & { id?: string }) {
       if (!(input.targetMin > 0)) throw new ValidationError('Target must be more than 0');
       if (input.startDate > input.endDate) throw new ValidationError('Start date must be on or before end date');
@@ -407,9 +409,14 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       });
     },
 
+    /** Deletes the goal and its checklist (FR-8.4). */
     delete(id: string) {
       const db = getDb();
-      return db.transaction('rw', tracked(db, db.goals), () => deleteTracked(db, 'goal', [id]));
+      return db.transaction('rw', tracked(db, db.goals, db.todoItems), async () => {
+        const itemIds = (await db.todoItems.where('listId').equals(id).primaryKeys()) as string[];
+        await deleteTracked(db, 'todoItem', itemIds);
+        await deleteTracked(db, 'goal', [id]);
+      });
     },
 
     /** Tasks turned off one by one (FR-2.7) don't count towards the goal. */
@@ -486,7 +493,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     },
   };
 
-  // ---- Todo lists (FR-12) ----
+  // ---- Todo lists (FR-12) and goal checklists (FR-8.4) ----
   function checkText(value: string, what: string, max: number): string {
     const clean = value.replace(/\s+/g, ' ').trim();
     if (!clean) throw new ValidationError(`Enter ${what}`);
@@ -518,6 +525,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     return saved;
   }
 
+  /** `listId` is a todo list's id or, for a goal's checklist, the goal's id. */
   const todos = {
     /** Oldest list first. */
     listLists: async () =>
@@ -535,7 +543,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       return [...open, ...done];
     },
 
-    /** Done and total item counts per list id. Lists with no items are absent. */
+    /** Done and total item counts per list or goal id. Those with no items are absent. */
     async counts(): Promise<Record<string, { done: number; total: number }>> {
       const counts: Record<string, { done: number; total: number }> = {};
       await getDb().todoItems.each((i) => {
@@ -580,8 +588,10 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     async addItem(listId: string, text: string): Promise<TodoItem> {
       const clean = checkText(text, 'the item', MAX_TODO_TEXT);
       const db = getDb();
-      return db.transaction('rw', tracked(db, db.todoLists, db.todoItems), async () => {
-        if (!(await db.todoLists.get(listId))) throw new ValidationError('This list no longer exists');
+      return db.transaction('rw', tracked(db, db.todoLists, db.goals, db.todoItems), async () => {
+        if (!(await db.todoLists.get(listId)) && !(await db.goals.get(listId))) {
+          throw new ValidationError('This list no longer exists');
+        }
         const siblings = await db.todoItems.where('listId').equals(listId).toArray();
         const createdAt = nextStamp(siblings.map((i) => i.createdAt));
         const [item] = await putTracked<TodoItem>(db, 'todoItem', [

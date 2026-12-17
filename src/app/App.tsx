@@ -8,6 +8,7 @@ import { TodayScreen } from '../features/today/TodayScreen';
 import { TimerScreen } from '../features/timer/TimerScreen';
 import { RoutineScreen } from '../features/routine/RoutineScreen';
 import { ApplyScreen } from '../features/apply/ApplyScreen';
+import { GoalScreen } from '../features/goals/GoalScreen';
 import { GoalsScreen } from '../features/goals/GoalsScreen';
 import { LabelScreen } from '../features/statistics/LabelScreen';
 import { preloadCharts } from '../features/statistics/preloadCharts';
@@ -61,6 +62,8 @@ function SignedInApp({ expired }: { expired: boolean }) {
           <Route path="/routine" element={<RoutineScreen />} />
           <Route path="/apply" element={<ApplyScreen />} />
           <Route path="/goals" element={<GoalsScreen />} />
+          <Route path="/goals/:goalId" element={<GoalScreen />} />
+          <Route path="/goals/:listId/:itemId" element={<TodoItemScreen />} />
           <Route path="/statistics" element={<StatisticsScreen />} />
           <Route path="/labels/:labelId" element={<LabelScreen />} />
           <Route path="/settings" element={<SettingsScreen />} />

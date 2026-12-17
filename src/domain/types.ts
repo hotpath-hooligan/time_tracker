@@ -134,7 +134,7 @@ export interface ActiveTimer {
 
 // ---- Sync bookkeeping (device-local) ----
 
-// ---- Todo lists (FR-12): separate from the plan, timer and stats ----
+// ---- Todo lists (FR-12) and goal checklists (FR-8.4): they don't affect the plan, timer or stats ----
 
 export const MAX_TODO_LIST_NAME = 60;
 export const MAX_TODO_TEXT = 300;
@@ -154,7 +154,7 @@ export interface TodoList extends Synced {
 
 export interface TodoItem extends Synced {
   id: string;
-  listId: string;
+  listId: string; // the TodoList's id, or the Goal's id for an item of its checklist (FR-8.4)
   text: string;
   /** FR-12.6: formatted text, as the editor's HTML. Absent when empty. Only ever show it through the editor. */
   description?: string;

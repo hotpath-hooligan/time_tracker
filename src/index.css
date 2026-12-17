@@ -769,6 +769,11 @@ html:has(.editor-toolbar.docked) {
 }
 
 /* ==== Task list ==== */
+a.task-button {
+  color: inherit;
+  text-decoration: none;
+}
+
 .task-list {
   list-style: none;
   margin: 8px 0 0;

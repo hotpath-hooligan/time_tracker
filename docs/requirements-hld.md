@@ -117,6 +117,8 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-8.1 A Goals screen lets the user create, edit, and delete goals.
 - FR-8.2 A goal has a label, a target duration, a start date, and an end date. Goals do not repeat.
 - FR-8.3 A label cannot have two goals with overlapping date ranges.
+- FR-8.4 **Checklist.** Tapping a goal opens its page: its progress, and a checklist of what to get done. Items work as in a todo list, with descriptions (FR-12.2, FR-12.3, FR-12.6), but appear only under their goal, not in the Todo tab. The Goals screen shows how many are done ("3 of 8 done"). Ticking items does not change the goal's pace, which is based on time only.
+- FR-8.5 Deleting a goal deletes its checklist, and asks for confirmation if there is one.
 
 ### FR-9 Statistics
 
@@ -175,7 +177,7 @@ Also:
 
 ### FR-12 Todo lists
 
-Todo lists are separate from the plan: they have nothing to do with tasks, labels, the timer, goals or statistics.
+Todo lists are separate from the plan: they have nothing to do with tasks, labels, the timer, goals or statistics. A goal's checklist (FR-8.4) uses the same kind of items but is not a todo list.
 
 - FR-12.1 The user can create, rename and delete any number of named lists (name 1 to 60 characters). Deleting a list asks for confirmation and deletes its items.
 - FR-12.2 A list holds items: one line of text each (1 to 300 characters) with a done checkbox. The user can add, tick and untick, open, and delete items. Deleting items that have a description (FR-12.6), one by one or with **Clear done**, asks for confirmation.
@@ -351,7 +353,7 @@ interface TodoList {       // FR-12
 
 interface TodoItem {       // FR-12
   id: string;              // UUID
-  listId: string;
+  listId: string;          // a TodoList's id, or a Goal's id for its checklist (FR-8.4)
   text: string;
   description?: string;    // FR-12.6: the editor's HTML; absent when empty
   done: boolean;
@@ -517,7 +519,7 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 | **Timer** | Countdown, phase, task name, start/pause/resume/stop/skip break, **Adjust time**. Lists tracked tasks only. A small timer bar stays visible on other screens while a timer is active. |
 | **Routine** | Edit the routine's tasks and labels. |
 | **Apply** | Pick a date or range and apply the routine. |
-| **Goals** | Create, edit, delete goals. |
+| **Goals** | Goals with their progress and checklist counts; create goals. One goal: its progress, checklist, and **Edit** (FR-8.4). |
 | **Statistics** | Today's progress, goal cards, cards for labels without a goal, daily focus chart with trend, time by label (7 days, 30 days, all time). |
 | **Label** | One label: its goal card, today / yesterday / this week / last week / 7-day average, and daily history with trend (FR-9.10). |
 | **Sign in** | Shown until the user signs in. App name and a **Sign in with Google** button. |
@@ -701,6 +703,7 @@ The app sends the token as a Bearer header, not a cookie. This works across orig
 | Expected pace | Based on scheduled hours for the label, with a calendar-day fallback when nothing is scheduled (FR-9, FR-9.4). |
 | Timer across midnight | Credited in full to the day the session started (FR-5.12). |
 | Backup and moving data between devices | Cloud sync replaces the planned JSON export/import (FR-11). |
+| Goal checklists | An item points straight at its goal, with no list record between them, so two offline devices can't create two lists for one goal, and older app versions don't show checklists in the Todo tab (FR-8.4). |
 | Description format | Stored as HTML. It is only ever shown by loading it into the editor, which drops anything outside its own formatting (scripts, styles, event handlers), so a stored description can't run code (FR-12.6). |
 | Backend | Cloudflare Workers with D1 (SQLite), one database with a `user_id` on every row (6.11). |
 | Sign-in | Google only. The app cannot be used without an account (FR-10.1). |

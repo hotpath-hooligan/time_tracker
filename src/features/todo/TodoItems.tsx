@@ -8,8 +8,9 @@ import { NoteIcon } from '../../ui/icons';
 import { Modal } from '../../ui/Modal';
 
 interface Props {
+  /** A todo list's id, or a goal's id for its checklist (FR-8.4). */
   listId: string;
-  /** The list's own path. An item opens at `${path}/${item.id}`. */
+  /** The list's or goal's own path. An item opens at `${path}/${item.id}`. */
   path: string;
   empty: string;
 }
