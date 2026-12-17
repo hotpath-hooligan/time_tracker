@@ -46,7 +46,6 @@ export function DayView({ tasks, totals, labels, isToday, timedTaskId, onTaskCli
       )}
       <Timeline
         blocks={tasks}
-        nowMin={isToday ? nowMin : undefined}
         renderBlock={(t) => {
           const label = labels.byId.get(t.labelId);
           const now = isToday && nowMin >= t.startMin && nowMin < t.endMin;

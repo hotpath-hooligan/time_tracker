@@ -67,40 +67,28 @@ export function TaskRow({ startMin, endMin, label, onClick, onLongPress, highlig
 }
 
 /**
- * Time blocks in time order, with the free time between them and, given `nowMin`, a line at the
- * current time. `renderBlock` draws each block, usually as a keyed TaskRow.
+ * Time blocks in time order, with the free time between them. `renderBlock` draws each block,
+ * usually as a keyed TaskRow.
  */
 export function Timeline<T extends { startMin: number; endMin: number }>({
   blocks,
-  nowMin,
   renderBlock,
 }: {
   blocks: T[];
-  nowMin?: number;
   renderBlock: (block: T) => ReactNode;
 }) {
   return (
     <ul className="timeline">
-      {timeline(blocks, nowMin).map((item) => {
-        if (item.kind === 'block') return renderBlock(item.block);
-        if (item.kind === 'gap') {
-          return (
-            <li key={`gap-${item.endMin}`} className="gap-row">
-              <span className="block-time" aria-hidden />
-              <span className="gap-text">{formatDuration(item.endMin - item.startMin)} free</span>
-            </li>
-          );
-        }
-        return (
-          <li key="now" className="now-row">
-            <span className="block-time">
-              <span className="sr-only">Now, </span>
-              {formatHHmm(item.min)}
-            </span>
-            <span className="now-line" aria-hidden />
+      {timeline(blocks).map((item) =>
+        item.kind === 'block' ? (
+          renderBlock(item.block)
+        ) : (
+          <li key={`gap-${item.endMin}`} className="gap-row">
+            <span className="block-time" aria-hidden />
+            <span className="gap-text">{formatDuration(item.endMin - item.startMin)} free</span>
           </li>
-        );
-      })}
+        ),
+      )}
     </ul>
   );
 }

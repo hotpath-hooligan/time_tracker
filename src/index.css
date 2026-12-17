@@ -1026,8 +1026,7 @@ a.task-button {
 }
 
 .block-row,
-.gap-row,
-.now-row {
+.gap-row {
   display: flex;
   gap: 10px;
 }
@@ -1212,35 +1211,6 @@ button.block-play:hover:not(:disabled) {
   content: '';
   flex: 1;
   border-top: 1px dashed var(--border);
-}
-
-/* The current time, between blocks. */
-.now-row {
-  align-items: center;
-}
-
-.now-row .block-time {
-  padding-top: 0;
-  color: var(--accent);
-}
-
-.now-line {
-  position: relative;
-  flex: 1;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--accent);
-}
-
-.now-line::before {
-  content: '';
-  position: absolute;
-  top: -4px;
-  left: -5px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--accent);
 }
 
 /* "+ Add task" at the end of a timeline, in line with the cards. */
