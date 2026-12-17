@@ -56,7 +56,7 @@ describe('computeGoalStats', () => {
   it('falls back to calendar days when nothing is scheduled (FR-9.4)', () => {
     const s = computeGoalStats(goal, [], [], '2026-12-05', END);
     expect(s.nothingScheduled).toBe(true);
-    expect(s.expectedMin).toBe(300); // 5 of 10 days
+    expect(s.expectedMin).toBe(240); // 4 full days of 10
     expect(s.shortfallMin).toBe(600);
   });
 
@@ -89,9 +89,18 @@ describe('computeGoalStats', () => {
     expect(over.todayRemainingMin).toBe(0);
   });
 
-  it('spreads the calendar fallback through today by the time of day (FR-9.4)', () => {
-    // 10-day goal, nothing scheduled. Noon on 5 Dec: 4.5 days of 10 have passed.
-    expect(computeGoalStats(goal, [], [], '2026-12-05', 12 * 60).expectedMin).toBe(270);
+  it('leaves today out of the calendar fallback until it is over (FR-9.4)', () => {
+    // 10-day goal, nothing scheduled. All of the first day: nothing expected yet, so no false "behind".
+    for (const nowMin of [0, 164, 12 * 60, END - 1]) {
+      expect(computeGoalStats(goal, [], [], '2026-12-01', nowMin).aheadBehindMin).toBe(0);
+    }
+    // From the next day, the first day's share is expected.
+    expect(computeGoalStats(goal, [], [], '2026-12-02', 0).aheadBehindMin).toBe(-60);
+    // Time focused today counts as ahead.
+    expect(computeGoalStats(goal, [], [session('2026-12-01', 30)], '2026-12-01', 12 * 60).aheadBehindMin).toBe(30);
+    // The last day's share is expected only after the end.
+    expect(computeGoalStats(goal, [], [], '2026-12-10', 12 * 60).expectedMin).toBe(540);
+    expect(computeGoalStats(goal, [], [], '2026-12-11', 0).expectedMin).toBe(600);
   });
 
   describe('extra time a day to close a shortfall (FR-9.3)', () => {

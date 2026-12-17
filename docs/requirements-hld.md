@@ -139,7 +139,7 @@ Example: goal 10h, 1 to 10 Dec. French is scheduled 2h on 6 of those days (12h t
 
 Rules for "expected by today":
 
-- FR-9.4 If **scheduled total is 0** (nothing planned for this label in the range), expected falls back to an even spread over calendar days: `target × days elapsed / total days`, with today counted by the time of day. The goal card shows "Nothing scheduled for this goal" so the user knows the plan is missing.
+- FR-9.4 If **scheduled total is 0** (nothing planned for this label in the range), expected falls back to an even spread over calendar days: `target × days elapsed / total days`. Only full days count as elapsed: today isn't expected until it is over, so a new goal never says "behind" on its first day. The goal card shows "Nothing scheduled for this goal" so the user knows the plan is missing.
 - FR-9.5 A task of today counts toward "scheduled to date" only once its end time has passed. Before then it isn't expected yet, so the card never says "behind" for a block that is still to come. If the user skips the block, they are behind from its end time.
 - FR-9.6 The value is recalculated whenever the routine is applied, a day is edited, a focus session is saved, and as the time of day passes the end of a task. Adding or removing scheduled time changes the expected value for the whole goal.
 
@@ -498,7 +498,7 @@ todayRemaining   = max(0, scheduledToday - doneToday)
 
 expected = scheduledTotal > 0
   ? targetMin * scheduledToDate / scheduledTotal
-  : targetMin * clamp(daysElapsed, 0, totalDays) / totalDays   // fallback, FR-9.4
+  : targetMin * clamp(daysElapsed, 0, totalDays) / totalDays   // fallback, FR-9.4: full days before today
 
 aheadBehind = done - expected
 projected   = done + todayRemaining + plannedRemaining

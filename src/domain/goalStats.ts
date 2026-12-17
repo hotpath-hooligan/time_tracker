@@ -1,5 +1,4 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns';
-import { MINUTES_PER_DAY } from './time';
 import type { DayTask, FocusSession, Goal, ISODate } from './types';
 
 export interface GoalStats {
@@ -59,7 +58,7 @@ export function computeGoalStats(
 
   const nothingScheduled = scheduledTotalMin === 0;
   const expectedMin = nothingScheduled
-    ? goal.targetMin * calendarFraction(goal, today, nowMin)
+    ? goal.targetMin * calendarFraction(goal, today)
     : (goal.targetMin * scheduledToDateMin) / scheduledTotalMin;
 
   // Projection: today's block may still be in progress, so its unfinished part counts toward the plan.
@@ -96,11 +95,11 @@ export function computeGoalStats(
   };
 }
 
-/** Share of the goal's range that has passed by now, counting today by the time of day. 0..1. */
-function calendarFraction(goal: Goal, today: ISODate, nowMin: number): number {
+/** Share of the goal's range that has passed, in full days: today counts only once it is over (FR-9.4). 0..1. */
+function calendarFraction(goal: Goal, today: ISODate): number {
   const start = parseISO(goal.startDate);
   const totalDays = differenceInCalendarDays(parseISO(goal.endDate), start) + 1;
-  const elapsed = differenceInCalendarDays(parseISO(today), start) + nowMin / MINUTES_PER_DAY;
+  const elapsed = differenceInCalendarDays(parseISO(today), start);
   return Math.min(Math.max(elapsed, 0), totalDays) / totalDays;
 }
 
