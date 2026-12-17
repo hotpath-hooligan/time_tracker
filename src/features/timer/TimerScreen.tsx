@@ -1,13 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState, type CSSProperties } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { timer } from '../../app/timerService';
 import { repos } from '../../db/repositories';
 import { slotEndAt, slotLeftSec } from '../../domain/timer';
 import { formatDuration, formatHHmm } from '../../domain/time';
-import { isTaskTracked, type DayTask } from '../../domain/types';
+import { isTracked, type DayTask } from '../../domain/types';
 import { getTimerAlerts, isNative } from '../../platform';
 import { errorMessage, useLabels } from '../../ui/common';
+import { ChevronDownIcon, PauseIcon, PlayIcon, SelectorIcon } from '../../ui/icons';
 import { Modal } from '../../ui/Modal';
 import { SessionNote } from '../../ui/SessionNote';
 import { TimeLog } from '../../ui/TimeLog';
@@ -25,6 +26,10 @@ function defaultTask(tasks: DayTask[], nowMin: number): DayTask | undefined {
 const DIAL_R = 45;
 const DIAL_LEN = 2 * Math.PI * DIAL_R;
 
+/**
+ * Focus mode: the timer fills the screen, with no tab bar. The ⌄ button goes back to where it was
+ * opened from; the timer bar there carries on showing it.
+ */
 export function TimerScreen() {
   const today = useToday();
   // Redraws as time passes, so Start goes away when the selected task's slot ends (FR-5.13).
@@ -32,6 +37,8 @@ export function TimerScreen() {
   const nowDate = new Date(now);
   const nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const view = useActiveTimer();
   const labels = useLabels();
   const allTasks = useLiveQuery(() => repos.days.listTasks(today), [today]);
@@ -54,10 +61,21 @@ export function TimerScreen() {
   const [error, setError] = useState<string | null>(null);
   const [showLog, setShowLog] = useState(false);
 
+  // Back to the screen the timer was opened from, or Today if it was opened directly.
+  const close = () => (location.key === 'default' ? navigate('/today') : navigate(-1));
+  const closeButton = (
+    <button type="button" className="icon-button ghost" onClick={close} aria-label="Close timer" title="Close">
+      <ChevronDownIcon />
+    </button>
+  );
+  // The start button on Today sends { start: true }, to start focus as soon as this screen is ready.
+  const startRequested = (location.state as { start?: boolean } | null)?.start === true;
+  const clearStartRequest = () => navigate({ search: location.search }, { replace: true, state: null });
+
   if (!view || !labels || !allTasks || !totals || activeTask === undefined || !settings) return null;
 
-  // FR-2.6, FR-2.7: untracked tasks (lunch, commute) can't be timed.
-  const tasks = allTasks.filter((x) => isTaskTracked(x, labels.byId.get(x.labelId)));
+  // FR-2.6: untracked tasks (lunch, commute) can't be timed.
+  const tasks = allTasks.filter((x) => isTracked(x));
 
   const t = view.timer;
   // FR-5.4: selected task = ?task param, else the active timer's task, else the task scheduled now.
@@ -70,11 +88,14 @@ export function TimerScreen() {
 
   if (!selected) {
     return (
-      <section>
-        <h1>Timer</h1>
-        <p className="placeholder">
-          No tracked tasks today. <Link to="/apply">Apply your routine</Link> or <Link to="/today">add a task</Link>{' '}
-          to start a focus session.
+      <section className="timer-screen">
+        <header className="timer-header">
+          {closeButton}
+          <h1>Timer</h1>
+          <span className="timer-header-end" />
+        </header>
+        <p className="placeholder center">
+          No tracked tasks today. <Link to="/apply">Apply your routine</Link> or <Link to="/today">add a task</Link>.
         </p>
       </section>
     );
@@ -83,7 +104,12 @@ export function TimerScreen() {
   const isActiveTask = !!t && t.dayTaskId === selected.id;
   const label = labels.byId.get(selected.labelId);
   const lengthMin = selected.endMin - selected.startMin;
-  const doneMin = (totals[selected.id] ?? 0) / 60;
+  const phase = isActiveTask ? t!.phase : null;
+  const paused = isActiveTask && t!.pausedAt !== null;
+  // Counts the focus running now too, so the total moves while it runs.
+  const runningFocusMin =
+    isActiveTask && phase === 'focus' ? Math.max(0, t!.phaseLengthSec * 1000 - view.remainingMs) / 60_000 : 0;
+  const doneMin = (totals[selected.id] ?? 0) / 60 + runningFocusMin;
   // FR-5.13: the timer can't run past the end of a task's time slot.
   const leftOf = (x: DayTask) => slotLeftSec(slotEndAt(x), now);
   const leftSec = leftOf(selected);
@@ -92,6 +118,7 @@ export function TimerScreen() {
   const nextTask = slotOver
     ? (tasks.find((x) => x.startMin > selected.startMin && leftOf(x) > 0) ?? tasks.find((x) => leftOf(x) > 0))
     : undefined;
+  const canStart = (!isActiveTask || phase === 'ready') && !slotOver;
 
   const act = async (fn: () => Promise<void>) => {
     setError(null);
@@ -113,8 +140,11 @@ export function TimerScreen() {
     await act(() => timer.start(selected.id));
   }
 
-  const phase = isActiveTask ? t!.phase : null;
-  const paused = isActiveTask && t!.pausedAt !== null;
+  const resume = () => {
+    getTimerAlerts().unlockSound();
+    void act(timer.resume);
+  };
+
   const countdownMs =
     isActiveTask && phase !== 'ready' ? view.remainingMs : Math.min(settings.focusMin * 60, leftSec) * 1000;
   const waiting = !phase || phase === 'ready';
@@ -123,22 +153,40 @@ export function TimerScreen() {
   const elapsedFraction =
     isActiveTask && phase !== 'ready' ? Math.min(1, Math.max(0, 1 - view.remainingMs / (t!.phaseLengthSec * 1000))) : 0;
 
+  // One main button, always in the same place: start, pause, resume or skip the break.
+  let main: { text: string; icon?: 'play' | 'pause'; run: () => void } | null = null;
+  if (canStart) main = { text: phase === 'ready' ? 'Start next focus' : 'Start focus', icon: 'play', run: () => void start() };
+  else if (isActiveTask && paused) main = { text: 'Resume', icon: 'play', run: resume };
+  else if (isActiveTask && phase === 'focus') main = { text: 'Pause', icon: 'pause', run: () => void act(timer.pause) };
+  else if (isActiveTask && (phase === 'shortBreak' || phase === 'longBreak')) main = { text: 'Skip break', run: () => void act(timer.skipBreak) };
+
   return (
-    <section className="timer-screen">
-      <h1>Timer</h1>
+    <section className="timer-screen" style={{ '--c': label?.color ?? 'var(--accent)' } as CSSProperties}>
+      <h1 className="sr-only">Timer</h1>
+      <header className="timer-header">
+        {closeButton}
+        {/* The task, as a heading; the select over it changes the task (native picker). */}
+        <label className="task-switch">
+          <span className="dot" aria-hidden />
+          <span className="task-switch-text" aria-hidden>
+            <strong>{label?.name ?? 'Unknown label'}</strong>
+            <span>
+              {formatHHmm(selected.startMin)}–{formatHHmm(selected.endMin)}
+            </span>
+          </span>
+          <SelectorIcon />
+          <select aria-label="Task" value={selected.id} onChange={(e) => setParams({ task: e.target.value }, { replace: true })}>
+            {tasks.map((x) => (
+              <option key={x.id} value={x.id}>
+                {formatHHmm(x.startMin)}–{formatHHmm(x.endMin)} {labels.byId.get(x.labelId)?.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="timer-header-end" />
+      </header>
 
-      <label className="task-picker">
-        Task
-        <select value={selected.id} onChange={(e) => setParams({ task: e.target.value })}>
-          {tasks.map((x) => (
-            <option key={x.id} value={x.id}>
-              {formatHHmm(x.startMin)}–{formatHHmm(x.endMin)} {labels.byId.get(x.labelId)?.name}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <div className={`dial phase-${phase ?? 'idle'}`} style={{ '--c': label?.color ?? 'var(--accent)' } as CSSProperties}>
+      <div className={`dial phase-${phase ?? 'idle'}`}>
         <svg className="dial-ring" viewBox="0 0 100 100" aria-hidden>
           <circle className="dial-track" cx="50" cy="50" r={DIAL_R} />
           <circle
@@ -170,7 +218,7 @@ export function TimerScreen() {
       </p>
 
       <p className="muted center">
-        {label?.name}: {formatDuration(doneMin)} of {formatDuration(lengthMin)} focused today
+        {formatDuration(doneMin)} of {formatDuration(lengthMin)}
         {doneMin > lengthMin && ` (${Math.round((doneMin / lengthMin) * 100)}%)`} ·{' '}
         {/* FR-7.3: fix time the timer missed. */}
         <button className="link" onClick={() => setShowLog(true)}>
@@ -179,27 +227,18 @@ export function TimerScreen() {
       </p>
 
       <div className="timer-controls">
-        {(!isActiveTask || phase === 'ready') && !slotOver && (
-          <button className="primary big" onClick={start}>
-            {phase === 'ready' ? 'Start next focus' : 'Start focus'}
+        {main && (
+          <button className="primary big" onClick={main.run}>
+            {main.icon === 'play' && <PlayIcon />}
+            {main.icon === 'pause' && <PauseIcon />}
+            {main.text}
           </button>
         )}
-        {isActiveTask && phase === 'focus' && !paused && <button onClick={() => act(timer.pause)}>Pause</button>}
-        {isActiveTask && paused && (
-          <button
-            className="primary"
-            onClick={() => {
-              getTimerAlerts().unlockSound();
-              void act(timer.resume);
-            }}
-          >
-            Resume
+        {isActiveTask && (
+          <button className="ghost" onClick={() => act(timer.stop)}>
+            Stop
           </button>
         )}
-        {isActiveTask && (phase === 'shortBreak' || phase === 'longBreak') && (
-          <button onClick={() => act(timer.skipBreak)}>Skip break</button>
-        )}
-        {isActiveTask && <button onClick={() => act(timer.stop)}>Stop</button>}
       </div>
 
       {isActiveTask && phase !== 'focus' && lastSession && (
@@ -212,7 +251,7 @@ export function TimerScreen() {
         <p className="muted center">
           This task's time slot ended at {formatHHmm(selected.endMin)}.{' '}
           {nextTask ? (
-            <button className="link" onClick={() => setParams({ task: nextTask.id })}>
+            <button className="link" onClick={() => setParams({ task: nextTask.id }, { replace: true })}>
               Go to {labels.byId.get(nextTask.labelId)?.name} ({formatHHmm(nextTask.startMin)})
             </button>
           ) : (
@@ -225,16 +264,25 @@ export function TimerScreen() {
       {t && !isActiveTask && t.phase !== 'ready' && (
         <p className="muted center">
           A timer is running on another task.{' '}
-          <button className="link" onClick={() => setParams({ task: t.dayTaskId })}>
+          <button className="link" onClick={() => setParams({ task: t.dayTaskId }, { replace: true })}>
             Show it
           </button>
         </p>
       )}
 
       {error && (
-        <p className="error" role="alert">
+        <p className="error center" role="alert">
           {error}
         </p>
+      )}
+
+      {startRequested && (
+        <RunOnce
+          run={() => {
+            clearStartRequest();
+            if (canStart) void start();
+          }}
+        />
       )}
 
       {showLog && <TimeLog task={selected} label={label} today={today} onClose={() => setShowLog(false)} />}
@@ -275,4 +323,15 @@ export function TimerScreen() {
       )}
     </section>
   );
+}
+
+/** Runs `run` once, when it first renders (once even in StrictMode's double effects). */
+function RunOnce({ run }: { run: () => void }) {
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current) return;
+    done.current = true;
+    run();
+  });
+  return null;
 }

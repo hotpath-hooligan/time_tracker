@@ -6,7 +6,6 @@ import { findOverlap, formatHHmm, isValidRange, MINUTES_PER_DAY, splitAtMidnight
 import {
   DEFAULT_ROUTINE_ID,
   DEFAULT_TIMER_SETTINGS,
-  isTaskTracked,
   isTracked,
   MAX_NOTE_LENGTH,
   MAX_TODO_ITEM_BYTES,
@@ -56,7 +55,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
   const labels = {
     list: () => getDb().labels.orderBy('name').toArray(),
 
-    async create(name: string, color: string, track = true): Promise<Label> {
+    async create(name: string, color: string): Promise<Label> {
       const db = getDb();
       const trimmed = name.trim();
       if (!trimmed) throw new ValidationError('Label name is required');
@@ -65,21 +64,8 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       return db.transaction('rw', tracked(db, db.labels), async () => {
         const clash = await db.labels.get(id);
         if (clash) throw new ValidationError(`Label "${clash.name}" already exists`);
-        const [label] = await putTracked<Label>(db, 'label', [{ id, name: trimmed, color, tracked: track }]);
+        const [label] = await putTracked<Label>(db, 'label', [{ id, name: trimmed, color }]);
         return label;
-      });
-    },
-
-    /** FR-2.6. A label with goals stays tracked: its goals would silently stop counting. */
-    async setTracked(id: string, track: boolean): Promise<void> {
-      const db = getDb();
-      await db.transaction('rw', tracked(db, db.labels, db.goals), async () => {
-        const label = await db.labels.get(id);
-        if (!label) throw new ValidationError('Label not found');
-        if (!track && (await db.goals.where('labelId').equals(id).count()) > 0) {
-          throw new ValidationError(`"${label.name}" has goals. Delete them before turning off time tracking.`);
-        }
-        await putTracked<Label>(db, 'label', [{ ...label, tracked: track }]);
       });
     },
   };
@@ -160,7 +146,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
      */
     async applyRoutine(dates: ISODate[]) {
       const db = getDb();
-      await db.transaction('rw', tracked(db, db.routines, db.routineTasks, db.dayPlans, db.dayTasks, db.focusSessions, db.activeTimer), async () => {
+      await db.transaction('rw', [...dayTables(db), db.routines, db.routineTasks], async () => {
         await ensureRoutine(db);
         const template = await db.routineTasks.where('routineId').equals(DEFAULT_ROUTINE_ID).toArray();
         await removePlans(db, dates);
@@ -181,16 +167,11 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
               startMin: t.startMin,
               endMin: t.endMin,
               sourceRoutineTaskId: t.id,
-              ...(t.tracked !== undefined && { tracked: t.tracked }),
+              tracked: isTracked(t),
             })),
           ),
         );
       });
-    },
-
-    removePlans(dates: ISODate[]) {
-      const db = getDb();
-      return db.transaction('rw', dayTables(db), () => removePlans(db, dates));
     },
 
     /**
@@ -247,7 +228,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       throw new ValidationError(overlapMessage(`${name} ${formatHHmm(clash.startMin)}–${formatHHmm(clash.endMin)}`));
     }
     const existing = input.id ? await db.dayTasks.get(input.id) : undefined;
-    if (existing && existing.tracked !== false && input.tracked === false) await assertCanUntrack(db, existing.id);
+    if (existing && isTracked(existing) && !isTracked(input)) await assertCanUntrack(db, existing.id);
     const [task] = await putTracked<DayTask>(db, 'dayTask', [
       { ...input, id: input.id ?? newId(), sourceRoutineTaskId: existing?.sourceRoutineTaskId ?? null },
     ]);
@@ -259,7 +240,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     return task;
   }
 
-  /** FR-2.7: focus on an untracked task would count nowhere, so it can't have any. */
+  /** FR-2.6: focus on an untracked task would count nowhere, so it can't have any. */
   async function assertCanUntrack(db: TimeTrackerDB, dayTaskId: string) {
     if ((await db.activeTimer.get(SINGLETON_KEY))?.dayTaskId === dayTaskId) {
       throw new ValidationError('Stop the timer on this task before turning off tracking');
@@ -340,11 +321,11 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       }
       const cleanNote = checkNote(note);
       const db = getDb();
-      return db.transaction('rw', tracked(db, db.focusSessions, db.dayTasks, db.labels), async () => {
+      return db.transaction('rw', tracked(db, db.focusSessions, db.dayTasks), async () => {
         const task = await db.dayTasks.get(dayTaskId);
         if (!task) throw new ValidationError('Task not found');
         if (task.date > today) throw new ValidationError("You can't add time to a future day");
-        if (!isTaskTracked(task, await db.labels.get(task.labelId))) throw new ValidationError('Time is not tracked for this task');
+        if (!isTracked(task)) throw new ValidationError('Time is not tracked for this task');
         const now = Date.now();
         const [session] = await putTracked<FocusSession>(db, 'focusSession', [
           {
@@ -396,10 +377,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       if (!(input.targetMin > 0)) throw new ValidationError('Target must be more than 0');
       if (input.startDate > input.endDate) throw new ValidationError('Start date must be on or before end date');
       const db = getDb();
-      return db.transaction('rw', tracked(db, db.goals, db.labels), async () => {
-        if (!isTracked(await db.labels.get(input.labelId))) {
-          throw new ValidationError('Goals need a label whose time is tracked');
-        }
+      return db.transaction('rw', tracked(db, db.goals), async () => {
         const clash = (await db.goals.where('labelId').equals(input.labelId).toArray()).find(
           (g) => g.id !== input.id && g.startDate <= input.endDate && input.startDate <= g.endDate,
         );
@@ -419,10 +397,10 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       });
     },
 
-    /** Tasks turned off one by one (FR-2.7) don't count towards the goal. */
+    /** Untracked tasks (FR-2.6) don't count towards the goal. */
     listDayTasksForLabel: async (labelId: string, from: ISODate, to: ISODate) =>
       (await getDb().dayTasks.where('[labelId+date]').between([labelId, from], [labelId, to], true, true).toArray()).filter(
-        (t) => t.tracked !== false,
+        (t) => isTracked(t),
       ),
   };
 
@@ -517,8 +495,9 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
   }
 
   /** Every edit of an item's content goes through here, so none can make it too large to sync. */
-  async function putItem(db: TimeTrackerDB, item: TodoItem): Promise<TodoItem> {
-    if (new TextEncoder().encode(JSON.stringify(item)).length > MAX_TODO_ITEM_BYTES) {
+  async function putItem(db: TimeTrackerDB, item: Omit<TodoItem, 'updatedAt'> & { updatedAt?: number }): Promise<TodoItem> {
+    // Measured as it will sync, with its updatedAt (which a new item gets on saving).
+    if (new TextEncoder().encode(JSON.stringify({ updatedAt: Date.now(), ...item })).length > MAX_TODO_ITEM_BYTES) {
       throw new ValidationError('Too long to save');
     }
     const [saved] = await putTracked<TodoItem>(db, 'todoItem', [item]);
@@ -585,7 +564,8 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       });
     },
 
-    async addItem(listId: string, text: string): Promise<TodoItem> {
+    /** `description` is the editor's HTML (FR-12.6); null or '' adds the item without one. */
+    async addItem(listId: string, text: string, description: string | null = null): Promise<TodoItem> {
       const clean = checkText(text, 'the item', MAX_TODO_TEXT);
       const db = getDb();
       return db.transaction('rw', tracked(db, db.todoLists, db.goals, db.todoItems), async () => {
@@ -594,10 +574,8 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
         }
         const siblings = await db.todoItems.where('listId').equals(listId).toArray();
         const createdAt = nextStamp(siblings.map((i) => i.createdAt));
-        const [item] = await putTracked<TodoItem>(db, 'todoItem', [
-          { id: newId(), listId, text: clean, done: false, createdAt, doneAt: null },
-        ]);
-        return item;
+        const item = { id: newId(), listId, text: clean, done: false, createdAt, doneAt: null };
+        return putItem(db, description ? { ...item, description } : item);
       });
     },
 

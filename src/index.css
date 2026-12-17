@@ -287,6 +287,29 @@ button:disabled {
   background: var(--danger-soft);
 }
 
+/* Quiet buttons: icons in headers, and secondary actions such as Stop. */
+button.ghost,
+.button.ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+button.ghost:hover:not(:disabled),
+.button.ghost:hover {
+  border-color: transparent;
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+/* A small pill, such as "Today" while another day is shown. */
+button.chip {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
 .block {
   display: flex;
   width: 100%;
@@ -374,43 +397,89 @@ input[type='checkbox'] {
   margin: 0;
 }
 
-.date-nav {
-  display: flex;
-  gap: 8px;
-  margin: 4px 0 12px;
-}
-
-.date-nav input {
-  flex: 1;
-}
-
-.date-nav button {
-  width: 44px;
-  padding: 0;
-  font-size: 1.2rem;
-}
-
-/* "Today" is a word, not an arrow: let it size to its text. */
-.date-nav button.date-nav-today {
-  width: auto;
-  padding: 0 14px;
-  font-size: 1rem;
-}
-
-/* Android: the heading itself opens the date picker, so it looks like the heading, not a button. */
+/* Today: the heading opens the date picker, so it looks like the heading, not a button. */
 button.date-heading {
+  max-width: 100%;
   min-height: 0;
   gap: 4px;
   padding: 0;
   border: none;
   background: none;
   font-weight: inherit;
+  letter-spacing: inherit;
+}
+
+button.date-heading > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .date-heading .icon {
+  flex: none;
   width: 22px;
   height: 22px;
   color: var(--muted);
+}
+
+.day-header h1 {
+  min-width: 0;
+}
+
+/* A date is longer than "Today": it shrinks on narrow phones so the buttons still fit. */
+.day-header h1.date-title {
+  font-size: clamp(1.15rem, 5.4vw, 1.75rem);
+}
+
+.day-header h1.date-title .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.day-header .header-actions {
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.day-header .icon-button {
+  min-width: 34px;
+}
+
+.day-header .chip {
+  margin-right: 4px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+}
+
+/* The day's focus so far, over all its tracked tasks. */
+.day-summary {
+  margin: 0 0 14px;
+}
+
+.day-summary p {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-summary strong {
+  color: var(--fg);
+  font-size: 1.05rem;
+}
+
+.day-summary-pct {
+  margin-left: auto;
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.day-summary .progress {
+  height: 4px;
 }
 
 .row {
@@ -447,11 +516,63 @@ button.date-heading {
 }
 
 .back-link {
-  display: inline-block;
-  margin-bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 4px -6px;
   color: var(--muted);
   font-size: 0.9rem;
   text-decoration: none;
+}
+
+.back-link .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.back-link:hover {
+  color: var(--fg);
+}
+
+/* ==== Menu (⋯) ==== */
+.menu {
+  position: relative;
+  flex: none;
+}
+
+.menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 25;
+  display: grid;
+  min-width: 160px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: pop 0.12s ease-out;
+}
+
+.menu-list button {
+  justify-content: flex-start;
+  min-height: 40px;
+  padding: 0 12px;
+  border: none;
+  background: none;
+  font-weight: 500;
+}
+
+.menu-list button:hover:not(:disabled),
+.menu-list button:focus-visible {
+  background: var(--surface-2);
+}
+
+.menu-list button.danger:hover:not(:disabled),
+.menu-list button.danger:focus-visible {
+  background: var(--danger-soft);
 }
 
 /* ==== Todo lists (FR-12) ==== */
@@ -768,6 +889,34 @@ html:has(.editor-toolbar.docked) {
   pointer-events: none;
 }
 
+/* The description of an item being added, in a box like a text field under it (FR-12.6). */
+.todo-draft {
+  margin-bottom: 12px;
+}
+
+.todo-draft .rich-text {
+  min-height: 4.5em;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.todo-draft .rich-text > :last-child {
+  margin-bottom: 0;
+}
+
+.todo-draft .rich-text:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Under the box while typing, unless a touch keyboard has it. */
+.description.compact .editor-toolbar:not(.docked) {
+  position: static;
+  margin: 6px 0 0;
+}
+
 /* ==== Task list ==== */
 a.task-button {
   color: inherit;
@@ -795,13 +944,6 @@ a.task-button {
   box-shadow: var(--shadow);
   font-weight: 400;
   text-align: left;
-}
-
-/* Hold to edit: no text selection or callout menu under the finger. */
-.task-button {
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 /* Today's days (useDayPager): the day shown, with the day before and after either side of it on
@@ -874,11 +1016,250 @@ a.task-button {
   }
 }
 
-.task-row.now .task-button {
-  border-color: var(--c, var(--accent));
+/* ==== Timeline: time blocks on Today and Routine ==== */
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.block-row,
+.gap-row,
+.now-row {
+  display: flex;
+  gap: 10px;
+}
+
+/* Start and end times, in a column left of each block. */
+.block-time {
+  flex: none;
+  width: 44px;
+  padding-top: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.block-time > span {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.block-card {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition:
+    transform 0.1s,
+    border-color 0.15s;
+}
+
+/* The label's color, as a stripe inside the card's left edge. */
+.block-card::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 10px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--c);
+}
+
+.block-button {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  justify-content: stretch;
+  justify-items: stretch;
+  align-content: center;
+  min-height: 56px;
+  padding: 9px 14px 9px 24px;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  font-weight: 400;
+  text-align: left;
+  /* Hold to edit: no text selection or callout menu under the finger. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The whole card reacts, not just the text inside it. */
+button.block-button:active:not(:disabled) {
+  transform: none;
+}
+
+.block-card:has(button.block-button:active) {
+  transform: scale(0.99);
+}
+
+.block-card:has(button.block-button:hover) {
+  border-color: color-mix(in srgb, var(--muted) 50%, var(--border));
+}
+
+.block-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.block-label {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.block-sub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.block-sub > span:not(.progress) {
+  flex: none;
+}
+
+.block-sub .progress {
+  flex: 1;
+  min-width: 40px;
+  max-width: 220px;
+  height: 5px;
+  margin: 0;
+}
+
+/* The task scheduled now: outlined in its color. */
+.block-row.now .block-card {
+  border-color: var(--c);
   box-shadow:
-    0 0 0 1px var(--c, var(--accent)),
+    0 0 0 1px var(--c),
     var(--shadow);
+}
+
+.block-row.now .block-time {
+  color: color-mix(in srgb, var(--c) 60%, var(--fg));
+}
+
+/* Untracked (lunch, commute): there, but faded and only outlined. */
+.block-row.dimmed {
+  opacity: 0.6;
+}
+
+.block-row.dimmed .block-card {
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Start focus on the task scheduled now: the main thing to do on Today. */
+button.block-play {
+  flex: none;
+  width: 40px;
+  min-height: 40px;
+  margin-right: 10px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c) 82%, #000);
+  color: #fff;
+}
+
+button.block-play:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--c) 68%, #000);
+}
+
+.block-play .icon {
+  width: 20px;
+  height: 20px;
+  margin-left: 2px; /* a triangle looks centered a little right of center */
+}
+
+/* Free time between two blocks. */
+.gap-text {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 4px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.gap-text::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--border);
+}
+
+/* The current time, between blocks. */
+.now-row {
+  align-items: center;
+}
+
+.now-row .block-time {
+  padding-top: 0;
+  color: var(--accent);
+}
+
+.now-line {
+  position: relative;
+  flex: 1;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.now-line::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* "+ Add task" at the end of a timeline, in line with the cards. */
+.add-row {
+  display: flex;
+  width: calc(100% - 54px);
+  margin: 8px 0 0 54px;
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+
+.add-row:hover:not(:disabled) {
+  color: var(--fg);
+}
+
+.add-row .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .swatch {
@@ -905,7 +1286,8 @@ a.task-button {
   padding: 1px 8px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--c, var(--accent)) 18%, transparent);
-  color: var(--c, var(--accent));
+  /* Label colors are too light (or, in dark mode, too dark) for small text: mix in the text color. */
+  color: color-mix(in srgb, var(--c, var(--accent)) 60%, var(--fg));
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -936,16 +1318,6 @@ a.task-button {
   transition: width 0.4s ease;
 }
 
-.task-row.dimmed {
-  opacity: 0.6;
-}
-
-.task-row.dimmed .task-button {
-  background: transparent;
-  border-style: dashed;
-  box-shadow: none;
-}
-
 /* ==== Forms and modal ==== */
 .form {
   display: grid;
@@ -967,8 +1339,7 @@ a.task-button {
   font-weight: 400;
 }
 
-.form label.checkbox,
-.label-list label {
+.form label.checkbox {
   grid-template-columns: auto 1fr;
   align-items: center;
   column-gap: 10px;
@@ -981,8 +1352,7 @@ a.task-button {
 }
 
 /* A form or list directly in a screen sits on a raised panel, like a settings group. */
-section > .form,
-section > .label-list {
+section > .form {
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -992,6 +1362,110 @@ section > .label-list {
 
 .form p {
   margin: 0;
+}
+
+/* A setting on the left, its − value + control on the right. */
+.stepper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.form .stepper-row label {
+  display: block;
+  color: var(--fg);
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+.stepper {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stepper button {
+  width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.stepper input {
+  width: 3.2em;
+  min-height: 38px;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+}
+
+.stepper input::-webkit-inner-spin-button,
+.stepper input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.stepper-unit {
+  margin-right: 4px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* A setting with an on/off switch on the right, and a note under both. */
+.form label.switch-row {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  color: var(--fg);
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+.form label.switch-row .small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+
+input[type='checkbox'].switch {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  appearance: none;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+input[type='checkbox'].switch::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform 0.15s;
+}
+
+input[type='checkbox'].switch:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+input[type='checkbox'].switch:checked::before {
+  transform: translateX(18px);
 }
 
 .modal {
@@ -1021,6 +1495,29 @@ section > .label-list {
   }
 }
 
+/* On a phone a dialog is a sheet at the bottom, in reach of the thumb, and above the keyboard. */
+@media (max-width: 599px) {
+  .modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(90dvh - var(--kb, 0px));
+    margin: auto 0 var(--kb, 0px);
+    padding-bottom: calc(22px + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .modal[open] {
+    animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
 .warning {
   margin: 0;
   padding: 8px 12px;
@@ -1030,18 +1527,90 @@ section > .label-list {
   font-size: 0.88rem;
 }
 
-/* ==== Timer ==== */
-.timer-screen .task-picker {
-  display: grid;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 500;
+/* ==== Timer: a focus mode, with no tab bar ==== */
+.screen:has(.timer-screen) {
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
 }
 
-.timer-screen .task-picker select {
-  color: var(--fg);
-  font-size: 1rem;
+.timer-header {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 8px;
+}
+
+.timer-header h1 {
+  margin: 0;
+  font-size: 1.15rem;
+  text-align: center;
+}
+
+/* The task, as the screen's title. A see-through select over it picks another task. */
+.task-switch {
+  position: relative;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.task-switch:hover {
+  background: var(--surface-2);
+}
+
+.task-switch:has(select:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.task-switch .dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.task-switch-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.task-switch-text strong {
+  overflow: hidden;
+  font-size: 1.05rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-switch-text span {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.task-switch > .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+.task-switch select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .dial {
@@ -1096,7 +1665,7 @@ section > .label-list {
 }
 
 .dial .phase:first-of-type {
-  color: var(--c);
+  color: color-mix(in srgb, var(--c) 60%, var(--fg));
   font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -1116,12 +1685,23 @@ section > .label-list {
   line-height: 1.1;
 }
 
+/* One main button that stays put, and Stop under it. The same height either way, so nothing jumps. */
 .timer-controls {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin: 16px 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  min-height: 108px;
+  margin: 20px 0 8px;
+}
+
+.timer-controls .big {
+  min-width: 220px;
+}
+
+.big .icon {
+  width: 22px;
+  height: 22px;
 }
 
 .timer-bar {
@@ -1129,19 +1709,55 @@ section > .label-list {
   inset: auto 10px calc(var(--tab-height) + 10px + env(safe-area-inset-bottom)) 10px;
   z-index: 15;
   display: flex;
+  align-items: center;
+  max-width: 700px;
+  margin: 0 auto;
+  padding-right: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+/* The label's color, as a stripe inside the left edge, like a task's card. */
+.timer-bar::before {
+  content: '';
+  flex: none;
+  align-self: stretch;
+  width: 4px;
+  margin: 10px 0 10px 10px;
+  border-radius: 2px;
+  background: var(--c, var(--accent));
+}
+
+.timer-bar-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  max-width: 700px;
-  margin: 0 auto;
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--c, var(--accent));
-  border-radius: var(--radius);
-  background: var(--surface);
+  padding: 12px 10px 12px 12px;
   color: inherit;
   text-decoration: none;
-  box-shadow: var(--shadow-lg);
+}
+
+.timer-bar-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* How far the phase has run, along the bottom edge. */
+.timer-bar-progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--c, var(--accent));
+  transition: width 1s linear;
 }
 
 .countdown-small {
@@ -1174,14 +1790,26 @@ section > .label-list {
 }
 
 .card {
+  position: relative;
   display: grid;
   gap: 8px;
-  padding: 16px;
+  padding: 16px 16px 16px 28px;
   border: 1px solid var(--border);
-  border-left: 4px solid var(--accent);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
+}
+
+/* The label's color, as a stripe inside the left edge. */
+.card::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: 12px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--c, var(--accent));
 }
 
 .card p {
@@ -1207,9 +1835,7 @@ section > .label-list {
 }
 
 .card-link:hover {
-  border-top-color: color-mix(in srgb, var(--muted) 50%, var(--border));
-  border-right-color: color-mix(in srgb, var(--muted) 50%, var(--border));
-  border-bottom-color: color-mix(in srgb, var(--muted) 50%, var(--border));
+  border-color: color-mix(in srgb, var(--muted) 50%, var(--border));
 }
 
 .card-link:active {
@@ -1233,9 +1859,17 @@ section > .label-list {
   box-shadow: var(--shadow);
 }
 
+/* A raised panel around a table or list. */
+.panel {
+  padding: 4px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
 .totals {
   width: 100%;
-  margin-top: 12px;
   border-collapse: collapse;
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
@@ -1253,7 +1887,7 @@ section > .label-list {
   text-align: left;
 }
 
-.totals th {
+.totals thead th {
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
@@ -1261,9 +1895,42 @@ section > .label-list {
   text-transform: uppercase;
 }
 
-.totals tfoot td {
+/* A label's figures, then its bar under them. */
+.totals tbody tr:not(.totals-bar) td {
+  padding-bottom: 4px;
+  border-bottom: none;
+}
+
+.totals .totals-bar td {
+  padding: 0 4px 12px;
+}
+
+.totals tfoot :is(th, td) {
   border-bottom: none;
   font-weight: 700;
+}
+
+/* Focused, over a track as long as what was scheduled. Past 100% it runs beyond the track. */
+.bullet {
+  position: relative;
+  display: block;
+  height: 6px;
+}
+
+.bullet > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 999px;
+}
+
+.bullet-scheduled {
+  background: var(--surface-2);
+}
+
+.bullet-focused {
+  background: var(--c);
 }
 
 .totals a {
@@ -1293,13 +1960,13 @@ section > .label-list {
 
 .figures {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
   margin: 16px 0;
 }
 
 .figures div {
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -1316,7 +1983,8 @@ section > .label-list {
 
 .figures dd {
   margin: 4px 0 0;
-  font-size: 1.3rem;
+  font-size: 1.2rem;
+  white-space: nowrap;
   font-weight: 700;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
@@ -1331,20 +1999,14 @@ h1 .dot {
   vertical-align: middle;
 }
 
-/* ==== Lists in settings and the time log ==== */
-.session-list,
-.label-list {
+/* ==== Lists in the time log ==== */
+.session-list {
   list-style: none;
   margin: 0 0 12px;
   padding: 0;
 }
 
-section > .label-list {
-  padding: 4px 16px;
-}
-
-.session-list li,
-.label-list li {
+.session-list li {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1381,23 +2043,8 @@ section > .label-list {
   margin: 0;
 }
 
-.session-list li:last-child,
-.label-list li:last-child {
+.session-list li:last-child {
   border-bottom: none;
-}
-
-.label-list label {
-  display: grid;
-  font-size: 0.9rem;
-}
-
-.label-list .swatch {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  margin-right: 10px;
-  border-radius: 50%;
-  vertical-align: middle;
 }
 
 /* ==== Sign in (HLD 6.8). No tab bar on this screen. ==== */

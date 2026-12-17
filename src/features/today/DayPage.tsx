@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import type { DayTask, ISODate } from '../../domain/types';
 import type { Labels } from '../../ui/common';
+import { PlusIcon } from '../../ui/icons';
 import { DayView } from './DayView';
 
 export type PageRole = 'prev' | 'cur' | 'next';
@@ -16,13 +17,31 @@ interface Props {
   routineCount: number | undefined;
   /** After a jump to a day further away, it fades in from this side once it has loaded. */
   enter?: 'next' | 'prev';
+  /** The task the timer is running on, if any. */
+  timedTaskId?: string;
+  /** Show "Hold a task to edit it" under the tasks, until the user has done it once. */
+  editHint: boolean;
   onTaskClick?: (task: DayTask) => void;
   onTaskLongPress: (task: DayTask) => void;
+  onStart?: (task: DayTask) => void;
   onAddTask: () => void;
 }
 
 /** One day on Today: its tasks, or a prompt to plan it. Nothing shows until it has loaded. */
-export function DayPage({ date, role, isToday, labels, routineCount, enter, onTaskClick, onTaskLongPress, onAddTask }: Props) {
+export function DayPage({
+  date,
+  role,
+  isToday,
+  labels,
+  routineCount,
+  enter,
+  timedTaskId,
+  editHint,
+  onTaskClick,
+  onTaskLongPress,
+  onStart,
+  onAddTask,
+}: Props) {
   const tasks = useLiveQuery(() => repos.days.listTasks(date), [date]);
   const totals = useLiveQuery(() => repos.focus.totalsForDate(date), [date]);
   if (!tasks || !totals) return null;
@@ -38,8 +57,10 @@ export function DayPage({ date, role, isToday, labels, routineCount, enter, onTa
         totals={totals}
         labels={labels}
         isToday={isToday}
+        timedTaskId={timedTaskId}
         onTaskClick={onTaskClick}
         onTaskLongPress={onTaskLongPress}
+        onStart={onStart}
       />
 
       {/* FR-4.1: a day can be planned by hand; the routine is optional. */}
@@ -63,13 +84,11 @@ export function DayPage({ date, role, isToday, labels, routineCount, enter, onTa
         </div>
       ) : (
         <>
-          <p className="muted small center">
-            {isToday ? 'Tap a task to time it. ' : onTaskClick ? 'Tap a task to fix its time. ' : ''}Hold a task to edit
-            it. Swipe to change day.
-          </p>
-          <div className="actions">
-            <button onClick={onAddTask}>Add task</button>
-          </div>
+          <button type="button" className="add-row" onClick={onAddTask}>
+            <PlusIcon />
+            Add task
+          </button>
+          {editHint && <p className="muted small center">Hold a task to edit it.</p>}
         </>
       )}
     </div>

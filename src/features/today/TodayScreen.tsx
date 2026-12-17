@@ -5,9 +5,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { toISODate } from '../../domain/time';
 import type { DayTask, ISODate } from '../../domain/types';
-import { isNative } from '../../platform';
+import { getTimerAlerts } from '../../platform';
 import { useLabels } from '../../ui/common';
-import { ChevronDownIcon, SettingsIcon } from '../../ui/icons';
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, SettingsIcon } from '../../ui/icons';
 import { TimeLog } from '../../ui/TimeLog';
 import { useToday } from '../../ui/useToday';
 import { DayPage, type PageRole } from './DayPage';
@@ -15,6 +15,9 @@ import { DayTaskEditor } from './DayTaskEditor';
 import { PAGE_GAP_PX, useDayPager } from './useDayPager';
 
 const dayAfter = (date: ISODate, days: number) => toISODate(addDays(parseISO(date), days));
+
+/** Set once the user has held a task to edit it, so the hint can go. */
+const EDIT_HINT_KEY = 'editHintSeen';
 
 export function TodayScreen() {
   const navigate = useNavigate();
@@ -39,6 +42,26 @@ export function TodayScreen() {
   };
 
   const routineCount = useLiveQuery(async () => (await repos.routine.listTasks()).length, []);
+  // The task a focus or break is running on: its row needs no start button.
+  const timedTaskId = useLiveQuery(async () => {
+    const t = await repos.activeTimer.get();
+    return t && t.phase !== 'ready' ? t.dayTaskId : undefined;
+  }, []);
+  const [editHint, setEditHint] = useState(() => !localStorage.getItem(EDIT_HINT_KEY));
+  const editTaskHeld = (task: DayTask) => {
+    if (editHint) {
+      localStorage.setItem(EDIT_HINT_KEY, '1');
+      setEditHint(false);
+    }
+    setEditing({ task });
+  };
+  // The start button on the task scheduled now: straight into focus on the Timer screen.
+  const startNow = (task: DayTask) => {
+    // Browsers play sound, and some ask for notifications, only from a tap: do both in this one (FR-6.3, FR-6.4).
+    getTimerAlerts().unlockSound();
+    void getTimerAlerts().requestPermission();
+    navigate(`/timer?task=${task.id}`, { state: { start: true } });
+  };
 
   const show = (next: ISODate) => setParams(next === today ? {} : { date: next });
   const pager = useDayPager({
@@ -58,7 +81,7 @@ export function TodayScreen() {
     show(next);
   };
 
-  // The Android app swipes between days, so it has no date bar: the heading opens the date picker.
+  // The heading opens the date picker; the arrows (or a swipe) go a day at a time.
   const pickerRef = useRef<HTMLInputElement>(null);
   const openPicker = () => {
     const input = pickerRef.current;
@@ -78,52 +101,39 @@ export function TodayScreen() {
 
   return (
     <section>
-      <header className="screen-header">
-        {isNative ? (
-          <>
-            <h1>
-              <button className="date-heading" onClick={openPicker} aria-label={`${heading}, choose a day`}>
-                {heading}
-                <ChevronDownIcon />
-              </button>
-            </h1>
-            <input
-              ref={pickerRef}
-              className="sr-only"
-              type="date"
-              tabIndex={-1}
-              aria-hidden
-              value={date}
-              onChange={(e) => pickDate(e.target.value)}
-            />
-          </>
-        ) : (
-          <h1>{heading}</h1>
-        )}
+      <header className="screen-header day-header">
+        <h1 className={isToday ? undefined : 'date-title'}>
+          <button className="date-heading" onClick={openPicker} aria-label={`${heading}, choose a day`}>
+            <span>{heading}</span>
+            <ChevronDownIcon />
+          </button>
+        </h1>
+        <input
+          ref={pickerRef}
+          className="sr-only"
+          type="date"
+          tabIndex={-1}
+          aria-hidden
+          value={date}
+          onChange={(e) => pickDate(e.target.value)}
+        />
         <div className="header-actions">
-          {isNative && !isToday && <button onClick={() => goTo(today)}>Today</button>}
-          <Link className="button icon-button" to="/settings" aria-label="Settings" title="Settings">
+          {!isToday && (
+            <button className="chip" onClick={() => goTo(today)}>
+              Today
+            </button>
+          )}
+          <button className="icon-button ghost" onClick={() => pager.slide(-1)} aria-label="Previous day" title="Previous day">
+            <ChevronLeftIcon />
+          </button>
+          <button className="icon-button ghost" onClick={() => pager.slide(1)} aria-label="Next day" title="Next day">
+            <ChevronRightIcon />
+          </button>
+          <Link className="button icon-button ghost" to="/settings" aria-label="Settings" title="Settings">
             <SettingsIcon />
           </Link>
         </div>
       </header>
-
-      {!isNative && (
-        <nav className="date-nav" aria-label="Change date">
-          <button onClick={() => pager.slide(-1)} aria-label="Previous day">
-            ‹
-          </button>
-          <input type="date" value={date} onChange={(e) => pickDate(e.target.value)} />
-          <button onClick={() => pager.slide(1)} aria-label="Next day">
-            ›
-          </button>
-          {!isToday && (
-            <button className="date-nav-today" onClick={() => goTo(today)}>
-              Today
-            </button>
-          )}
-        </nav>
-      )}
 
       <div className="day-pager" ref={pager.pagerRef} style={{ '--page-gap': `${PAGE_GAP_PX}px` } as CSSProperties}>
         <div className="day-track" ref={pager.trackRef}>
@@ -138,10 +148,13 @@ export function TodayScreen() {
                 labels={labels}
                 routineCount={routineCount}
                 enter={role === 'cur' && jump?.date === day ? jump.from : undefined}
+                timedTaskId={timedTaskId}
+                editHint={editHint && role === 'cur'}
                 // FR-5.3: today's tasks open the timer. FR-7.3: past days open the time log to fix missed time.
                 onTaskClick={day === today ? (t) => navigate(`/timer?task=${t.id}`) : day < today ? setLogFor : undefined}
-                // FR-4.3: hold any task to edit it.
-                onTaskLongPress={(task) => setEditing({ task })}
+                // FR-4.1: hold any task to edit it.
+                onTaskLongPress={editTaskHeld}
+                onStart={day === today ? startNow : undefined}
                 onAddTask={() => setEditing({})}
               />
             ))}

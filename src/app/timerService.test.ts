@@ -72,6 +72,17 @@ describe('timer cycle across stops and task switches', () => {
     expect(await repos.activeTimer.get()).toMatchObject({ focusCountInCycle: 3, nextBreakPhase: 'longBreak' });
   });
 
+  it('refuses to start a task whose slot is over, leaving the running timer alone', async () => {
+    vi.setSystemTime(at(15, 11, 50));
+    await timer.start(taskB);
+    const running = await repos.activeTimer.get();
+
+    vi.setSystemTime(at(15, 12, 5)); // task A's slot ended at 12:00; B's focus runs to 12:15
+    await expect(timer.start(taskA)).rejects.toThrow(/slot is over/);
+    expect(await repos.activeTimer.get()).toEqual(running);
+    expect(await repos.focus.listForTask(taskB)).toEqual([]);
+  });
+
   it('starts a new cycle on a new day', async () => {
     await focusAndBreak(taskA, at(15, 9));
     await timer.stop();

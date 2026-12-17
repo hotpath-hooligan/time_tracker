@@ -1,4 +1,5 @@
 import { RECORD_KINDS, type PendingChange, type RecordKind, type SyncState } from '../domain/types';
+import { moveTrackingToTasks } from '../db/moveTrackingToTasks';
 import { SINGLETON_KEY, type TimeTrackerDB } from '../db/schema';
 import { recordId, syncedTable } from '../db/tracking';
 import { MAX_PUSH, MAX_PUSH_BYTES, PULL_LIMIT, type RemoteChange, type SyncApi } from './protocol';
@@ -50,6 +51,8 @@ export async function syncOnce(db: TimeTrackerDB, api: SyncApi): Promise<SyncRes
   const result = emptyResult();
   await pushPending(db, api, result);
   await pullRemote(db, api, result);
+  // What it changes is pushed on the next run, which the new pending changes start.
+  await moveTrackingToTasks(db);
   await patchSyncState(db, { lastSyncedAt: Date.now(), lastError: null });
   return result;
 }

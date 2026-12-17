@@ -161,7 +161,7 @@ function toReady(t: ActiveTimer, at: number): ActiveTimer {
     phaseLengthSec: 0,
     pausedAt: null,
     pausedTotalMs: 0,
-    focusCountInCycle: t.phase === 'longBreak' ? 0 : t.focusCountInCycle,
+    focusCountInCycle: cycleOf(t).focusCount,
   };
 }
 

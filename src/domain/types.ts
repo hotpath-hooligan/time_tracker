@@ -13,21 +13,13 @@ export interface Label extends Synced {
   id: string; // labelIdFor(name), so two devices creating the same label agree (FR-11.6)
   name: string; // unique, case-insensitive
   color: string; // hex
-  /**
-   * FR-2.6: whether time on this label is tracked. Untracked labels (lunch, commute) get no timer
-   * and are left out of every total. Missing on labels created before the setting: use isTracked().
-   */
-  tracked?: boolean;
 }
 
-export const isTracked = (label: Pick<Label, 'tracked'> | undefined): boolean => label?.tracked !== false;
-
 /**
- * FR-2.7: a task can override its label, such as not tracking a normally tracked label today.
- * A task without its own setting follows its label.
+ * FR-2.6: whether a task's time is tracked. Untracked tasks (lunch, commute) get no timer and
+ * are left out of every total. Absent means tracked.
  */
-export const isTaskTracked = (task: Pick<DayTask, 'tracked'>, label: Pick<Label, 'tracked'> | undefined): boolean =>
-  task.tracked ?? isTracked(label);
+export const isTracked = (task: { tracked?: boolean }): boolean => task.tracked !== false;
 
 export interface Routine extends Synced {
   id: string;
@@ -40,7 +32,7 @@ export interface RoutineTask extends Synced {
   labelId: string;
   startMin: number; // 0..1439
   endMin: number; // startMin < endMin <= 1440
-  /** FR-2.7: overrides the label's tracking for this task. Absent: follow the label. */
+  /** FR-2.6: false for daily activities (lunch, commute) that aren't timed or counted. Absent: tracked. */
   tracked?: boolean;
 }
 
@@ -58,7 +50,7 @@ export interface DayTask extends Synced {
   startMin: number;
   endMin: number;
   sourceRoutineTaskId: string | null;
-  /** FR-2.7: overrides the label's tracking for this task. Absent: follow the label. */
+  /** FR-2.6: false for daily activities (lunch, commute) that aren't timed or counted. Absent: tracked. */
   tracked?: boolean;
 }
 

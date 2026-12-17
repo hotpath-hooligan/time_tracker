@@ -67,6 +67,53 @@ export const ChevronDownIcon = () => (
   </Icon>
 );
 
+/** Opens a list to choose from. */
+export const SelectorIcon = () => (
+  <Icon>
+    <path d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4" />
+  </Icon>
+);
+
+export const ChevronLeftIcon = () => (
+  <Icon>
+    <path d="m15 6-6 6 6 6" />
+  </Icon>
+);
+
+export const ChevronRightIcon = () => (
+  <Icon>
+    <path d="m9 6 6 6-6 6" />
+  </Icon>
+);
+
+export const PlayIcon = () => (
+  <Icon>
+    <path d="M8 5.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2a.8.8 0 0 0-1.2.7z" fill="currentColor" />
+  </Icon>
+);
+
+export const PauseIcon = () => (
+  <Icon>
+    <rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none" />
+    <rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none" />
+  </Icon>
+);
+
+export const PlusIcon = () => (
+  <Icon>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+
+/** Opens a menu of more actions. */
+export const MoreIcon = () => (
+  <Icon>
+    <circle cx="5.5" cy="12" r="1.6" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+    <circle cx="18.5" cy="12" r="1.6" fill="currentColor" stroke="none" />
+  </Icon>
+);
+
 export const TodoIcon = () => (
   <Icon>
     <rect x="3.5" y="4.5" width="5" height="5" rx="1.2" />

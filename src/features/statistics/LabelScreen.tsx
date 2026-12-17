@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { focusSummary, summaryStart } from '../../domain/focusHistory';
-import { isTracked } from '../../domain/types';
+import { BackLink } from '../../ui/BackLink';
 import { useLabels } from '../../ui/common';
 import { goalTiming } from '../../ui/useGoalStats';
 import { useToday } from '../../ui/useToday';
@@ -20,11 +20,7 @@ export function LabelScreen() {
 
   if (!labels || !goals || !sessions) return null;
   const label = labels.byId.get(labelId);
-  const back = (
-    <p>
-      <Link to="/statistics">‹ Statistics</Link>
-    </p>
-  );
+  const back = <BackLink to="/statistics">Statistics</BackLink>;
   if (!label) {
     return (
       <section>
@@ -44,25 +40,17 @@ export function LabelScreen() {
         {label.name}
       </h1>
 
-      {!isTracked(label) ? (
-        <p className="placeholder">
-          Time isn't tracked for this label. Turn it on in <Link to="/settings">Settings</Link>.
-        </p>
+      {goal ? (
+        <div className="cards">
+          <GoalCard goal={goal} label={label} today={today} link={false} named={false} />
+        </div>
       ) : (
-        <>
-          {goal ? (
-            <div className="cards">
-              <GoalCard goal={goal} label={label} today={today} link={false} />
-            </div>
-          ) : (
-            <p className="muted">
-              No target. <Link to="/goals">Set a goal</Link> to track pace toward a total.
-            </p>
-          )}
-          <FocusFigures summary={focusSummary(sessions, today)} />
-          <DailyFocus today={today} labelsById={labels.byId} labelId={label.id} title="History" color={label.color} />
-        </>
+        <p className="muted">
+          No target. <Link to="/goals">Set a goal</Link> to track pace toward a total.
+        </p>
       )}
+      <FocusFigures summary={focusSummary(sessions, today)} />
+      <DailyFocus today={today} labelId={label.id} title="History" color={label.color} />
     </section>
   );
 }

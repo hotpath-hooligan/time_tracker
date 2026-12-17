@@ -241,4 +241,20 @@ describe('sync engine', () => {
     // The timer itself never syncs.
     expect([...server.records.keys()].some((k) => k.startsWith('activeTimer'))).toBe(false);
   });
+
+  it('moves tracking from labels to tasks in data from a device that has not updated', async () => {
+    const remote = (kind: RemoteChange['kind'], id: string, data: Record<string, unknown>) =>
+      server.records.set(`${kind}/${id}`, { kind, id, updatedAt: 1, deleted: false, data, rev: ++server.rev });
+    remote('label', 'lbl:lunch', { id: 'lbl:lunch', name: 'lunch', color: '#000', tracked: false });
+    remote('routineTask', 'r1', { id: 'r1', routineId: 'default', labelId: 'lbl:lunch', startMin: 720, endMin: 780 });
+
+    const b = device();
+    await syncOnce(b.db, server);
+    expect((await b.db.routineTasks.get('r1'))?.tracked).toBe(false);
+    expect(await b.db.labels.get('lbl:lunch')).not.toHaveProperty('tracked');
+
+    await syncOnce(b.db, server);
+    expect(server.records.get('routineTask/r1')?.data).toMatchObject({ tracked: false });
+    expect(server.records.get('label/lbl:lunch')?.data).not.toHaveProperty('tracked');
+  });
 });

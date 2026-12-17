@@ -1,14 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState, type FormEvent } from 'react';
+import { useCallback, useId, useState } from 'react';
 import { AuthError, deleteAccount, signOut, unsyncedChanges, useAuth } from '../../auth/auth';
 import type { StoredSession } from '../../auth/session';
 import { repos } from '../../db/repositories';
 import { getTimerAlerts, isNative } from '../../platform';
 import { isSoundOn, setSoundOn } from '../../platform/alerts/soundPreference';
-import { DEFAULT_TIMER_SETTINGS, isTracked, type Label, type TimerSettings } from '../../domain/types';
+import { DEFAULT_TIMER_SETTINGS, type TimerSettings } from '../../domain/types';
 import { syncNow } from '../../sync/service';
-import { errorMessage, useLabels } from '../../ui/common';
+import { BackLink } from '../../ui/BackLink';
+import { errorMessage } from '../../ui/common';
 import { Modal } from '../../ui/Modal';
+import { useAutosave } from '../../ui/useAutosave';
 import { useSyncInfo } from '../../ui/useSyncInfo';
 
 const FIELDS: { key: keyof TimerSettings; label: string; min: number; max: number; unit: string }[] = [
@@ -23,14 +25,13 @@ export function SettingsScreen() {
   const auth = useAuth();
   return (
     <section>
+      <BackLink to="/today">Today</BackLink>
       <h1>Settings</h1>
       <h2>Timer</h2>
       {/* Rendered once settings have loaded, so the form starts from stored values. */}
       {saved && <TimerSettingsForm saved={saved} />}
       <h2>Sound</h2>
       <SoundSection />
-      <h2>Labels</h2>
-      <LabelsSection />
       {auth.status === 'signedIn' && (
         <>
           <h2>Sync</h2>
@@ -59,16 +60,18 @@ function SoundSection() {
 
   return (
     <div className="form">
-      <label className="checkbox">
+      <label className="switch-row">
+        <span>Play a sound when focus or a break ends</span>
         <input
           type="checkbox"
+          role="switch"
+          className="switch"
           checked={on}
           onChange={(e) => {
             setSoundOn(e.target.checked);
             setOn(e.target.checked);
           }}
         />
-        Play a sound when focus or a break ends
         <span className="small">
           {isNative
             ? on
@@ -88,50 +91,6 @@ function SoundSection() {
         </button>
       </div>
     </div>
-  );
-}
-
-/** FR-2.6: choose which labels count as tracked time. */
-function LabelsSection() {
-  const labels = useLabels();
-  const [error, setError] = useState<string | null>(null);
-  if (!labels) return null;
-  if (labels.list.length === 0) return <p className="placeholder">Labels you create on tasks appear here.</p>;
-
-  async function toggle(label: Label, track: boolean) {
-    setError(null);
-    try {
-      await repos.labels.setTracked(label.id, track);
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  }
-
-  return (
-    <>
-      <p className="muted small">
-        Untracked labels (lunch, commute) have no timer and are left out of progress, goals and statistics.
-      </p>
-      <ul className="label-list">
-        {labels.list.map((l) => (
-          <li key={l.id}>
-            <span>
-              <span className="swatch" style={{ background: l.color }} aria-hidden />
-              {l.name}
-            </span>
-            <label>
-              <input type="checkbox" checked={isTracked(l)} onChange={(e) => void toggle(l, e.target.checked)} />
-              Track time
-            </label>
-          </li>
-        ))}
-      </ul>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-    </>
   );
 }
 
@@ -278,65 +237,105 @@ function AccountSection({ session }: { session: StoredSession }) {
   );
 }
 
+/** FR-5.2: timer lengths, saved as they change. They apply from the next focus. */
 function TimerSettingsForm({ saved }: { saved: TimerSettings }) {
-  const [values, setValues] = useState(() =>
-    Object.fromEntries(FIELDS.map((f) => [f.key, String(saved[f.key])])) as Record<keyof TimerSettings, string>,
-  );
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  const [values, setValues] = useState(saved);
+  const [error, setError] = useState<string | null>(null);
+  const save = useCallback(async (next: TimerSettings) => {
     try {
-      const next = Object.fromEntries(FIELDS.map((f) => [f.key, Number(values[f.key])])) as unknown as TimerSettings;
       await repos.settings.setTimer(next);
-      setMessage({ text: 'Saved. Applies from the next focus session.', error: false });
+      setError(null);
     } catch (err) {
-      setMessage({ text: errorMessage(err), error: true });
+      setError(errorMessage(err));
     }
-  }
+  }, []);
+  const autosave = useAutosave(save, 400);
+  const change = (next: TimerSettings) => {
+    setValues(next);
+    autosave.change(next);
+  };
+  const isDefault = FIELDS.every((f) => values[f.key] === DEFAULT_TIMER_SETTINGS[f.key]);
 
   return (
-    <form className="form" onSubmit={submit}>
+    <div className="form">
       {FIELDS.map((f) => (
-        <label key={f.key}>
-          {f.label}
-          {f.unit && ` (${f.unit})`}
-          <input
-            type="number"
-            inputMode="numeric"
-            required
-            min={f.min}
-            max={f.max}
-            step={1}
-            value={values[f.key]}
-            onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
-          />
-        </label>
+        <Stepper
+          key={f.key}
+          label={f.label}
+          unit={f.unit}
+          min={f.min}
+          max={f.max}
+          value={values[f.key]}
+          onChange={(v) => change({ ...values, [f.key]: v })}
+        />
       ))}
-      {message && (
-        <p className={message.error ? 'error' : 'muted'} role="status">
-          {message.text}
+      {error && (
+        <p className="error" role="alert">
+          {error}
         </p>
       )}
       <div className="actions">
-        <button
-          type="button"
-          onClick={() =>
-            setValues(
-              Object.fromEntries(FIELDS.map((f) => [f.key, String(DEFAULT_TIMER_SETTINGS[f.key])])) as Record<
-                keyof TimerSettings,
-                string
-              >,
-            )
-          }
-        >
+        <button type="button" className="ghost" disabled={isDefault} onClick={() => change(DEFAULT_TIMER_SETTINGS)}>
           Reset to defaults
         </button>
-        <span className="spacer" />
-        <button type="submit" className="primary">
-          Save
+      </div>
+    </div>
+  );
+}
+
+/** A whole number with − and + buttons. It can be typed too; a value out of range isn't taken. */
+function Stepper({
+  label,
+  unit,
+  min,
+  max,
+  value,
+  onChange,
+}: {
+  label: string;
+  unit: string;
+  min: number;
+  max: number;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const id = useId();
+  const [text, setText] = useState(String(value));
+  // A change from the buttons or Reset shows in the field.
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    setText(String(value));
+  }
+  const step = (by: number) => onChange(Math.min(max, Math.max(min, value + by)));
+
+  return (
+    <div className="stepper-row">
+      <label htmlFor={id}>{label}</label>
+      <div className="stepper">
+        <button type="button" aria-label={`Less ${label.toLowerCase()}`} disabled={value <= min} onClick={() => step(-1)}>
+          −
+        </button>
+        <input
+          id={id}
+          type="number"
+          inputMode="numeric"
+          min={min}
+          max={max}
+          step={1}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            const n = Number(e.target.value);
+            if (e.target.value !== '' && Number.isInteger(n) && n >= min && n <= max) onChange(n);
+          }}
+          onBlur={() => setText(String(value))}
+        />
+        {unit && <span className="stepper-unit">{unit}</span>}
+        <button type="button" aria-label={`More ${label.toLowerCase()}`} disabled={value >= max} onClick={() => step(1)}>
+          +
         </button>
       </div>
-    </form>
+    </div>
   );
 }

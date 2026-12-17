@@ -84,14 +84,12 @@ export const timer = {
       run(async (t, now) => {
         const task = await repos.days.getTask(dayTaskId);
         if (!task) throw new Error('This task no longer exists.');
-        const slotEnd = engine.slotEndAt(task);
-        // Checked before anything changes, so a refused start leaves another task's timer running.
-        if (engine.slotLeftSec(slotEnd, now) === 0) throw new engine.SlotOverError();
         // Switching tasks mid-focus saves the partial session first (FR-5.5).
         const stopped = t && t.dayTaskId !== dayTaskId ? engine.stop(t, now) : { sessions: [] };
         const cycle = t ? engine.cycleOf(t) : await repos.activeTimer.getCycle();
         const done = engine.focusCountToContinue(cycle, now);
-        return { timer: engine.startFocus(dayTaskId, settings, now, done, slotEnd), sessions: stopped.sessions };
+        // Throws once the slot is over. Nothing is committed then, so another task's timer keeps running.
+        return { timer: engine.startFocus(dayTaskId, settings, now, done, engine.slotEndAt(task)), sessions: stopped.sessions };
       }),
     ),
   pause: () => run((t, now) => (t ? { timer: engine.pause(t, now), sessions: [] } : null)),

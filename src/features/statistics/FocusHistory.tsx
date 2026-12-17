@@ -1,12 +1,12 @@
 import { format, parseISO } from 'date-fns';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { lazy, useState } from 'react';
+import { lazy, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { LazyBoundary } from '../../ui/LazyBoundary';
 import { dailyFocus, shiftDate, trailingAverage, type FocusSummary } from '../../domain/focusHistory';
 import { formatDuration } from '../../domain/time';
-import { isTracked, type FocusSession, type ISODate, type Label } from '../../domain/types';
+import type { FocusSession, ISODate, Label } from '../../domain/types';
 import type { DailyRow } from './DailyChart';
 import { labelPath } from './paths';
 
@@ -33,7 +33,7 @@ export function FocusFigures({ summary }: { summary: FocusSummary }) {
         <dd>{formatDuration(summary.lastWeekMin)}</dd>
       </div>
       <div>
-        <dt>7-day average</dt>
+        <dt>7-day avg</dt>
         <dd>{formatDuration(summary.average7Min)}</dd>
       </div>
     </dl>
@@ -52,10 +52,10 @@ export function Sparkline({ minutes, color }: { minutes: number[]; color: string
   );
 }
 
-/** FR-9.8: a card for a tracked label without a goal. Opens the label's page. */
+/** FR-9.8: a card for a label without a goal. Opens the label's page. */
 export function LabelCard({ label, summary, last14 }: { label: Label; summary: FocusSummary; last14: number[] }) {
   return (
-    <Link className="card card-link" to={labelPath(label.id)} style={{ borderLeftColor: label.color }}>
+    <Link className="card card-link" to={labelPath(label.id)} style={{ '--c': label.color } as CSSProperties}>
       <header className="card-header">
         <strong>{label.name}</strong>
         <span className="muted">No target</span>
@@ -80,17 +80,15 @@ const PERIODS = [
 
 /**
  * FR-9.9: focus per day with a 7-day average trend line. With `labelId`, one label; otherwise
- * every tracked label. `title` is the section heading.
+ * every label. `title` is the section heading.
  */
 export function DailyFocus({
   today,
-  labelsById,
   labelId,
   title,
   color,
 }: {
   today: ISODate;
-  labelsById: Map<string, Label>;
   labelId?: string;
   title: string;
   color: string;
@@ -119,8 +117,7 @@ export function DailyFocus({
   );
   if (!sessions) return header;
 
-  const counted = labelId ? sessions : sessions.filter((s) => isTracked(labelsById.get(s.labelId)));
-  const all = dailyFocus(counted, fetchFrom, today);
+  const all = dailyFocus(sessions, fetchFrom, today);
   const average = trailingAverage(all, 7).slice(6);
   const shown = all.slice(6);
   const rows: DailyRow[] = shown.map((d, i) => ({

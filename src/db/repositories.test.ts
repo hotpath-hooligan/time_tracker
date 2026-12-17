@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startFocus } from '../domain/timer';
-import { DEFAULT_TIMER_SETTINGS, isTaskTracked, MAX_DESCRIPTION_LENGTH } from '../domain/types';
+import { DEFAULT_TIMER_SETTINGS, isTracked, MAX_DESCRIPTION_LENGTH } from '../domain/types';
 import { createRepositories, ValidationError } from './repositories';
 import { TimeTrackerDB } from './schema';
 
@@ -194,39 +194,12 @@ describe('change tracking for sync (HLD 6.11)', () => {
   });
 });
 
-describe('label time tracking (FR-2.6)', () => {
-  it('tracks new labels unless told not to; older labels without the field count as tracked', async () => {
-    const study = await repos.labels.create('study', '#000000');
-    const lunch = await repos.labels.create('lunch', '#000000', false);
-    expect(study.tracked).toBe(true);
-    expect(lunch.tracked).toBe(false);
-
-    const { isTracked } = await import('../domain/types');
-    await db.labels.put({ id: 'lbl:old', name: 'old', color: '#000000', updatedAt: 1 });
-    expect(isTracked(await db.labels.get('lbl:old'))).toBe(true);
-  });
-
-  it('switches tracking and records the change for sync', async () => {
-    const lunch = await repos.labels.create('lunch', '#000000');
-    await repos.labels.setTracked(lunch.id, false);
-    expect((await db.labels.get(lunch.id))?.tracked).toBe(false);
-    expect(await db.pendingChanges.get(['label', lunch.id])).toBeDefined();
-  });
-
-  it('refuses to stop tracking a label that has goals', async () => {
-    const study = await repos.labels.create('study', '#000000');
-    await repos.goals.save({ labelId: study.id, targetMin: 600, startDate: '2026-12-01', endDate: '2026-12-31' });
-    await expect(repos.labels.setTracked(study.id, false)).rejects.toThrow('has goals');
-    expect((await db.labels.get(study.id))?.tracked).toBe(true);
-  });
-});
-
-describe('task time tracking (FR-2.7)', () => {
+describe('task time tracking (FR-2.6)', () => {
   it('turns tracking off for one day task, and copies a routine task setting when applied', async () => {
     const label = await repos.labels.create('lld', '#000000');
     const task = await repos.days.saveTask({ date: '2026-12-13', labelId: label.id, startMin: 1080, endMin: 1170 });
     const off = await repos.days.saveTask({ ...task, tracked: false });
-    expect(isTaskTracked(off, label)).toBe(false);
+    expect(isTracked(off)).toBe(false);
     await expect(repos.focus.addManual(off.id, 10, '2026-12-13')).rejects.toThrow('not tracked');
 
     await repos.routine.saveTask({ labelId: label.id, startMin: 540, endMin: 600, tracked: false });
@@ -252,9 +225,9 @@ describe('task time tracking (FR-2.7)', () => {
 describe('adjusting time by hand (FR-7.3)', () => {
   const today = '2026-12-11';
 
-  async function taskOn(date: string, track = true) {
-    const label = await repos.labels.create(track ? 'study' : 'lunch', '#000000', track);
-    return repos.days.saveTask({ date, labelId: label.id, startMin: 540, endMin: 600 });
+  async function taskOn(date: string, tracked = true) {
+    const label = await repos.labels.create(tracked ? 'study' : 'lunch', '#000000');
+    return repos.days.saveTask({ date, labelId: label.id, startMin: 540, endMin: 600, tracked });
   }
 
   it('adds time to a past day, credited to that day and label', async () => {
@@ -271,7 +244,7 @@ describe('adjusting time by hand (FR-7.3)', () => {
     await expect(repos.focus.addManual(future.id, 10, today)).rejects.toThrow('future');
   });
 
-  it('rejects untracked labels and bad minute values', async () => {
+  it('rejects untracked tasks and bad minute values', async () => {
     const lunch = await taskOn('2026-12-09', false);
     await expect(repos.focus.addManual(lunch.id, 30, today)).rejects.toThrow('not tracked');
     const task = await repos.days.saveTask({ date: '2026-12-10', labelId: 'lbl:lunch', startMin: 0, endMin: 60 });
@@ -416,6 +389,15 @@ describe('todo lists (FR-12)', () => {
     await repos.todos.setDescription(item.id, null);
     expect(await repos.todos.getItem(item.id)).not.toHaveProperty('description');
     await expect(repos.todos.setDescription('missing', '<p>x</p>')).rejects.toThrow('no longer exists');
+  });
+
+  it('adds an item with its description, or without one when it is empty (FR-12.6)', async () => {
+    const list = await repos.todos.createList('Study');
+    const graphs = await repos.todos.addItem(list.id, 'graphs', '<p>BFS <em>first</em></p>');
+    expect(await repos.todos.getItem(graphs.id)).toMatchObject({ text: 'graphs', description: '<p>BFS <em>first</em></p>' });
+    expect(await repos.todos.addItem(list.id, 'trees', '')).not.toHaveProperty('description');
+    await expect(repos.todos.addItem(list.id, 'huge', `<p>${'अ'.repeat(25_000)}</p>`)).rejects.toThrow('Too long to save');
+    expect(await repos.todos.listItems(list.id)).toHaveLength(2);
   });
 
   it('does not record a change when the description is the same', async () => {

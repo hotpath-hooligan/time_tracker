@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { formatDuration, toISODate } from '../../domain/time';
 import type { ISODate } from '../../domain/types';
+import { BackLink } from '../../ui/BackLink';
 import { errorMessage } from '../../ui/common';
 import { Modal } from '../../ui/Modal';
 import { useToday } from '../../ui/useToday';
@@ -57,6 +58,7 @@ export function ApplyScreen() {
   if (taskCount === 0) {
     return (
       <section>
+        <BackLink to="/routine">Routine</BackLink>
         <h1>Apply routine</h1>
         <p className="placeholder">
           Your routine has no tasks. <Link to="/routine">Add tasks to the routine</Link> first.
@@ -67,6 +69,7 @@ export function ApplyScreen() {
 
   return (
     <section>
+      <BackLink to="/routine">Routine</BackLink>
       <h1>Apply routine</h1>
       <p className="muted">Copies your routine's {taskCount} tasks onto each day in the range.</p>
       <form className="form" onSubmit={check}>

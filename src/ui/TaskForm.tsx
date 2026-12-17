@@ -9,7 +9,7 @@ export interface TaskFormValue {
   labelId: string;
   startMin: number;
   endMin: number;
-  /** FR-2.7: set only when this task differs from its label's Track time setting. */
+  /** FR-2.6: absent means tracked. */
   tracked?: boolean;
 }
 
@@ -33,9 +33,7 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvern
   const [end, setEnd] = useState(initial ? formatHHmm(Math.min(initial.endMin, 1439)) : '10:00');
   const [labelId, setLabelId] = useState(initial?.labelId ?? '');
   const [newLabelName, setNewLabelName] = useState('');
-  const [newLabelTracked, setNewLabelTracked] = useState(true);
-  // FR-2.7: undefined follows the label, so picking another label shows that label's setting.
-  const [taskTracked, setTaskTracked] = useState<boolean | undefined>(initial?.tracked);
+  const [tracked, setTracked] = useState(initial ? isTracked(initial) : true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -44,9 +42,6 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvern
   const overnight = allowOvernight && !endsAtMidnight && end < start;
 
   const creatingLabel = labelId === NEW_LABEL || (labels !== undefined && labels.list.length === 0);
-  const label = creatingLabel ? undefined : labels?.byId.get(labelId);
-  const labelTracked = isTracked(label);
-  const trackThisTask = taskTracked ?? labelTracked;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -56,13 +51,11 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvern
       let id = labelId;
       if (creatingLabel) {
         const color = LABEL_COLORS[(labels?.list.length ?? 0) % LABEL_COLORS.length];
-        id = (await repos.labels.create(newLabelName, color, newLabelTracked)).id;
+        id = (await repos.labels.create(newLabelName, color)).id;
         setLabelId(id); // if the task save fails, don't try to create the label again
       }
       if (!id) throw new Error('No label selected');
       const endMin = endsAtMidnight ? 1440 : parseHHmm(end);
-      // A new label carries the setting itself; otherwise store only a difference from the label.
-      const tracked = creatingLabel || trackThisTask === labelTracked ? undefined : trackThisTask;
       await onSave({ labelId: id, startMin: parseHHmm(start), endMin, tracked });
       onClose();
     } catch (err) {
@@ -132,24 +125,11 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvern
             />
           </label>
         )}
-        {creatingLabel && (
-          <label className="checkbox">
-            <input type="checkbox" checked={newLabelTracked} onChange={(e) => setNewLabelTracked(e.target.checked)} />
-            Track time for this label
-            <span className="muted small">Turn off for breaks like lunch or commute. You can change it in Settings.</span>
-          </label>
-        )}
-        {label && (
-          <label className="checkbox">
-            <input type="checkbox" checked={trackThisTask} onChange={(e) => setTaskTracked(e.target.checked)} />
-            Track time for this task
-            <span className="muted small">
-              {trackThisTask === labelTracked
-                ? `Same as every ${label.name} task. Untracked tasks have no timer and don't count in totals.`
-                : `Only this task. ${label.name} is ${labelTracked ? 'tracked' : 'not tracked'} by default (Settings).`}
-            </span>
-          </label>
-        )}
+        <label className="checkbox">
+          <input type="checkbox" checked={tracked} onChange={(e) => setTracked(e.target.checked)} />
+          Track time
+          <span className="muted small">Turn off for daily activities like lunch or commute.</span>
+        </label>
 
         {error && (
           <p className="error" role="alert">

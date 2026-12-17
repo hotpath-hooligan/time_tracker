@@ -3,8 +3,10 @@ import { lazy, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { MAX_TODO_TEXT, type TodoItem } from '../../domain/types';
+import { BackLink } from '../../ui/BackLink';
 import { errorMessage, useLabels } from '../../ui/common';
 import { LazyBoundary } from '../../ui/LazyBoundary';
+import { Menu } from '../../ui/Menu';
 import { Modal } from '../../ui/Modal';
 import { useAutosave } from '../../ui/useAutosave';
 
@@ -68,12 +70,8 @@ function ItemPage({ item, parent }: { item: TodoItem; parent: { path: string; na
   return (
     <section className="todo-item-page">
       <header className="screen-header">
-        <Link to={parent.path} className="back-link">
-          ‹ {parent.name}
-        </Link>
-        <button className="danger" onClick={() => setConfirmDelete(true)}>
-          Delete
-        </button>
+        <BackLink to={parent.path}>{parent.name}</BackLink>
+        <Menu label="Item actions" items={[{ label: 'Delete item', danger: true, onSelect: () => setConfirmDelete(true) }]} />
       </header>
 
       <div className={`todo-heading${item.done ? ' done' : ''}`}>

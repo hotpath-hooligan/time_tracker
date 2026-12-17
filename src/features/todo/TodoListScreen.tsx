@@ -2,7 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
+import { BackLink } from '../../ui/BackLink';
 import { errorMessage } from '../../ui/common';
+import { Menu } from '../../ui/Menu';
 import { Modal } from '../../ui/Modal';
 import { ListNameForm } from './ListNameForm';
 import { TodoItems } from './TodoItems';
@@ -43,17 +45,16 @@ export function TodoListScreen() {
 
   return (
     <section>
-      <Link to="/todo" className="back-link">
-        ‹ Lists
-      </Link>
+      <BackLink to="/todo">Lists</BackLink>
       <header className="screen-header">
         <h1 className="todo-title">{list.name}</h1>
-        <div className="header-actions">
-          <button onClick={() => setRenaming(true)}>Rename</button>
-          <button className="danger" onClick={() => setConfirmDelete(true)}>
-            Delete
-          </button>
-        </div>
+        <Menu
+          label="List actions"
+          items={[
+            { label: 'Rename', onSelect: () => setRenaming(true) },
+            { label: 'Delete list', danger: true, onSelect: () => setConfirmDelete(true) },
+          ]}
+        />
       </header>
 
       {error && (
@@ -62,7 +63,7 @@ export function TodoListScreen() {
         </p>
       )}
 
-      <TodoItems listId={listId} path={`/todo/${listId}`} empty="Nothing here yet." />
+      <TodoItems listId={listId} path={`/todo/${listId}`} />
 
       {renaming && (
         <ListNameForm initial={list} onSave={(name) => repos.todos.renameList(listId, name)} onClose={() => setRenaming(false)} />

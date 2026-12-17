@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
+import { BackLink } from '../../ui/BackLink';
 import { useLabels } from '../../ui/common';
 import { useToday } from '../../ui/useToday';
 import { GoalCard } from '../statistics/GoalCard';
@@ -35,9 +36,7 @@ export function GoalScreen() {
 
   return (
     <section>
-      <Link to="/goals" className="back-link">
-        ‹ Goals
-      </Link>
+      <BackLink to="/goals">Goals</BackLink>
       <header className="screen-header">
         <h1 className="todo-title">
           <span className="dot" style={{ background: label?.color ?? '#9ca3af' }} aria-hidden />
@@ -47,15 +46,11 @@ export function GoalScreen() {
       </header>
 
       <div className="cards">
-        <GoalCard goal={goal} label={label} today={today} />
+        <GoalCard goal={goal} label={label} today={today} named={false} />
       </div>
 
       <h2>Checklist</h2>
-      <TodoItems
-        listId={goal.id}
-        path={`/goals/${goal.id}`}
-        empty="Nothing here yet."
-      />
+      <TodoItems listId={goal.id} path={`/goals/${goal.id}`} />
 
       {editing && (
         <GoalForm

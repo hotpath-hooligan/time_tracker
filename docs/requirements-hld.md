@@ -51,8 +51,8 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-2.3 Tasks in the routine must not overlap. The same applies to day tasks within one day.
 - FR-2.4 The user picks an existing label or creates one inline. A label has a unique name (case-insensitive) and a color.
 - FR-2.5 Labels cannot be renamed or deleted in v1. (Label IDs are derived from the name, 6.3.)
-- FR-2.6 Each label has a **Track time** setting, on by default. It is chosen when the label is created and can be changed in Settings. Tasks with an untracked label (lunch, commute) appear on the day greyed out, cannot be timed, and are left out of all progress, goal and statistics totals. A label with goals cannot be made untracked; its goals must be deleted first. Focus time already recorded on a label that becomes untracked is kept, and counts again if tracking is turned back on.
-- FR-2.7 Each task (routine or day) also has a **Track time for this task** checkbox, which starts from its label's setting. Changing it affects only that task, for example not tracking one day's LLD block; it is stored only when it differs from the label, so the task otherwise follows later changes to the label. A routine task's setting is copied to the day tasks made from it, and both parts of a task that runs past midnight get it. An untracked task is treated like a task with an untracked label (FR-2.6) and does not count towards goals. A task with focus time recorded, or a running timer, can't be turned off.
+- FR-2.6 Each task (routine or day) has a **Track time** checkbox, on by default. It is turned off for daily activities such as lunch or commute: untracked tasks appear on the day greyed out, cannot be timed, and are left out of all progress, goal and statistics totals. A routine task's setting is copied to the day tasks made from it, and both parts of a task that runs past midnight get it. A task with focus time recorded, or a running timer, can't be turned off. Labels have no tracking setting.
+- FR-2.7 (Removed: labels also had a Track time setting, which tasks without their own followed. When the app opens and after each sync, an untracked label's setting is copied onto its tasks that had none, except tasks with focus recorded, and removed from the label.)
 
 ### FR-3 Applying the routine to days
 
@@ -63,7 +63,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 
 ### FR-4 Editing a single day
 
-- FR-4.1 The user can add, edit (times, label), and delete day tasks on one date without changing the routine. On Today, holding a task (long-press, or right-click with a mouse) opens it for editing; tapping still opens the timer or the time log. A day can be planned entirely by hand: no routine is needed.
+- FR-4.1 The user can add, edit (times, label), and delete day tasks on one date without changing the routine. On Today, holding a task (long-press, or right-click with a mouse) opens it for editing; tapping still opens the timer or the time log. The task scheduled now has a start button that starts focus on it in one tap. A day can be planned entirely by hand: no routine is needed.
 - FR-4.2 Deleting a day task that has focus sessions asks for confirmation and deletes those sessions.
 - FR-4.3 Changing a day task's label moves its focus time to the new label in goal stats.
 - FR-4.4 A day task whose end time is before its start time runs past midnight. It is saved as two day tasks with the same label: the start time to 24:00 on that date, and 00:00 to the end time on the next date. Both are saved or neither is (for example, when the part after midnight overlaps a task). An end time of 00:00 means midnight. Routine tasks can't run past midnight, because applying the routine to one date would change the next date's plan.
@@ -145,11 +145,11 @@ Rules for "expected by today":
 
 Also:
 
-- FR-9.1 Today's progress: focus minutes / scheduled minutes across today's tracked tasks. Can exceed 100%.
-- FR-9.2 **Time by label:** focus vs scheduled minutes for every tracked label, with or without a goal, over the last 7 days, the last 30 days, or all time. Shown as a bar chart and a table with a total row, most-focused label first.
+- FR-9.1 Today's progress: focus minutes / scheduled minutes across today's tracked tasks. Can exceed 100%. Shown at the top of Today.
+- FR-9.2 **Time by label:** focus vs scheduled minutes of tracked tasks for every label, with or without a goal, over the last 7 days, the last 30 days, or all time. Shown as a table with a total row, most-focused label first; under each label a bar shows its focus against what was scheduled.
 - FR-9.3 (Removed: a warning when the plan falls short of the target, with the extra time a day to close the gap. "Ahead / behind" says enough.)
-- FR-9.8 **Labels without a goal:** a card for each tracked label that has no active goal and was scheduled or focused in the last 14 days. It shows today and yesterday, this week (Monday to today) and last week (Monday to Sunday), the average a day over the 7 days before today, and a 14-day bar sparkline. Cards are ordered by this week's time. These are open-ended goals: time spent, with no target or pace.
-- FR-9.9 **Daily focus:** focus time per day across all tracked labels, as a bar chart with a 7-day average trend line, over the last 14, 30 or 90 days, with the period's total and daily average.
+- FR-9.8 **Labels without a goal:** a card for each label that has no active goal and had a tracked task or focus time in the last 14 days. It shows today and yesterday, this week (Monday to today) and last week (Monday to Sunday), the average a day over the 7 days before today, and a 14-day bar sparkline. Cards are ordered by this week's time. These are open-ended goals: time spent, with no target or pace.
+- FR-9.9 **Daily focus:** focus time per day across all labels, as a bar chart with a 7-day average trend line, over the last 14, 30 or 90 days, with the period's total and daily average.
 - FR-9.10 **Label page:** every goal card, label card, and label in the Time by label table opens the label's page. It shows the label's goal card (if it has an active goal), the FR-9.8 figures, and the FR-9.9 chart for that label alone.
 
 ### FR-10 Accounts and sign-in
@@ -182,7 +182,7 @@ Todo lists are separate from the plan: they have nothing to do with tasks, label
 - FR-12.3 Open items are shown oldest first, then done items, most recently ticked first, struck through. **Clear done** deletes the list's done items.
 - FR-12.4 Lists and items sync like every other record (FR-11).
 - FR-12.5 Todo is a tab in the bottom bar, which reads Today, Stats, Todo, Routine, Goals. Settings moved out of the bar to a gear button on the Today screen.
-- FR-12.6 **Descriptions.** Tapping an item opens its page, where its text can be edited and a description added: up to 15,000 characters, with bold, italic, strikethrough, headings, bullet and numbered lists, links, and code blocks. Both save as they are typed. While typing on a touch screen, the formatting toolbar sits above the keyboard in place of the tab bar. Items with a description show an icon in their list. Images are not supported, because a synced record can be at most 64 KB (6.12).
+- FR-12.6 **Descriptions.** Tapping an item opens its page, where its text can be edited and a description added: up to 15,000 characters, with bold, italic, strikethrough, headings, bullet and numbered lists, links, and code blocks. Both save as they are typed. A description can also be written while adding an item, in a box under **Add an item**; it is saved with the item. While typing on a touch screen, the formatting toolbar sits above the keyboard in place of the tab bar. Items with a description show an icon in their list. Images are not supported, because a synced record can be at most 64 KB (6.12).
 
 ## 4. Non-functional requirements
 
@@ -282,7 +282,6 @@ interface Label {
   id: string;              // derived from the name: "lbl:" + lower-cased name (FR-11.6)
   name: string;            // unique, case-insensitive
   color: string;           // hex
-  tracked?: boolean;       // FR-2.6; missing (older labels) means tracked
   updatedAt: number;
 }
 
@@ -298,7 +297,7 @@ interface RoutineTask {
   labelId: string;
   startMin: number;        // 0..1439
   endMin: number;          // startMin < endMin <= 1440
-  tracked?: boolean;       // FR-2.7; missing means follow the label
+  tracked?: boolean;       // FR-2.6; missing means tracked
   updatedAt: number;
 }
 
@@ -317,7 +316,7 @@ interface DayTask {
   startMin: number;
   endMin: number;
   sourceRoutineTaskId: string | null;   // null if added by hand
-  tracked?: boolean;       // FR-2.7; missing means follow the label
+  tracked?: boolean;       // FR-2.6; missing means tracked
   updatedAt: number;
 }
 
@@ -510,16 +509,16 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 
 | Screen | Purpose |
 |---|---|
-| **Today** (home) | Today's tasks as a timeline with progress bars; untracked tasks greyed out. Tap a task to open the timer on it; hold a task to edit or delete it (FR-4.1). Swipe left or right, or use the arrows or date picker, to view other days. The day follows the finger, with the next day beside it, and slides into place on release (or springs back after a short drag); the arrows slide the same way, and a jump further through the date picker fades the day in. On a past day, tapping a task opens its time log (FR-7.3). **Add task** adds a task to the shown day without a routine (FR-4.1); an empty day also offers **Apply routine** (or **Create a routine** if there is none). |
-| **Timer** | Countdown, phase, task name, start/pause/resume/stop/skip break, **Adjust time**. Lists tracked tasks only. A small timer bar stays visible on other screens while a timer is active. |
-| **Routine** | Edit the routine's tasks and labels. |
+| **Today** (home) | The day's progress (FR-9.1), then its tasks as a timeline: start and end times beside each task, free time between tasks, a line at the current time, and a progress bar on each task with focus; untracked tasks greyed out. The task scheduled now is outlined and has a start button (FR-4.1). Tap a task to open the timer on it; hold a task to edit or delete it (FR-4.1). Swipe left or right, or use the arrows, to view other days; the date in the heading opens a date picker, and **Today** returns to today. The day follows the finger, with the next day beside it, and slides into place on release (or springs back after a short drag); the arrows slide the same way, and a jump further through the date picker fades the day in. On a past day, tapping a task opens its time log (FR-7.3). **Add task** adds a task to the shown day without a routine (FR-4.1); an empty day also offers **Apply routine** (or **Create a routine** if there is none). |
+| **Timer** | A full-screen focus mode without the tab bar: the task as the title (tap it to pick another tracked task), countdown, phase, focus so far against the task's time, **Adjust time**, one main button (start, pause, resume or skip break) and **Stop**. A small timer bar, with a pause button and a line showing the phase's progress, stays visible on other screens while a timer is active. |
+| **Routine** | The routine's tasks as a timeline, like Today; add, edit and delete them, then **Apply to days…**. |
 | **Apply** | Pick a date or range and apply the routine. |
 | **Goals** | Goals with their progress and checklist counts; create goals. One goal: its progress, checklist, and **Edit** (FR-8.4). |
-| **Statistics** | Today's progress, goal cards, cards for labels without a goal, daily focus chart with trend, time by label (7 days, 30 days, all time). |
+| **Statistics** | Goal cards, cards for labels without a goal, daily focus chart with trend, time by label (7 days, 30 days, all time). |
 | **Label** | One label: its goal card, today / yesterday / this week / last week / 7-day average, and daily history with trend (FR-9.10). |
 | **Sign in** | Shown until the user signs in. App name and a **Sign in with Google** button. |
-| **Todo** | Named todo lists with done counts; one list's items to add, tick, open and delete; one item's text and description (FR-12). |
-| **Settings** | Opened from the gear on the Today screen. Timer durations, labels with their **Track time** setting, account (email, sign out, delete account), sync status and **Sync now**. |
+| **Todo** | Named todo lists with done counts; one list's items to add, tick, open and delete; one item's text and description (FR-12). Renaming and deleting a list, and deleting an item, are in a ⋯ menu. |
+| **Settings** | Opened from the gear on the Today screen. Timer durations (− and + buttons, saved as they change), the end-of-phase sound (a switch), account (email, sign out, delete account), sync status and **Sync now**. |
 
 ### 6.9 Project structure
 
@@ -666,10 +665,9 @@ The app sends the token as a Bearer header, not a cookie. This works across orig
 | No two goals for one label with overlapping ranges | Goal form |
 | Label name not empty and unique | Label picker |
 | Timer can only start on a day task dated today, before its slot ends; a focus stops at the slot's end | Timer |
-| Timer and goals only for tracked labels | Timer, goal form |
+| Timer only for tracked tasks | Timer |
 | Time added by hand: 1 to 1440 min, on a tracked task dated today or earlier | Time log |
 | Todo list name 1 to 60 characters, item 1 to 300 characters, description up to 15,000 characters and the whole item up to 60,000 bytes as JSON | Todo screens |
-| A label with goals stays tracked | Settings |
 
 ## 8. Testing
 

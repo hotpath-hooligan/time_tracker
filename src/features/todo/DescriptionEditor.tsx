@@ -8,6 +8,7 @@ import { errorMessage } from '../../ui/common';
 import { BulletListIcon, CodeIcon, LinkIcon, NumberedListIcon } from '../../ui/icons';
 import { Modal } from '../../ui/Modal';
 import { useAutosave } from '../../ui/useAutosave';
+import { useKeyboardHeight } from '../../ui/useKeyboardHeight';
 
 const EXTENSIONS = [
   StarterKit.configure({
@@ -42,8 +43,6 @@ export default function DescriptionEditor({ item, onError }: { item: TodoItem; o
   const known = useRef(stored);
   const saving = useRef(0);
   const [focused, setFocused] = useState(false);
-  const [linking, setLinking] = useState(false);
-  const [touch] = useState(hasTouchKeyboard);
 
   const { change, flush, isPending } = useAutosave(async (html: string) => {
     saving.current++;
@@ -79,17 +78,49 @@ export default function DescriptionEditor({ item, onError }: { item: TodoItem; o
     editor.commands.setContent(stored, { emitUpdate: false, parseOptions: PARSE_OPTIONS });
   }, [stored, editor, isPending]);
 
+  return <EditorFrame editor={editor} focused={focused} />;
+}
+
+/**
+ * FR-12.6: the description of an item still being added, in a box under its text. Gives
+ * `onChange` the editor's HTML, or '' when empty; it must stay the same function (a state setter).
+ * Mount it again, with a new key, to start the next one empty.
+ */
+export function DraftDescription({ onChange }: { onChange: (html: string) => void }) {
+  const [focused, setFocused] = useState(false);
+  const editor = useEditor({
+    extensions: EXTENSIONS,
+    parseOptions: PARSE_OPTIONS,
+    editorProps: EDITOR_PROPS,
+    onUpdate: ({ editor }) => onChange(editor.isEmpty ? '' : editor.getHTML()),
+    onFocus: () => setFocused(true),
+    onBlur: () => setFocused(false),
+  });
+  return <EditorFrame editor={editor} focused={focused} compact />;
+}
+
+/**
+ * The editor with its toolbar, character count and link dialog. With a touch keyboard, the
+ * toolbar sits on top of it while typing. Otherwise an item's page keeps it above the text, and
+ * the compact box shows it under the text while typing.
+ */
+function EditorFrame({ editor, focused, compact = false }: { editor: Editor; focused: boolean; compact?: boolean }) {
+  const [linking, setLinking] = useState(false);
+  const [touch] = useState(hasTouchKeyboard);
   const length = useEditorState({
     editor,
     // While mounting, this can briefly be given an editor that was already discarded and is empty.
     selector: ({ editor }) => editor.storage.characterCount?.characters() ?? 0,
   });
+  const toolbar = (focused || linking || (!touch && !compact)) && (
+    <Toolbar editor={editor} docked={touch} onLink={() => setLinking(true)} />
+  );
 
   return (
-    <div className="description">
-      {/* With a touch keyboard, the toolbar sits on top of it while typing. Otherwise it stays above the text. */}
-      {(!touch || focused || linking) && <Toolbar editor={editor} docked={touch} onLink={() => setLinking(true)} />}
+    <div className={compact ? 'description compact' : 'description'}>
+      {!compact && toolbar}
       <EditorContent editor={editor} />
+      {compact && toolbar}
       {length >= SHOW_COUNT_FROM && (
         <p className="muted small" role="status">
           {length.toLocaleString()} of {MAX_DESCRIPTION_LENGTH.toLocaleString()} characters
@@ -152,30 +183,6 @@ function Toolbar({ editor, docked, onLink }: { editor: Editor; docked: boolean; 
       </div>
     </div>
   );
-}
-
-/**
- * How much of the page's bottom edge the keyboard covers. 0 where the page shrinks to make room
- * for it (the Android app); on the web, the keyboard usually slides over the page instead.
- */
-function useKeyboardHeight(enabled: boolean): number {
-  const [height, setHeight] = useState(0);
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!enabled || !viewport) return;
-    const update = () => {
-      if (viewport.scale > 1.01) return; // zoomed in: the difference isn't the keyboard
-      setHeight(Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)));
-    };
-    update();
-    viewport.addEventListener('resize', update);
-    viewport.addEventListener('scroll', update);
-    return () => {
-      viewport.removeEventListener('resize', update);
-      viewport.removeEventListener('scroll', update);
-    };
-  }, [enabled]);
-  return height;
 }
 
 /** Adds a link to the selected text, or changes or removes the one at the cursor. */

@@ -6,7 +6,6 @@
 export function preloadCharts(): () => void {
   const load = () => {
     void import('./DailyChart').catch(() => {});
-    void import('./LabelChart').catch(() => {});
   };
   if ('requestIdleCallback' in window) {
     const id = requestIdleCallback(load, { timeout: 5000 });

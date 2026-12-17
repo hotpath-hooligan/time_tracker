@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { HashRouter, NavLink, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { HashRouter, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/auth';
 import { usePwaUpdate } from './pwa';
 import { SignInForm, SignInScreen } from '../features/auth/SignInScreen';
@@ -20,14 +20,15 @@ import { TodoListScreen } from '../features/todo/TodoListScreen';
 import { TodoListsScreen } from '../features/todo/TodoListsScreen';
 import { GoalsIcon, RoutineIcon, StatsIcon, TodayIcon, TodoIcon } from '../ui/icons';
 
+/** The bottom bar. `also`: screens opened from that tab, so the tab stays lit there. */
 const NAV = [
-  { to: '/today', label: 'Today', icon: <TodayIcon /> },
-  { to: '/statistics', label: 'Stats', icon: <StatsIcon /> },
-  { to: '/todo', label: 'Todo', icon: <TodoIcon /> },
-  { to: '/routine', label: 'Routine', icon: <RoutineIcon /> },
-  { to: '/goals', label: 'Goals', icon: <GoalsIcon /> },
+  // Settings opens from the gear on the Today screen.
+  { to: '/today', label: 'Today', icon: <TodayIcon />, also: ['/settings'] },
+  { to: '/statistics', label: 'Stats', icon: <StatsIcon />, also: ['/labels'] },
+  { to: '/todo', label: 'Todo', icon: <TodoIcon />, also: [] },
+  { to: '/routine', label: 'Routine', icon: <RoutineIcon />, also: ['/apply'] },
+  { to: '/goals', label: 'Goals', icon: <GoalsIcon />, also: [] },
 ];
-// Settings opens from the gear on the Today screen.
 
 export function App() {
   const applyUpdate = usePwaUpdate();
@@ -74,15 +75,25 @@ function SignedInApp({ expired }: { expired: boolean }) {
         </Routes>
       </main>
       <TimerBar />
-      <nav className="tab-bar" aria-label="Main">
-        {NAV.map((n) => (
-          <NavLink key={n.to} to={n.to}>
-            {n.icon}
-            <span>{n.label}</span>
-          </NavLink>
-        ))}
-      </nav>
+      <TabBar />
     </HashRouter>
+  );
+}
+
+function TabBar() {
+  const { pathname } = useLocation();
+  // The Timer screen is a focus mode, with nothing else on screen.
+  if (pathname === '/timer') return null;
+  const under = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
+  return (
+    <nav className="tab-bar" aria-label="Main">
+      {NAV.map((n) => (
+        <NavLink key={n.to} to={n.to} className={({ isActive }) => (isActive || n.also.some(under) ? 'active' : undefined)}>
+          {n.icon}
+          <span>{n.label}</span>
+        </NavLink>
+      ))}
+    </nav>
   );
 }
 
