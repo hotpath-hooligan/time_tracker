@@ -10,7 +10,7 @@
 
   --accent: #5b5bd6;
   --accent-fg: #ffffff;
-  --accent-soft: rgb(91 91 214 / 0.12);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
   --success: #15803d;
   --danger: #dc2626;
   --danger-soft: rgb(220 38 38 / 0.1);
@@ -47,7 +47,7 @@
 
     --accent: #8282f5;
     --accent-fg: #0b0d12;
-    --accent-soft: rgb(130 130 245 / 0.16);
+    --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
     --success: #4ade80;
     --danger: #f87171;
     --danger-soft: rgb(248 113 113 / 0.12);
