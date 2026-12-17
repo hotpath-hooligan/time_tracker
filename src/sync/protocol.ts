@@ -3,6 +3,8 @@
 import type { RecordKind } from '../domain/types';
 
 export const MAX_PUSH = 200;
+/** The server refuses request bodies over 1 MB (HLD 6.12). This leaves room for the wrapper around the changes. */
+export const MAX_PUSH_BYTES = 900_000;
 export const PULL_LIMIT = 500;
 
 export interface RemoteChange {

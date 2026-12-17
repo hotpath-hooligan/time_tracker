@@ -173,6 +173,28 @@ describe('sync engine', () => {
     expect(server.records.get(`routineTask/${rt.id}`)?.data).toMatchObject({ endMin: 490 });
   });
 
+  it('splits a push that would be over the request size limit, and sends all of it', async () => {
+    const a = device();
+    const b = device();
+    const list = await a.repos.todos.createList('Notes');
+    for (let i = 0; i < 40; i++) {
+      const item = await a.repos.todos.addItem(list.id, `note ${i}`);
+      await a.repos.todos.setDescription(item.id, `<p>${'x'.repeat(50_000)}</p>`); // 2 MB in all
+    }
+    const sizes: number[] = [];
+    const push = server.push.bind(server);
+    server.push = (changes) => {
+      sizes.push(JSON.stringify({ changes }).length);
+      return push(changes);
+    };
+    await syncOnce(a.db, server);
+    expect(sizes.length).toBeGreaterThan(1);
+    expect(Math.max(...sizes)).toBeLessThan(1_000_000); // MAX_BODY_BYTES in server/src/http.ts
+    expect(await a.db.pendingChanges.count()).toBe(0);
+    await syncOnce(b.db, server);
+    expect(await b.repos.todos.listItems(list.id)).toHaveLength(40);
+  });
+
   it('pulls in pages until there is nothing more', async () => {
     const a = device();
     const b = device();

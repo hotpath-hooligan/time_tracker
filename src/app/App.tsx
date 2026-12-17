@@ -14,6 +14,7 @@ import { preloadCharts } from '../features/statistics/preloadCharts';
 import { StatisticsScreen } from '../features/statistics/StatisticsScreen';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { TimerBar } from '../features/timer/TimerBar';
+import { TodoItemScreen } from '../features/todo/TodoItemScreen';
 import { TodoListScreen } from '../features/todo/TodoListScreen';
 import { TodoListsScreen } from '../features/todo/TodoListsScreen';
 import { GoalsIcon, RoutineIcon, StatsIcon, TodayIcon, TodoIcon } from '../ui/icons';
@@ -65,6 +66,7 @@ function SignedInApp({ expired }: { expired: boolean }) {
           <Route path="/settings" element={<SettingsScreen />} />
           <Route path="/todo" element={<TodoListsScreen />} />
           <Route path="/todo/:listId" element={<TodoListScreen />} />
+          <Route path="/todo/:listId/:itemId" element={<TodoItemScreen />} />
           <Route path="*" element={<Navigate to="/today" replace />} />
         </Routes>
       </main>

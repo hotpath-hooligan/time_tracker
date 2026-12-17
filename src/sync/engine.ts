@@ -1,7 +1,7 @@
 import { RECORD_KINDS, type PendingChange, type RecordKind, type SyncState } from '../domain/types';
 import { SINGLETON_KEY, type TimeTrackerDB } from '../db/schema';
 import { recordId, syncedTable } from '../db/tracking';
-import { MAX_PUSH, PULL_LIMIT, type RemoteChange, type SyncApi } from './protocol';
+import { MAX_PUSH, MAX_PUSH_BYTES, PULL_LIMIT, type RemoteChange, type SyncApi } from './protocol';
 
 // HLD 6.11 "Client sync loop". One run pushes every pending change, then pulls everything new.
 // The caller (service.ts) makes sure only one run happens at a time.
@@ -82,14 +82,21 @@ export async function pushPending(db: TimeTrackerDB, api: SyncApi, result: SyncR
   }
 }
 
-/** Turns pending changes into wire changes using each record's current value or tombstone. */
+/**
+ * Turns pending changes into wire changes using each record's current value or tombstone. Stops
+ * before the batch gets too big for one request; the rest go in the next round.
+ */
 async function buildChanges(db: TimeTrackerDB, pending: PendingChange[]) {
   const changes: RemoteChange[] = [];
   const orphans: [RecordKind, string][] = [];
+  let bytes = 0;
   for (const p of pending) {
     const record = await syncedTable(db, p.kind).get(p.id);
     if (record) {
-      changes.push({ kind: p.kind, id: p.id, updatedAt: record.updatedAt, deleted: false, data: record });
+      const change: RemoteChange = { kind: p.kind, id: p.id, updatedAt: record.updatedAt, deleted: false, data: record };
+      bytes += new TextEncoder().encode(JSON.stringify(change)).length;
+      if (bytes > MAX_PUSH_BYTES && changes.length > 0) break;
+      changes.push(change);
       continue;
     }
     const tombstone = await db.tombstones.get([p.kind, p.id]);

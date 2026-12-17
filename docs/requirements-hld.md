@@ -178,10 +178,11 @@ Also:
 Todo lists are separate from the plan: they have nothing to do with tasks, labels, the timer, goals or statistics.
 
 - FR-12.1 The user can create, rename and delete any number of named lists (name 1 to 60 characters). Deleting a list asks for confirmation and deletes its items.
-- FR-12.2 A list holds items: one line of text each (1 to 300 characters) with a done checkbox. The user can add, tick and untick, edit, and delete items. Clearing an item's text while editing deletes it.
+- FR-12.2 A list holds items: one line of text each (1 to 300 characters) with a done checkbox. The user can add, tick and untick, open, and delete items. Deleting items that have a description (FR-12.6), one by one or with **Clear done**, asks for confirmation.
 - FR-12.3 Open items are shown oldest first, then done items, most recently ticked first, struck through. **Clear done** deletes the list's done items.
 - FR-12.4 Lists and items sync like every other record (FR-11).
 - FR-12.5 Todo is a tab in the bottom bar, which reads Today, Stats, Todo, Routine, Goals. Settings moved out of the bar to a gear button on the Today screen.
+- FR-12.6 **Descriptions.** Tapping an item opens its page, where its text can be edited and a description added: up to 15,000 characters, with bold, italic, strikethrough, headings, bullet and numbered lists, links, and code blocks. Both save as they are typed. While typing on a touch screen, the formatting toolbar sits above the keyboard in place of the tab bar. Items with a description show an icon in their list. Images are not supported, because a synced record can be at most 64 KB (6.12).
 
 ## 4. Non-functional requirements
 
@@ -258,6 +259,7 @@ The platform is detected once at startup (`Capacitor.isNativePlatform()`) and th
 | State | Zustand | Small, minimal boilerplate |
 | Dates | `date-fns` | Date maths |
 | Charts | Recharts | Statistics charts |
+| Rich text | Tiptap | Todo descriptions. Loaded only when an item is opened |
 | Routing | React Router (hash router) | Avoids 404s on GitHub Pages, works in Capacitor |
 | Tests | Vitest, React Testing Library, Playwright | |
 | Web hosting | GitHub Pages via GitHub Actions | Free, HTTPS (required for service workers) |
@@ -351,6 +353,7 @@ interface TodoItem {       // FR-12
   id: string;              // UUID
   listId: string;
   text: string;
+  description?: string;    // FR-12.6: the editor's HTML; absent when empty
   done: boolean;
   createdAt: number;       // epoch ms
   doneAt: number | null;   // when ticked, for ordering done items
@@ -518,7 +521,7 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 | **Statistics** | Today's progress, goal cards, cards for labels without a goal, daily focus chart with trend, time by label (7 days, 30 days, all time). |
 | **Label** | One label: its goal card, today / yesterday / this week / last week / 7-day average, and daily history with trend (FR-9.10). |
 | **Sign in** | Shown until the user signs in. App name and a **Sign in with Google** button. |
-| **Todo** | Named todo lists with done counts; one list's items to add, tick, edit and delete (FR-12). |
+| **Todo** | Named todo lists with done counts; one list's items to add, tick, open and delete; one item's text and description (FR-12). |
 | **Settings** | Opened from the gear on the Today screen. Timer durations, labels with their **Track time** setting, account (email, sign out, delete account), sync status and **Sync now**. |
 
 ### 6.9 Project structure
@@ -609,7 +612,7 @@ An older change is not stored. The response includes the stored copy (`current`)
 **Pull.** Returns records with `rev > since`, oldest first. The client stores the highest rev it has applied as `lastRev`.
 
 **Client sync loop.** Runs one at a time:
-1. **Push:** send pending changes in batches of 200. A pending change is read from the record's current local value, or sent as a tombstone if the record is gone. After the server accepts a batch, remove each pending change whose `updatedAt` has not changed since it was read.
+1. **Push:** send pending changes in batches of at most 200 changes and 900 KB, so a batch of long descriptions stays under the request limit (6.12). A pending change is read from the record's current local value, or sent as a tombstone if the record is gone. After the server accepts a batch, remove each pending change whose `updatedAt` has not changed since it was read.
 2. **Pull:** request changes since `lastRev` until `hasMore` is false. For each change, compare with the local copy (or the local tombstone):
    - For push results with `current`, apply `current` the same way as a pulled change.
    - If a pending local change for the same record is newer, keep the local one.
@@ -626,6 +629,7 @@ Remote changes are applied with the same Dexie transaction rules as local writes
 - Validation rules (section 7), such as no overlapping tasks, are checked on the device that makes the change. Two offline devices can create tasks that overlap after sync. The app shows them as they are.
 - Last write wins uses device clocks. A device with a clock several minutes off can lose or win a conflict it should not. This is acceptable for one person's own devices.
 - Tombstones are kept forever on the server in v1. They are small.
+- A todo item is one record, so if its description is edited on two devices before they sync, the later edit replaces the whole of the other.
 
 **Adding a record kind:** the server's `RECORD_KINDS` must accept it before any app sends it, so the Worker is deployed first. An older app skips records of kinds it doesn't know but still moves past them, so the Dexie version that adds a kind resets `lastRev` to 0 and pulls everything once (as version 2 did for todo lists). Applying is idempotent, so this only costs one full download.
 
@@ -667,7 +671,7 @@ The app sends the token as a Bearer header, not a cookie. This works across orig
 | Timer can only start on a day task dated today, before its slot ends; a focus stops at the slot's end | Timer |
 | Timer and goals only for tracked labels | Timer, goal form |
 | Time added by hand: 1 to 1440 min, on a tracked task dated today or earlier | Time log |
-| Todo list name 1 to 60 characters, item 1 to 300 characters | Todo screens |
+| Todo list name 1 to 60 characters, item 1 to 300 characters, description up to 15,000 characters and the whole item up to 60,000 bytes as JSON | Todo screens |
 | A label with goals stays tracked | Settings |
 
 ## 8. Testing
@@ -697,6 +701,7 @@ The app sends the token as a Bearer header, not a cookie. This works across orig
 | Expected pace | Based on scheduled hours for the label, with a calendar-day fallback when nothing is scheduled (FR-9, FR-9.4). |
 | Timer across midnight | Credited in full to the day the session started (FR-5.12). |
 | Backup and moving data between devices | Cloud sync replaces the planned JSON export/import (FR-11). |
+| Description format | Stored as HTML. It is only ever shown by loading it into the editor, which drops anything outside its own formatting (scripts, styles, event handlers), so a stored description can't run code (FR-12.6). |
 | Backend | Cloudflare Workers with D1 (SQLite), one database with a `user_id` on every row (6.11). |
 | Sign-in | Google only. The app cannot be used without an account (FR-10.1). |
 | Conflicts | Last write wins per record, by device clock, with future timestamps clamped (6.11). |

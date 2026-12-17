@@ -138,6 +138,13 @@ export interface ActiveTimer {
 
 export const MAX_TODO_LIST_NAME = 60;
 export const MAX_TODO_TEXT = 300;
+/** FR-12.6: characters of text in a description, not counting formatting. */
+export const MAX_DESCRIPTION_LENGTH = 15_000;
+/**
+ * The largest a todo item may be, as JSON. The server refuses records over 64 KB, and one refused
+ * record would stop every other change from syncing, so this stays safely below that.
+ */
+export const MAX_TODO_ITEM_BYTES = 60_000;
 
 export interface TodoList extends Synced {
   id: string;
@@ -149,6 +156,8 @@ export interface TodoItem extends Synced {
   id: string;
   listId: string;
   text: string;
+  /** FR-12.6: formatted text, as the editor's HTML. Absent when empty. Only ever show it through the editor. */
+  description?: string;
   done: boolean;
   createdAt: number;
   /** When it was ticked, for ordering the done items. null while open. */

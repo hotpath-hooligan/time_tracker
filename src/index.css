@@ -511,24 +511,37 @@ button.date-heading {
 
 .todo-text {
   flex: 1;
-  justify-content: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
   min-height: 44px;
-  padding: 0;
-  border: none;
-  background: none;
-  font-weight: 400;
-  text-align: left;
+  color: inherit;
+  text-decoration: none;
   overflow-wrap: anywhere;
+}
+
+.todo-text > span:first-child {
+  min-width: 0;
 }
 
 .todo-items li.done .todo-text {
   color: var(--muted);
+}
+
+.todo-items li.done .todo-text > span:first-child {
   text-decoration: line-through;
 }
 
-.todo-edit {
-  flex: 1;
-  min-width: 0;
+.todo-has-note {
+  flex: none;
+  color: var(--muted);
+}
+
+.todo-has-note .icon {
+  display: block;
+  width: 18px;
+  height: 18px;
 }
 
 .todo-items .icon-button {
@@ -536,6 +549,223 @@ button.date-heading {
   background: none;
   color: var(--muted);
   font-size: 1.3rem;
+}
+
+/* ==== One todo item and its description (FR-12.6) ==== */
+.todo-item-page .screen-header {
+  margin-bottom: 4px;
+}
+
+.todo-item-page .back-link {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.todo-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.todo-heading input[type='checkbox'] {
+  flex: none;
+  margin-top: 12px;
+}
+
+.todo-heading-text {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+}
+
+.todo-heading-text:focus {
+  outline: none;
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+.todo-heading.done .todo-heading-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.editor-toolbar {
+  position: sticky;
+  top: env(safe-area-inset-top);
+  z-index: 10;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+/* Above a touch keyboard. `bottom` is set to the keyboard's height where it covers the page. */
+.editor-toolbar.docked {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 25;
+  margin: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+/* The toolbar takes the place of the tab bar and timer bar while typing. */
+body:has(.editor-toolbar.docked) :is(.tab-bar, .timer-bar) {
+  display: none;
+}
+
+html:has(.editor-toolbar.docked) {
+  scroll-padding-bottom: 72px;
+}
+
+.editor-buttons {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.editor-buttons button {
+  flex: 0 0 auto;
+  min-width: 38px;
+  min-height: 40px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 1.05rem;
+}
+
+.editor-buttons button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.editor-buttons .icon {
+  width: 21px;
+  height: 21px;
+}
+
+.editor-buttons .editor-done {
+  position: sticky;
+  right: 0;
+  margin-left: auto;
+  padding: 0 10px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.editor-link {
+  display: block;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rich-text {
+  min-height: 45vh;
+  outline: none;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.rich-text > :first-child {
+  margin-top: 0;
+}
+
+.rich-text :is(p, ul, ol, pre, blockquote) {
+  margin: 0 0 0.7em;
+}
+
+.rich-text :is(ul, ol) {
+  padding-left: 1.5em;
+}
+
+.rich-text li > :is(p, ul, ol) {
+  margin-bottom: 0.2em;
+}
+
+.rich-text :is(h1, h2, h3) {
+  margin: 1.1em 0 0.4em;
+  color: var(--fg);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  text-transform: none;
+}
+
+.rich-text h1 {
+  font-size: 1.3rem;
+}
+
+.rich-text h3 {
+  font-size: 1rem;
+}
+
+.rich-text :is(code, pre) {
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+}
+
+.rich-text code {
+  padding: 0.15em 0.35em;
+}
+
+/* Code keeps its line breaks and scrolls sideways rather than wrapping. (Both classes, to win over
+   the editor's own styles.) */
+.tiptap.rich-text pre {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.rich-text pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.rich-text blockquote {
+  padding-left: 12px;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+}
+
+.rich-text hr {
+  margin: 1.2em 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+.rich-text p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--muted);
+  pointer-events: none;
 }
 
 /* ==== Task list ==== */

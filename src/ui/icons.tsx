@@ -75,3 +75,39 @@ export const TodoIcon = () => (
     <path d="M12 7h8.5M12 17h8.5" />
   </Icon>
 );
+
+/** An item that has a description. */
+export const NoteIcon = () => (
+  <Icon>
+    <path d="M5 7h14M5 12h14M5 17h8" />
+  </Icon>
+);
+
+export const BulletListIcon = () => (
+  <Icon>
+    <path d="M10 6.5h10M10 12h10M10 17.5h10" />
+    <circle cx="5" cy="6.5" r="1" fill="currentColor" />
+    <circle cx="5" cy="12" r="1" fill="currentColor" />
+    <circle cx="5" cy="17.5" r="1" fill="currentColor" />
+  </Icon>
+);
+
+export const NumberedListIcon = () => (
+  <Icon>
+    <path d="M11 6.5h9M11 12h9M11 17.5h9" />
+    <path d="m4 5.5 1.5-1V10M3.8 14.8c.6-1.2 2.9-1 2.7.4-.1.9-1.6 1.6-2.7 3.3h2.9" />
+  </Icon>
+);
+
+export const CodeIcon = () => (
+  <Icon>
+    <path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14" />
+  </Icon>
+);
+
+export const LinkIcon = () => (
+  <Icon>
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1" />
+    <path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1" />
+  </Icon>
+);

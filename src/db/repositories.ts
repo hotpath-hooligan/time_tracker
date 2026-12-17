@@ -9,6 +9,7 @@ import {
   isTaskTracked,
   isTracked,
   MAX_NOTE_LENGTH,
+  MAX_TODO_ITEM_BYTES,
   MAX_TODO_LIST_NAME,
   MAX_TODO_TEXT,
   TIMER_SETTINGS_ID,
@@ -508,12 +509,23 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     return item;
   }
 
+  /** Every edit of an item's content goes through here, so none can make it too large to sync. */
+  async function putItem(db: TimeTrackerDB, item: TodoItem): Promise<TodoItem> {
+    if (new TextEncoder().encode(JSON.stringify(item)).length > MAX_TODO_ITEM_BYTES) {
+      throw new ValidationError('This description is too long to save. Shorten it, or split it across items.');
+    }
+    const [saved] = await putTracked<TodoItem>(db, 'todoItem', [item]);
+    return saved;
+  }
+
   const todos = {
     /** Oldest list first. */
     listLists: async () =>
       (await getDb().todoLists.toArray()).sort((a, b) => byStamp(a.createdAt, a.id, b.createdAt, b.id)),
 
     getList: (id: string) => getDb().todoLists.get(id),
+
+    getItem: (id: string) => getDb().todoItems.get(id),
 
     /** Open items oldest first, then done items, most recently ticked first. */
     async listItems(listId: string): Promise<TodoItem[]> {
@@ -582,9 +594,19 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     async editItem(id: string, text: string): Promise<TodoItem> {
       const clean = checkText(text, 'the item', MAX_TODO_TEXT);
       const db = getDb();
+      return db.transaction('rw', tracked(db, db.todoItems), async () =>
+        putItem(db, { ...(await getItem(db, id)), text: clean }),
+      );
+    },
+
+    /** FR-12.6: saves the description as the editor's HTML. null (or '') removes it. */
+    async setDescription(id: string, html: string | null): Promise<TodoItem> {
+      const db = getDb();
       return db.transaction('rw', tracked(db, db.todoItems), async () => {
-        const [saved] = await putTracked<TodoItem>(db, 'todoItem', [{ ...(await getItem(db, id)), text: clean }]);
-        return saved;
+        const item = await getItem(db, id);
+        if ((item.description ?? '') === (html ?? '')) return item;
+        const { description: _old, ...rest } = item;
+        return putItem(db, html ? { ...rest, description: html } : rest);
       });
     },
 
@@ -600,22 +622,9 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       });
     },
 
-    deleteItem(id: string) {
+    deleteItems(ids: string[]) {
       const db = getDb();
-      return db.transaction('rw', tracked(db, db.todoItems), () => deleteTracked(db, 'todoItem', [id]));
-    },
-
-    /** Deletes the list's done items. */
-    clearDone(listId: string) {
-      const db = getDb();
-      return db.transaction('rw', tracked(db, db.todoItems), async () => {
-        const items = await db.todoItems.where('listId').equals(listId).toArray();
-        await deleteTracked(
-          db,
-          'todoItem',
-          items.filter((i) => i.done).map((i) => i.id),
-        );
-      });
+      return db.transaction('rw', tracked(db, db.todoItems), () => deleteTracked(db, 'todoItem', ids));
     },
   };
 

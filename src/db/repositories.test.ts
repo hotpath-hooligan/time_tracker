@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startFocus } from '../domain/timer';
-import { DEFAULT_TIMER_SETTINGS, isTaskTracked } from '../domain/types';
+import { DEFAULT_TIMER_SETTINGS, isTaskTracked, MAX_DESCRIPTION_LENGTH } from '../domain/types';
 import { createRepositories, ValidationError } from './repositories';
 import { TimeTrackerDB } from './schema';
 
@@ -380,15 +380,14 @@ describe('todo lists (FR-12)', () => {
     }
   });
 
-  it('clears done items, and deleting a list deletes its items with tombstones that sync', async () => {
+  it('deletes items, and deleting a list deletes its items with tombstones that sync', async () => {
     const list = await repos.todos.createList('Groceries');
     const other = await repos.todos.createList('Trip');
     const milk = await repos.todos.addItem(list.id, 'milk');
     const eggs = await repos.todos.addItem(list.id, 'eggs');
     const passport = await repos.todos.addItem(other.id, 'passport');
-    await repos.todos.setDone(milk.id, true);
 
-    await repos.todos.clearDone(list.id);
+    await repos.todos.deleteItems([milk.id]);
     expect((await repos.todos.listItems(list.id)).map((i) => i.text)).toEqual(['eggs']);
     expect(await db.tombstones.get(['todoItem', milk.id])).toBeDefined();
 
@@ -398,5 +397,42 @@ describe('todo lists (FR-12)', () => {
     expect(await db.pendingChanges.get(['todoItem', eggs.id])).toMatchObject({ deleted: true });
     expect(await db.pendingChanges.get(['todoList', list.id])).toMatchObject({ deleted: true });
     expect(await db.todoItems.get(passport.id)).toBeDefined();
+  });
+
+  it('saves, changes and removes a description, and keeps it through other edits (FR-12.6)', async () => {
+    const list = await repos.todos.createList('Study');
+    const item = await repos.todos.addItem(list.id, 'graphs');
+    expect(item).not.toHaveProperty('description');
+
+    await repos.todos.setDescription(item.id, '<p>BFS <strong>then</strong> DFS</p>');
+    await repos.todos.setDone(item.id, true);
+    await repos.todos.editItem(item.id, 'graph search');
+    expect(await repos.todos.getItem(item.id)).toMatchObject({
+      text: 'graph search',
+      done: true,
+      description: '<p>BFS <strong>then</strong> DFS</p>',
+    });
+
+    await repos.todos.setDescription(item.id, null);
+    expect(await repos.todos.getItem(item.id)).not.toHaveProperty('description');
+    await expect(repos.todos.setDescription('missing', '<p>x</p>')).rejects.toThrow('no longer exists');
+  });
+
+  it('does not record a change when the description is the same', async () => {
+    const list = await repos.todos.createList('Study');
+    const item = await repos.todos.addItem(list.id, 'graphs');
+    const saved = await repos.todos.setDescription(item.id, '<p>a</p>');
+    expect((await repos.todos.setDescription(item.id, '<p>a</p>')).updatedAt).toBe(saved.updatedAt);
+  });
+
+  it('refuses a description too large to sync, and keeps the old one', async () => {
+    const list = await repos.todos.createList('Study');
+    const item = await repos.todos.addItem(list.id, 'graphs');
+    await repos.todos.setDescription(item.id, '<p>short</p>');
+    // 25,000 characters, but 75,000 bytes: the server counts bytes.
+    await expect(repos.todos.setDescription(item.id, `<p>${'अ'.repeat(25_000)}</p>`)).rejects.toThrow('too long to save');
+    expect((await repos.todos.getItem(item.id))?.description).toBe('<p>short</p>');
+    // The most text the editor takes fits, even in a script that needs 3 bytes a character.
+    await repos.todos.setDescription(item.id, `<p>${'अ'.repeat(MAX_DESCRIPTION_LENGTH)}</p>`);
   });
 });
