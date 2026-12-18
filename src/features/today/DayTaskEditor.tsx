@@ -11,7 +11,7 @@ interface Props {
   task?: DayTask;
   /** A new task's starting values, e.g. the times of unknown time to fill in (FR-13.2). */
   prefill?: TaskFormValue;
-  /** A new task's form title. */
+  /** What the form is called for screen readers, when it adds. Nothing names it on screen. */
   title?: string;
   /** A new task's label, when it doesn't exist yet (Sleep, FR-13.5). */
   newLabel?: string;
@@ -19,7 +19,7 @@ interface Props {
 }
 
 /** FR-4.1–4.4: add, edit or delete one task on one day. Changes apply to that day only. */
-export function DayTaskEditor({ date, task, prefill, title = 'Add task', newLabel, onClose }: Props) {
+export function DayTaskEditor({ date, task, prefill, title = 'Add', newLabel, onClose }: Props) {
   const [confirmDelete, setConfirmDelete] = useState<{ task: DayTask; focusMin: number } | null>(null);
   // The form closes itself after onDelete; when a confirmation follows, stay open for it.
   const confirming = useRef(false);
@@ -38,7 +38,7 @@ export function DayTaskEditor({ date, task, prefill, title = 'Add task', newLabe
 
   if (confirmDelete) {
     return (
-      <Modal title="Delete task?" onClose={onClose}>
+      <Modal title="Delete?" onClose={onClose}>
         <p className="error">This deletes {formatDuration(confirmDelete.focusMin)} of recorded focus time.</p>
         <div className="actions">
           <span className="spacer" />
@@ -59,7 +59,7 @@ export function DayTaskEditor({ date, task, prefill, title = 'Add task', newLabe
 
   return (
     <TaskForm
-      title={task ? 'Edit task' : title}
+      title={task ? 'Edit' : title}
       initial={task ?? prefill}
       newLabel={task ? undefined : newLabel}
       allowOvernight

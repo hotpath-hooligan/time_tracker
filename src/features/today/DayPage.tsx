@@ -77,14 +77,14 @@ export function DayPage({
           <p className="placeholder">Nothing planned for this day.</p>
           <div className="actions">
             <button className="primary" onClick={onAddTask}>
-              Add task
+              Add
             </button>
           </div>
         </div>
       ) : (
         <button type="button" className="add-row" onClick={onAddTask}>
           <PlusIcon />
-          Add task
+          Add
         </button>
       )}
     </div>

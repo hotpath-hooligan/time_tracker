@@ -1,9 +1,11 @@
-import { formatDuration } from '../../domain/time';
+import { formatDuration, MINUTES_PER_DAY } from '../../domain/time';
 import { unknownTime, type Gap } from '../../domain/timeline';
+import { splitRows, timeSpent } from '../../domain/timeSpent';
 import { isTracked, type DayTask } from '../../domain/types';
 import type { Labels } from '../../ui/common';
 import { ChevronRightIcon, PlayIcon } from '../../ui/icons';
 import { Progress } from '../../ui/Progress';
+import { SplitBar } from '../../ui/SplitBar';
 import { GapRow, TaskRow, Timeline } from '../../ui/TaskRow';
 
 interface Props {
@@ -42,24 +44,20 @@ export function DayView({
 }: Props) {
   if (tasks.length === 0) return null;
 
-  // FR-2.6: untracked tasks (lunch, commute) are shown but left out of the totals.
-  const tracked = tasks.filter((t) => isTracked(t));
-  const scheduledMin = tracked.reduce((s, t) => s + t.endMin - t.startMin, 0);
-  const focusMin = tracked.reduce((s, t) => s + (totals[t.id] ?? 0), 0) / 60;
-  const dayPct = scheduledMin > 0 ? Math.round((focusMin / scheduledMin) * 100) : 0;
+  // FR-9.1: the day so far, every block counted, tracked or not, as on Stats → Day (FR-9.11).
+  const split = splitRows(timeSpent([{ date: tasks[0].date, elapsedMin, tasks }]), (id) => labels.byId.get(id));
   // FR-13.1: time gone by that no task covers.
   const unknownMin = unknownTime(tasks, elapsedMin).reduce((sum, r) => sum + r.endMin - r.startMin, 0);
 
   return (
     <>
-      {/* FR-9.1: the day's focus against what's scheduled. */}
-      {scheduledMin > 0 && (
-        <div className="day-summary">
-          <p>
-            <strong>{formatDuration(focusMin)}</strong> of {formatDuration(scheduledMin)}
-            <span className="day-summary-pct">{dayPct}%</span>
-          </p>
-          <Progress pct={dayPct} color="var(--accent)" />
+      {split.length > 0 && (
+        <div className="day-split">
+          <SplitBar
+            rows={split}
+            futureMin={isToday ? MINUTES_PER_DAY - elapsedMin : 0}
+            label={split.map((r) => `${r.name} ${formatDuration(r.minutes)}`).join(', ')}
+          />
         </div>
       )}
       {onOpenUnknown && unknownMin > 0 && (

@@ -15,6 +15,7 @@ export interface TaskFormValue {
 }
 
 interface Props {
+  /** For screen readers only: the time can be anything, so the form isn't headed "task". */
   title: string;
   initial?: TaskFormValue;
   /** Throws ValidationError for overlaps etc.; the message is shown in the form. */
@@ -81,7 +82,7 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvern
   }
 
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title} hideTitle onClose={onClose}>
       <form onSubmit={submit} className="form">
         <div className="row">
           <TimeField label="Start" value={start} onChange={setStart} />

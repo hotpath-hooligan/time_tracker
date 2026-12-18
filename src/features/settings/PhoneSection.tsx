@@ -51,7 +51,7 @@ export function PhoneSection({ phoneUse }: { phoneUse: PhoneUse }) {
           checked={tracking.apps}
           onChange={(e) => update({ ...tracking, apps: e.target.checked })}
         />
-        <span className="small">Time in apps, on Unknown time and in Stats.</span>
+        <span className="small">Apps used in unknown time.</span>
       </label>
 
       {tracking.apps && (

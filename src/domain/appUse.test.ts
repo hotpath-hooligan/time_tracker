@@ -3,11 +3,7 @@ import {
   appSessions,
   appStretches,
   atMinute,
-  dailyAppMinutes,
   gapPieces,
-  minutesByApp,
-  usageDates,
-  usageRows,
   type AppEvent,
 } from './appUse';
 
@@ -59,20 +55,6 @@ describe('appSessions', () => {
   });
 });
 
-describe('minutesByApp and dailyAppMinutes', () => {
-  const sessions = appSessions([...use('yt', '20:00', '20:30'), ...use('reddit', '21:00', '21:10'), ...use('yt', '23:50', '23:59')], DAY_FROM, DAY_TO);
-
-  it('adds up each app’s minutes in a range', () => {
-    expect(minutesByApp(sessions, at('20:15'), at('21:05'))).toEqual(new Map([['yt', 15], ['reddit', 5]]));
-  });
-
-  it('gives each day its own minutes', () => {
-    const days = dailyAppMinutes(sessions, [DAY, '2026-12-19']);
-    expect(days.get(DAY)).toEqual(new Map([['yt', 39], ['reddit', 10]]));
-    expect(days.get('2026-12-19')).toEqual(new Map());
-  });
-});
-
 describe('appStretches', () => {
   it('joins an app’s uses a few minutes apart and rounds to 5 minutes', () => {
     const sessions = appSessions([...use('yt', '20:02', '20:30'), ...use('yt', '20:33', '21:12')], DAY_FROM, DAY_TO);
@@ -111,37 +93,5 @@ describe('gapPieces', () => {
       'reddit',
       `${m('21:40')}-${m('22:00')}`,
     ]);
-  });
-});
-
-describe('usageRows', () => {
-  const byDate = new Map<string, Record<string, number>>([
-    ['2026-12-18', { 'youtube.com': 30, 'github.com': 90 }],
-    ['2026-12-17', { 'youtube.com': 70 }],
-    ['2026-12-11', { 'github.com': 140 }],
-    ['2026-12-05', { 'old.com': 60 }], // the first of the 14 days: shown, but not in the 7-day average
-  ]);
-
-  it('covers the 14 days to today', () => {
-    expect(usageDates(DAY)).toHaveLength(14);
-    expect(usageDates(DAY)[0]).toBe('2026-12-05');
-    expect(usageDates(DAY).at(-1)).toBe(DAY);
-  });
-
-  it('gives today, the 7-day average and each day, most used first', () => {
-    const rows = usageRows(byDate, DAY, { 'github.com': 'GitHub' }, null, 10);
-    expect(rows.map((r) => [r.name, r.todayMin, r.average7Min])).toEqual([
-      ['GitHub', 90, 20],
-      ['youtube.com', 30, 10],
-      ['old.com', 0, 0],
-    ]);
-    expect(rows[1].last14.at(-1)).toBe(30);
-    expect(rows[1].last14.at(-2)).toBe(70);
-  });
-
-  it('keeps to the chosen ones, a minute or more, and at most `max`', () => {
-    expect(usageRows(byDate, DAY, {}, ['youtube.com'], 10).map((r) => r.id)).toEqual(['youtube.com']);
-    expect(usageRows(new Map([[DAY, { 'a.com': 0.4 }]]), DAY, {}, null, 10)).toEqual([]);
-    expect(usageRows(byDate, DAY, {}, null, 1).map((r) => r.id)).toEqual(['github.com']);
   });
 });

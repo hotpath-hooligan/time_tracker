@@ -10,11 +10,10 @@ import { isTracked, type ISODate, type Label } from '../../domain/types';
 import { useLabels } from '../../ui/common';
 import { goalTiming } from '../../ui/useGoalStats';
 import { useToday } from '../../ui/useToday';
-import { AppsSection } from './AppsSection';
 import { DailyFocus, LabelCard } from './FocusHistory';
 import { GoalCard } from './GoalCard';
+import { DaySection } from './DaySection';
 import { labelPath } from './paths';
-import { SitesSection } from './SitesSection';
 
 export function StatisticsScreen() {
   const today = useToday();
@@ -27,6 +26,8 @@ export function StatisticsScreen() {
   return (
     <section>
       <h1>Statistics</h1>
+
+      <DaySection today={today} />
 
       <h2>Goals</h2>
       {active.length === 0 ? (
@@ -46,9 +47,6 @@ export function StatisticsScreen() {
       <DailyFocus today={today} title="Daily focus" color="var(--accent)" />
 
       <TimeByLabel today={today} labelsById={labels.byId} />
-
-      <AppsSection today={today} />
-      <SitesSection today={today} />
     </section>
   );
 }

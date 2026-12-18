@@ -2,7 +2,6 @@ import { Capacitor } from '@capacitor/core';
 import { NativeTimerAlerts } from './alerts/NativeTimerAlerts';
 import { WebTimerAlerts } from './alerts/WebTimerAlerts';
 import type { TimerAlerts } from './alerts/TimerAlerts';
-import { createBrowserUse, type BrowserUse } from './browserUse';
 import { createPhoneUse, type PhoneUse } from './phoneUse';
 
 // HLD 6.1: the platform is checked once here. No other code should call Capacitor.isNativePlatform().
@@ -22,11 +21,5 @@ export function getPhoneUse(): PhoneUse | null {
   return phoneUse;
 }
 
-// Phone and tablet browsers don't run the extension; the Android app covers phones (FR-14).
-const onComputer = !isNative && !/Android|iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent ?? '');
-const browserUse: BrowserUse | null = onComputer ? createBrowserUse() : null;
-
-/** FR-15: time on sites, from the browser extension. Null except in the web app on a computer. */
-export function getBrowserUse(): BrowserUse | null {
-  return browserUse;
-}
+// A Stats → Apps card used to keep daily minutes per app on the phone. It's gone, so clear them.
+if (phoneUse) localStorage.removeItem('app-days');

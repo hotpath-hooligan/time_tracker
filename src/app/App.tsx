@@ -24,7 +24,7 @@ const NAV = [
   // Settings opens from the gear on the Today screen.
   { to: '/today', label: 'Today', icon: <TodayIcon />, also: ['/settings', '/unknown'] },
   { to: '/statistics', label: 'Stats', icon: <StatsIcon />, also: ['/labels'] },
-  { to: '/todo', label: 'Todo', icon: <TodoIcon />, also: [] },
+  { to: '/todo', label: 'Checklist', icon: <TodoIcon />, also: [] },
   { to: '/goals', label: 'Goals', icon: <GoalsIcon />, also: [] },
 ];
 

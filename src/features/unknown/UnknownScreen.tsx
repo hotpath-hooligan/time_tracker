@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type CSSProperties } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
-import { appStretches, atMinute, gapPieces, minutesByApp, type AppStretch } from '../../domain/appUse';
+import { appStretches, gapPieces, type AppStretch } from '../../domain/appUse';
 import { labelIdFor } from '../../domain/ids';
 import type { SleepSuggestion } from '../../domain/sleep';
 import { formatDuration, formatHHmm } from '../../domain/time';
@@ -12,21 +12,18 @@ import { isTracked, type DayTask, type ISODate, type Label } from '../../domain/
 import { getPhoneUse } from '../../platform';
 import { getPhoneTracking } from '../../platform/phoneTracking';
 import { BackLink } from '../../ui/BackLink';
-import { errorMessage, LABEL_COLORS, useLabels, type Labels } from '../../ui/common';
+import { errorMessage, LABEL_COLORS, useLabels } from '../../ui/common';
 import type { TaskFormValue } from '../../ui/TaskForm';
 import { TaskRow, Timeline, UnknownRow } from '../../ui/TaskRow';
 import { useNowMin } from '../../ui/useNowMin';
 import { useToday } from '../../ui/useToday';
 import { DayTaskEditor } from '../today/DayTaskEditor';
-import { useAppSessions, type DayApps } from './useAppSessions';
-import { useSiteSessions } from './useSiteSessions';
+import { useAppSessions } from './useAppSessions';
 import { useSleepSuggestion, type SleepState } from './useSleepSuggestion';
 
 /** FR-13.5: the label sleep is saved under, made the first time. */
 const SLEEP = 'Sleep';
 const SLEEP_COLOR = '#7c3aed';
-/** FR-14.3: at most this many apps after a task's length. */
-const APPS_PER_TASK = 3;
 
 type Editing = { date: ISODate; task?: DayTask; prefill?: TaskFormValue; title?: string; newLabel?: string };
 
@@ -39,10 +36,7 @@ interface Addition {
   endMin: number;
 }
 
-/**
- * FR-13.3: a day so far, with its unknown time to fill in, and on Android sleep and apps (FR-14).
- * On a computer, sites take the place of apps (FR-15).
- */
+/** FR-13.3: a day so far, with its unknown time to fill in, and on Android sleep and apps (FR-14). */
 export function UnknownScreen() {
   const [params] = useSearchParams();
   const today = useToday();
@@ -54,10 +48,7 @@ export function UnknownScreen() {
   // FR-14.2: read when the screen opens; Settings is a screen of its own.
   const [tracking] = useState(getPhoneTracking);
   const sleep = useSleepSuggestion(date, tracking.sleep);
-  // Each is null where the other can be read: apps on Android, sites in a computer's browser.
-  const phoneApps = useAppSessions(date, tracking);
-  const sites = useSiteSessions(date);
-  const apps = phoneApps ?? sites;
+  const apps = useAppSessions(date, tracking);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -162,9 +153,7 @@ export function UnknownScreen() {
             dimmed={!isTracked(t)}
             meta={formatDuration(t.endMin - t.startMin)}
             onClick={() => setEditing({ date: t.date, task: t })}
-          >
-            {apps && <TaskApps task={t} apps={apps} labels={labels} />}
-          </TaskRow>
+          />
         )}
         renderGap={renderGap}
       />
@@ -181,21 +170,6 @@ export function UnknownScreen() {
       )}
     </section>
   );
-}
-
-/**
- * FR-14.3: time in apps during a task, plainly: "YouTube 30m, Reddit 10m". Whatever it was, it's
- * shown as it is, with no judgment. A task named after an app doesn't list that app.
- */
-function TaskApps({ task, apps, labels }: { task: DayTask; apps: DayApps; labels: Labels }) {
-  const own = labels.byId.get(task.labelId)?.name.toLowerCase();
-  const used = [...minutesByApp(apps.sessions, atMinute(task.date, task.startMin), atMinute(task.date, task.endMin))]
-    .map(([app, min]) => ({ name: apps.names[app] ?? app, min }))
-    .filter((a) => a.min >= 1 && a.name.toLowerCase() !== own)
-    .sort((a, b) => b.min - a.min)
-    .slice(0, APPS_PER_TASK);
-  if (used.length === 0) return null;
-  return <span className="block-apps">· {used.map((a) => `${a.name} ${formatDuration(a.min)}`).join(', ')}</span>;
 }
 
 /** FR-14.3: a stretch of unknown time spent in one app, to add as a task. */

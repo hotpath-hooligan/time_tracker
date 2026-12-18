@@ -452,34 +452,9 @@ button.date-heading > span {
   font-size: 0.8rem;
 }
 
-/* The day's focus so far, over all its tracked tasks. */
-.day-summary {
-  margin: 0 0 14px;
-}
-
-.day-summary p {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.day-summary strong {
-  color: var(--fg);
-  font-size: 1.05rem;
-}
-
-.day-summary-pct {
-  margin-left: auto;
-  color: var(--fg);
-  font-weight: 600;
-}
-
-.day-summary .progress {
-  height: 4px;
+/* FR-9.1: the day so far, split as on Stats → Day. */
+.day-split {
+  margin: 4px 0 14px;
 }
 
 .row {
@@ -1351,7 +1326,7 @@ button.sleep-main:active:not(:disabled) {
   font-variant-numeric: tabular-nums;
 }
 
-/* "+ Add task" at the end of a timeline, in line with the cards. */
+/* "+ Add" at the end of a timeline, in line with the cards. */
 .add-row {
   display: flex;
   width: calc(100% - 54px);
@@ -2390,18 +2365,6 @@ h1 .dot {
 
 /* ==== FR-14: time in apps ==== */
 
-/* Time in apps during a task, after its length: plain, and cut short if long. */
-.block-apps {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.block-sub > span.block-apps {
-  flex: 0 1 auto;
-}
-
 /* Unknown time that was one app: an empty slot like unknown time, named, with Add. */
 .block-row.unknown.app .block-label {
   color: var(--fg);
@@ -2455,46 +2418,136 @@ button.app-add {
   white-space: nowrap;
 }
 
-/* Stats: one row per app: name, today, 7-day average, last 14 days. No label, so no stripe. */
-.apps-card {
-  gap: 4px;
+/* FR-9.11: where the day's time went. A thin bar of the split, and the list names every part. */
+:root {
+  --unknown-fill: repeating-linear-gradient(135deg, #94a3b8 0 2px, #e2e8f0 2px 5px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --unknown-fill: repeating-linear-gradient(135deg, #64748b 0 2px, #2a3140 2px 5px);
+  }
+}
+
+.day-switch {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.day-switch .icon-button {
+  min-width: 34px;
+}
+
+.spent-card {
+  gap: 16px;
   padding-left: 16px;
 }
 
-.apps-card::before {
+.spent-card::before {
   content: none;
 }
 
-.app-row {
+.spent-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+.spent-bar > span {
+  flex-basis: 0;
+  min-width: 3px;
+}
+
+.spent-bar > .spent-future {
+  background: var(--surface-2);
+}
+
+.spent-list {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 68px 72px 84px;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spent-list li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  font-size: 0.92rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  column-gap: 10px;
+  row-gap: 2px;
 }
 
-.app-row > :nth-child(2),
-.app-row > :nth-child(3) {
-  text-align: right;
+.spent-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--c);
 }
 
-.app-row .app-name {
+.spent-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.app-row .sparkline {
-  height: 22px;
-  margin: 0;
-  gap: 2px;
+.spent-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.app-head {
+/* Unknown opens to the stretches of it spent in one app (FR-14.4). */
+button.spent-open {
+  justify-content: flex-start;
+  gap: 4px;
   min-height: 0;
+  margin: -6px -8px;
+  padding: 6px 8px;
+  border-color: transparent;
+  background: transparent;
+  font-weight: inherit;
+}
+
+button.spent-open:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--surface-2);
+}
+
+button.spent-open .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  transition: transform 0.15s;
+}
+
+button.spent-open[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
+.spent-apps {
+  display: grid;
+  grid-column: 2 / -1;
+  gap: 6px;
+  margin: 6px 0 2px;
+  padding: 0;
+  list-style: none;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.88rem;
+}
+
+.spent-list .spent-apps li {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.spent-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.spent-list li.unknown .spent-name,
+.spent-list li.unknown .spent-value {
+  color: var(--muted);
 }

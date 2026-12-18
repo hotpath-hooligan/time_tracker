@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { splitRows, timeSpent, UNKNOWN_COLOR } from './timeSpent';
+
+const DAY = '2026-12-18';
+const m = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3));
+const task = (labelId: string, from: string, to: string) => ({ labelId, startMin: m(from), endMin: to === '24:00' ? 1440 : m(to) });
+
+const tasks = [
+  task('sleep', '00:00', '06:55'),
+  task('coding', '09:00', '12:00'),
+  task('lunch', '13:00', '13:45'),
+  task('coding', '14:00', '17:00'),
+  task('gym', '18:00', '19:00'),
+];
+
+describe('timeSpent', () => {
+  it('counts each minute of a day once: tasks by label, the rest unknown', () => {
+    const spent = timeSpent([{ date: DAY, elapsedMin: 1440, tasks }]);
+    expect(spent.labels).toEqual(new Map([['sleep', 415], ['coding', 360], ['lunch', 45], ['gym', 60]]));
+    expect(spent.unknownMin).toBe(560);
+    expect(spent.totalMin).toBe(1440);
+    expect([...spent.labels.values(), spent.unknownMin].reduce((a, b) => a + b, 0)).toBe(1440);
+  });
+
+  it('gives the unknown time as ranges, in time order', () => {
+    const spent = timeSpent([{ date: DAY, elapsedMin: 1440, tasks }]);
+    expect(spent.unknown.map((r) => [r.startMin, r.endMin])).toEqual([
+      [m('06:55'), m('09:00')],
+      [m('12:00'), m('13:00')],
+      [m('13:45'), m('14:00')],
+      [m('17:00'), m('18:00')],
+      [m('19:00'), 1440],
+    ]);
+    expect(spent.unknown.reduce((sum, r) => sum + r.endMin - r.startMin, 0)).toBe(spent.unknownMin);
+  });
+
+  it('counts today only up to now', () => {
+    const spent = timeSpent([{ date: DAY, elapsedMin: m('10:00'), tasks }]);
+    expect(spent.labels).toEqual(new Map([['sleep', 415], ['coding', 60]]));
+    expect(spent.unknown.map((r) => [r.startMin, r.endMin])).toEqual([[m('06:55'), m('09:00')]]);
+    expect(spent.unknownMin).toBe(m('10:00') - 415 - 60);
+    expect(spent.totalMin).toBe(m('10:00'));
+  });
+
+  it('adds days together', () => {
+    const spent = timeSpent([
+      { date: DAY, elapsedMin: 1440, tasks: [task('sleep', '00:00', '07:00')] },
+      { date: '2026-12-19', elapsedMin: 1440, tasks: [task('sleep', '00:00', '08:00')] },
+    ]);
+    expect(spent.labels.get('sleep')).toBe(900);
+    expect(spent.unknownMin).toBe(2880 - 900);
+    expect(spent.unknown.map((r) => r.date)).toEqual([DAY, '2026-12-19']);
+  });
+
+  it('is all unknown with nothing to go on', () => {
+    expect(timeSpent([{ date: DAY, elapsedMin: 1440, tasks: [] }])).toMatchObject({ unknownMin: 1440, totalMin: 1440 });
+  });
+});
+
+describe('splitRows', () => {
+  const labelOf = (id: string) => ({ name: id, color: `#${id}` });
+
+  it('lists labels longest first, then Unknown', () => {
+    const rows = splitRows(timeSpent([{ date: DAY, elapsedMin: 1440, tasks }]), labelOf);
+    expect(rows.map((r) => [r.name, r.minutes])).toEqual([
+      ['sleep', 415],
+      ['coding', 360],
+      ['gym', 60],
+      ['lunch', 45],
+      ['Unknown', 560],
+    ]);
+    expect(rows.at(-1)?.color).toBe(UNKNOWN_COLOR);
+  });
+
+  it('folds labels after the sixth into Other', () => {
+    const many = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id, i) => ({ labelId: id, startMin: i * 60, endMin: i * 60 + 60 - i }));
+    const rows = splitRows(timeSpent([{ date: DAY, elapsedMin: 480, tasks: many }]), labelOf);
+    expect(rows.map((r) => r.name)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'Other', 'Unknown']);
+    expect(rows.find((r) => r.name === 'Other')?.minutes).toBe(53 + 54);
+  });
+
+  it('is empty before anything has happened', () => {
+    expect(splitRows(timeSpent([{ date: DAY, elapsedMin: 0, tasks }]), labelOf)).toEqual([]);
+  });
+});

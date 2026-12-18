@@ -37,7 +37,6 @@ src/
   platform/     TimerAlerts: web and native implementations, chosen in platform/index.ts
 server/         Cloudflare Worker + D1: Google sign-in, sessions, sync API
 android/        Capacitor Android project
-extension/      browser extension: time on sites, for the app open in the same browser
 ```
 
 ## Running locally with sign-in and sync
@@ -115,14 +114,6 @@ The release key has its own SHA-1, so Google sign-in needs a second Android OAut
 ## iOS
 
 Not added yet. On a Mac: `npm install @capacitor/ios && npx cap add ios && npx cap open ios`.
-
-## Browser extension
-
-`extension/` records which site is in front of you on a computer (the focused tab, until 2 minutes without input, even with a video playing), and when the computer is locked. It keeps this in the browser for 120 days and only gives it to the app's own page (`https://hotpath-hooligan.github.io/time_tracker/` and the local dev and preview servers), through `src/platform/browserUse.ts`. With it installed, the web app shows time on sites on the Unknown time screen and in Stats; there's no setting (FR-15). The page can also ask for pages opened, from the browser's history, which goes back before the extension was added.
-
-There's no build step. To install it in Chrome (or Edge, Brave): open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension/` folder. After pulling changes, click its reload button there, then reload the app's page. Chrome on Android doesn't run extensions; the phone's own app tracking covers it.
-
-The same folder works in Firefox. Open `about:debugging#/runtime/this-firefox` and click **Load Temporary Add-on**, then choose `extension/manifest.json`. It stays until Firefox restarts. To keep it, it has to be signed by Mozilla, which is free: upload it to addons.mozilla.org as unlisted (self-distributed) and install the signed `.xpi` it gives back.
 
 ## Browser limitation
 

@@ -16,7 +16,7 @@ export function TodoListsScreen() {
   return (
     <section>
       <header className="screen-header">
-        <h1>Todo</h1>
+        <h1>Checklist</h1>
         <button className="primary" onClick={() => setCreating(true)}>
           New list
         </button>
