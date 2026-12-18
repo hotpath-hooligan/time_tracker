@@ -69,7 +69,7 @@ export function TaskRow({ startMin, endMin, label, onClick, onLongPress, highlig
 
 /**
  * A day's time blocks in time order, with the time around them (FR-13.2). `nowMin` is how much of
- * the day has gone (dayElapsedMin): gaps before it are unknown, after it free. `renderBlock` draws
+ * the day has gone (dayElapsedMin): gaps before it are unknown, after it still to come. `renderBlock` draws
  * each block, usually as a keyed TaskRow; `renderGap` draws each gap, by default as a GapRow.
  */
 export function Timeline<T extends { startMin: number; endMin: number }>({
@@ -96,9 +96,13 @@ export function Timeline<T extends { startMin: number; endMin: number }>({
   );
 }
 
-/** A gap as a line: "2h free", or "2h unknown" once it has passed; `onClick` adds a task there (FR-13.2). */
+/**
+ * A gap that has passed as a line, "2h unknown"; `onClick` adds a task there (FR-13.2). Time still
+ * to come isn't shown: the tasks' times already say what's free.
+ */
 export function GapRow({ gap, onClick }: { gap: Gap; onClick?: () => void }) {
-  const text = `${formatDuration(gap.endMin - gap.startMin)} ${gap.past ? 'unknown' : 'free'}`;
+  if (!gap.past) return null;
+  const text = `${formatDuration(gap.endMin - gap.startMin)} unknown`;
   return (
     <li className="gap-row">
       <span className="block-time" aria-hidden />
