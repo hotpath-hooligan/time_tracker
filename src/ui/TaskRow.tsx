@@ -97,9 +97,8 @@ export function Timeline<T extends { startMin: number; endMin: number }>({
 }
 
 /**
- * A gap that has passed as its length on a striped line, the stripes of unknown time in the day
- * split; `onClick` adds a task there (FR-13.2). Time still to come isn't shown: the tasks' times
- * already say what's free.
+ * A gap that has passed as its length on a dashed line; `onClick` adds a task there (FR-13.2).
+ * Time still to come isn't shown: the tasks' times already say what's free.
  */
 export function GapRow({ gap, onClick }: { gap: Gap; onClick?: () => void }) {
   if (!gap.past) return null;

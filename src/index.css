@@ -460,46 +460,13 @@ button.date-heading > span {
   font-size: 0.8rem;
 }
 
-/* FR-9.1: the day so far, split as in FR-9.11. The bar opens the list of its parts. */
+/* FR-9.1: the day so far, split as in FR-9.11: a thin bar, and the list of its parts. */
 .day-split {
   margin: 4px 0 14px;
 }
 
-button.day-split-toggle {
-  display: flex;
-  width: 100%;
-  min-height: 0;
-  margin: -8px 0;
-  padding: 8px 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  gap: 8px;
-  color: var(--muted);
-}
-
-button.day-split-toggle:active:not(:disabled) {
-  transform: none;
-}
-
-.day-split-toggle .spent-bar {
-  flex: 1;
-}
-
-.day-split-toggle .icon {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  margin-right: -2px;
-  transition: transform 0.15s;
-}
-
-.day-split-toggle[aria-expanded='true'] .icon {
-  transform: rotate(180deg);
-}
-
 .day-split .spent-list {
-  margin: 14px 24px 4px 0;
+  margin: 14px 0 4px;
   font-size: 0.9rem;
 }
 
@@ -1244,14 +1211,10 @@ button.block-play {
   font-size: 0.78rem;
 }
 
-/* Striped like unknown time in the day split (FR-9.1), so the line says what it is. */
 .gap-text::after {
   content: '';
   flex: 1;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--unknown-fill);
-  opacity: 0.7;
+  border-top: 1px dashed var(--border);
 }
 
 /* FR-13.2: unknown time that has passed: tap to fill it in. */

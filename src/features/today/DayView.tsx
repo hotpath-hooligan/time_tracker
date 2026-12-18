@@ -4,11 +4,10 @@ import type { Gap } from '../../domain/timeline';
 import { splitRows, timeSpent, type SplitRow } from '../../domain/timeSpent';
 import { isTracked, type DayTask } from '../../domain/types';
 import type { Labels } from '../../ui/common';
-import { ChevronDownIcon, ChevronRightIcon, PlayIcon } from '../../ui/icons';
+import { ChevronRightIcon, PlayIcon } from '../../ui/icons';
 import { Progress } from '../../ui/Progress';
 import { SplitBar } from '../../ui/SplitBar';
 import { GapRow, TaskRow, Timeline } from '../../ui/TaskRow';
-import { useSplitOpen } from './useSplitOpen';
 
 interface Props {
   tasks: DayTask[];
@@ -32,43 +31,37 @@ interface Props {
 }
 
 /**
- * FR-9.1, FR-9.11: the day so far as a thin bar. Tapping it opens the list of its parts, with their
- * times; Unknown there opens the Unknown time screen (FR-13.3).
+ * FR-9.1, FR-9.11: the day so far as a thin bar, with the list of its parts and their times under
+ * it. Unknown there opens the Unknown time screen (FR-13.3).
  */
 function DaySplit({ rows, futureMin, onOpenUnknown }: { rows: SplitRow[]; futureMin: number; onOpenUnknown?: () => void }) {
-  const [open, toggle] = useSplitOpen();
   return (
     <div className="day-split">
-      <button type="button" className="day-split-toggle" aria-expanded={open} onClick={toggle}>
-        <SplitBar rows={rows} futureMin={futureMin} label={rows.map((r) => `${r.name} ${formatDuration(r.minutes)}`).join(', ')} />
-        <ChevronDownIcon />
-      </button>
-      {open && (
-        <ul className="spent-list">
-          {rows.map((r) => {
-            const swatch = <span className="spent-swatch" style={{ '--c': r.color } as CSSProperties} />;
-            const value = <span className="spent-value">{formatDuration(r.minutes)}</span>;
-            return r.key === 'unknown' && onOpenUnknown ? (
-              <li key={r.key} className="unknown">
-                <button type="button" className="spent-row" onClick={onOpenUnknown}>
-                  {swatch}
-                  <span className="spent-name">
-                    {r.name}
-                    <ChevronRightIcon />
-                  </span>
-                  {value}
-                </button>
-              </li>
-            ) : (
-              <li key={r.key} className={r.key === 'unknown' ? 'unknown' : undefined}>
+      <SplitBar rows={rows} futureMin={futureMin} />
+      <ul className="spent-list">
+        {rows.map((r) => {
+          const swatch = <span className="spent-swatch" style={{ '--c': r.color } as CSSProperties} />;
+          const value = <span className="spent-value">{formatDuration(r.minutes)}</span>;
+          return r.key === 'unknown' && onOpenUnknown ? (
+            <li key={r.key} className="unknown">
+              <button type="button" className="spent-row" onClick={onOpenUnknown}>
                 {swatch}
-                <span className="spent-name">{r.name}</span>
+                <span className="spent-name">
+                  {r.name}
+                  <ChevronRightIcon />
+                </span>
                 {value}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+              </button>
+            </li>
+          ) : (
+            <li key={r.key} className={r.key === 'unknown' ? 'unknown' : undefined}>
+              {swatch}
+              <span className="spent-name">{r.name}</span>
+              {value}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

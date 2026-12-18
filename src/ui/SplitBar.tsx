@@ -3,11 +3,11 @@ import type { SplitRow } from '../domain/timeSpent';
 
 /**
  * FR-9.1: a thin bar of a day's split (FR-9.11), with the rest of today, still to come, left empty.
- * `label` reads out every part, since the bar has no list beside it.
+ * Only a picture: the list under it names every part, for screen readers too.
  */
-export function SplitBar({ rows, futureMin = 0, label }: { rows: SplitRow[]; futureMin?: number; label: string }) {
+export function SplitBar({ rows, futureMin = 0 }: { rows: SplitRow[]; futureMin?: number }) {
   return (
-    <div className="spent-bar" role="img" aria-label={label}>
+    <div className="spent-bar" aria-hidden>
       {rows.map((r) => (
         <span key={r.key} style={{ flexGrow: r.minutes, background: r.color }} title={`${r.name} ${formatDuration(r.minutes)}`} />
       ))}
