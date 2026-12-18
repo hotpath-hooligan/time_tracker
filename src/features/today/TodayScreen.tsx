@@ -19,9 +19,6 @@ import { PAGE_GAP_PX, useDayPager } from './useDayPager';
 
 const dayAfter = (date: ISODate, days: number) => toISODate(addDays(parseISO(date), days));
 
-/** Set once the user has held a task to edit it, so the hint can go. */
-const EDIT_HINT_KEY = 'editHintSeen';
-
 export function TodayScreen() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -50,14 +47,6 @@ export function TodayScreen() {
     const t = await repos.activeTimer.get();
     return t && t.phase !== 'ready' ? t.dayTaskId : undefined;
   }, []);
-  const [editHint, setEditHint] = useState(() => !localStorage.getItem(EDIT_HINT_KEY));
-  const editTaskHeld = (task: DayTask) => {
-    if (editHint) {
-      localStorage.setItem(EDIT_HINT_KEY, '1');
-      setEditHint(false);
-    }
-    setEditing({ task });
-  };
   // The start button on the task scheduled now: straight into focus on the Timer screen.
   const startNow = (task: DayTask) => {
     // Browsers play sound, and some ask for notifications, only from a tap: do both in this one (FR-6.3, FR-6.4).
@@ -148,11 +137,10 @@ export function TodayScreen() {
                 labels={labels}
                 enter={role === 'cur' && jump?.date === day ? jump.from : undefined}
                 timedTaskId={timedTaskId}
-                editHint={editHint && role === 'cur'}
                 // FR-5.3: today's tasks open the timer. FR-7.3: past days open the time log to fix missed time.
                 onTaskClick={day === today ? (t) => navigate(`/timer?task=${t.id}`) : day < today ? setLogFor : undefined}
                 // FR-4.1: hold any task to edit it.
-                onTaskLongPress={editTaskHeld}
+                onTaskLongPress={(task) => setEditing({ task })}
                 onStart={day === today ? startNow : undefined}
                 onAddTask={() => setEditing({})}
                 onGapClick={fillGap}

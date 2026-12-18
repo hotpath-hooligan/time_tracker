@@ -19,8 +19,6 @@ interface Props {
   enter?: 'next' | 'prev';
   /** The task the timer is running on, if any. */
   timedTaskId?: string;
-  /** Show "Hold a task to edit it" under the tasks, until the user has done it once. */
-  editHint: boolean;
   onTaskClick?: (task: DayTask) => void;
   onTaskLongPress: (task: DayTask) => void;
   onStart?: (task: DayTask) => void;
@@ -39,7 +37,6 @@ export function DayPage({
   labels,
   enter,
   timedTaskId,
-  editHint,
   onTaskClick,
   onTaskLongPress,
   onStart,
@@ -85,13 +82,10 @@ export function DayPage({
           </div>
         </div>
       ) : (
-        <>
-          <button type="button" className="add-row" onClick={onAddTask}>
-            <PlusIcon />
-            Add task
-          </button>
-          {editHint && <p className="muted small center">Hold a task to edit it.</p>}
-        </>
+        <button type="button" className="add-row" onClick={onAddTask}>
+          <PlusIcon />
+          Add task
+        </button>
       )}
     </div>
   );
