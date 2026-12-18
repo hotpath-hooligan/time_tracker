@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VERSION_CODE: ${{ github.run_number }}
-      TAG: v1.0.${{ github.run_number }}
+      TAG: v1.1.${{ github.run_number }}
     steps:
       - name: Check signing secrets
         env:

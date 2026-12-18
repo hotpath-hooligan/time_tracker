@@ -101,7 +101,7 @@ On the phone, allow notifications and **Alarms & reminders** (exact alarms) when
 
 ### Releases and updates (Obtainium)
 
-`.github/workflows/android-release.yml` builds a signed release APK on every push to `main` that changes the app (not `server/`, `docs/` or Markdown), and publishes it as a GitHub release tagged `v1.0.<run number>`. The run number is also the `versionCode`, so each release installs over the previous one. To update the phone automatically, install [Obtainium](https://github.com/ImranR98/Obtainium) and add the repository URL as an app.
+`.github/workflows/android-release.yml` builds a signed release APK on every push to `main` that changes the app (not `server/`, `docs/` or Markdown), and publishes it as a GitHub release tagged `v1.1.<run number>` (the minor version is set in the workflow and in `android/app/build.gradle`). The run number is also the `versionCode`, so each release installs over the previous one. To update the phone automatically, install [Obtainium](https://github.com/ImranR98/Obtainium) and add the repository URL as an app.
 
 Signing uses a release key, not the debug key. It needs two repository secrets (**Secrets and variables → Actions → Secrets**):
 
