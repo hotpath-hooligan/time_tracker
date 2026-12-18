@@ -1,5 +1,5 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
-import { formatDuration, formatHHmm } from '../domain/time';
+import { formatDuration, formatHHmm, type TimeRange } from '../domain/time';
 import { timeline, type Gap } from '../domain/timeline';
 import type { Label } from '../domain/types';
 import { PlusIcon } from './icons';
@@ -119,7 +119,7 @@ export function GapRow({ gap, onClick }: { gap: Gap; onClick?: () => void }) {
 }
 
 /** FR-13.3: a stretch of unknown time as a card, to tap and fill in. */
-export function UnknownRow({ gap, onClick }: { gap: Gap; onClick: () => void }) {
+export function UnknownRow({ gap, onClick }: { gap: TimeRange; onClick: () => void }) {
   return (
     <li className="block-row unknown">
       <span className="block-time" aria-hidden>

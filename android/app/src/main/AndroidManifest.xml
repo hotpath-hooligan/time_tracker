@@ -45,4 +45,17 @@
     <!-- FR-13.6: when the phone was locked and unlocked, to find the night's sleep. Not granted at
          install: the user turns on Usage access in Settings, from the Unknown time screen. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+
+    <!-- FR-14.2: to list the apps that can be tracked (Android 11+ hides other apps without this),
+         and the home screen, which isn't counted. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
 </manifest>

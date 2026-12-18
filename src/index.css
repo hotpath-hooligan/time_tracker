@@ -2387,3 +2387,114 @@ h1 .dot {
   padding: 20px;
   text-align: center;
 }
+
+/* ==== FR-14: time in apps ==== */
+
+/* Time in apps during a task, after its length: plain, and cut short if long. */
+.block-apps {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.block-sub > span.block-apps {
+  flex: 0 1 auto;
+}
+
+/* Unknown time that was one app: an empty slot like unknown time, named, with Add. */
+.block-row.unknown.app .block-label {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+button.app-add {
+  flex: none;
+  min-height: 34px;
+  margin-right: 10px;
+  padding: 0 14px;
+  font-size: 0.85rem;
+}
+
+/* Settings: all apps or selected apps, then the apps to choose from. */
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.app-picker {
+  display: grid;
+  gap: 2px;
+  max-height: 360px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.app-picker label.checkbox {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 40px;
+}
+
+.app-picker label.checkbox .small {
+  grid-column: 3;
+}
+
+.choice input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.app-picker .app-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Stats: one row per app: name, today, 7-day average, last 14 days. No label, so no stripe. */
+.apps-card {
+  gap: 4px;
+  padding-left: 16px;
+}
+
+.apps-card::before {
+  content: none;
+}
+
+.app-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 68px 72px 84px;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.app-row > :nth-child(2),
+.app-row > :nth-child(3) {
+  text-align: right;
+}
+
+.app-row .app-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-row .sparkline {
+  height: 22px;
+  margin: 0;
+  gap: 2px;
+}
+
+.app-head {
+  min-height: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}

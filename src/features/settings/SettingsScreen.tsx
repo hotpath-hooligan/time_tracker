@@ -11,6 +11,7 @@ import { BackLink } from '../../ui/BackLink';
 import { errorMessage } from '../../ui/common';
 import { Modal } from '../../ui/Modal';
 import { useAutosave } from '../../ui/useAutosave';
+import { PhoneSettings } from './PhoneSection';
 import { useSyncInfo } from '../../ui/useSyncInfo';
 
 const FIELDS: { key: keyof TimerSettings; label: string; min: number; max: number; unit: string }[] = [
@@ -32,6 +33,7 @@ export function SettingsScreen() {
       {saved && <TimerSettingsForm saved={saved} />}
       <h2>Sound</h2>
       <SoundSection />
+      <PhoneSettings />
       {auth.status === 'signedIn' && (
         <>
           <h2>Sync</h2>

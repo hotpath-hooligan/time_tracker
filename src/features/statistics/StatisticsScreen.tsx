@@ -10,6 +10,7 @@ import { isTracked, type ISODate, type Label } from '../../domain/types';
 import { useLabels } from '../../ui/common';
 import { goalTiming } from '../../ui/useGoalStats';
 import { useToday } from '../../ui/useToday';
+import { AppsSection } from './AppsSection';
 import { DailyFocus, LabelCard } from './FocusHistory';
 import { GoalCard } from './GoalCard';
 import { labelPath } from './paths';
@@ -44,6 +45,8 @@ export function StatisticsScreen() {
       <DailyFocus today={today} title="Daily focus" color="var(--accent)" />
 
       <TimeByLabel today={today} labelsById={labels.byId} />
+
+      <AppsSection today={today} />
     </section>
   );
 }

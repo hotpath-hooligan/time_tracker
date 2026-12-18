@@ -7,7 +7,7 @@ import type { ISODate } from '../../domain/types';
 import { getPhoneUse } from '../../platform';
 
 export type SleepState =
-  /** Not on Android, or still reading. */
+  /** Not on Android, sleep not tracked, or still reading. */
   | { status: 'none' }
   /** FR-13.6: usage access is off. */
   | { status: 'needsAccess' }
@@ -17,11 +17,12 @@ export type SleepState =
 type Read = { date: ISODate; at: number; events: ScreenEvent[] } | { date: ISODate; needsAccess: true };
 
 /**
- * FR-13.5: the sleep of the night that ended on `date`, from when the phone was locked. The phone
- * is read again when the app comes back to the front, e.g. from turning on usage access.
+ * FR-13.5: the sleep of the night that ended on `date`, from when the phone was locked, when the
+ * user tracks sleep (FR-14.2). The phone is read again when the app comes back to the front, e.g.
+ * from turning on usage access.
  */
-export function useSleepSuggestion(date: ISODate): SleepState {
-  const phoneUse = getPhoneUse();
+export function useSleepSuggestion(date: ISODate, enabled: boolean): SleepState {
+  const phoneUse = enabled ? getPhoneUse() : null;
   const [read, setRead] = useState<Read | null>(null);
 
   useEffect(() => {
@@ -60,7 +61,7 @@ export function useSleepSuggestion(date: ISODate): SleepState {
   // The night is on this day and the evening before: tasks on either cover part of it.
   const tasks = useLiveQuery(() => repos.days.listTasksBetween(shiftDate(date, -1), date), [date]);
 
-  if (!read || read.date !== date || !tasks) return { status: 'none' };
+  if (!phoneUse || !read || read.date !== date || !tasks) return { status: 'none' };
   if ('needsAccess' in read) return { status: 'needsAccess' };
   return { status: 'found', sleep: suggestSleep(sleep, date, tasks) };
 }

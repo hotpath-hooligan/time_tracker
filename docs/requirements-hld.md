@@ -187,13 +187,22 @@ The aim is to account for the whole day: what happened in the time no task cover
 - FR-13.2 Today's timeline covers the whole day, 00:00 to 24:00: free time is shown before the first task and after the last as well as between tasks. Free time that has passed reads "unknown" ("2h unknown"); today, the stretch the current time falls in is split there. Tapping unknown time opens **Add task** with its times and **Track time** off. Nothing else marks it out: no icons or prompts on the timeline.
 - FR-13.3 **Unknown time screen.** On Today, a day with tasks and unknown time shows its total under the day's progress, as a quiet line ("4h 50m unknown ›") that opens the Unknown time screen for that day. The screen shows the total and the day up to now: its tasks (tap to edit) and each stretch of unknown time as a card (tap to fill it in, as in FR-13.2). Tasks still to come today are left out.
 - FR-13.4 Filled-in time is saved as an untracked task (FR-2.6), with any label. A filled-in stretch that runs past midnight is split like any task (FR-4.4).
-- FR-13.5 **Sleep (Android).** The Unknown time screen suggests the sleep of the night that ended on that day, as a card: "Sleep 23:40–06:55 · 7h 15m". **Add** saves it at once as an untracked task with the label **Sleep** (created the first time), split at midnight. Tapping the card opens it in the task form to change first. The sleep is the longest stretch the phone wasn't used that is 3 hours or more and starts between 18:00 the evening before and 12:00:
+- FR-13.5 **Sleep (Android).** With **Track sleep** on (FR-14.2), the Unknown time screen suggests the sleep of the night that ended on that day, as a card: "Sleep 23:40–06:55 · 7h 15m". **Add** saves it at once as an untracked task with the label **Sleep** (created the first time), split at midnight. Tapping the card opens it in the task form to change first. The sleep is the longest stretch the phone wasn't used that is 3 hours or more and starts between 18:00 the evening before and 12:00:
   - The phone is in use while its screen is on and unlocked. A screen lit over the lock screen, by a notification or an alarm, isn't use. On a phone with no lock screen, the screen being on is use.
   - Uses less than 10 minutes apart count as one. A use of 10 minutes or less, with an hour or more unused either side, doesn't break the stretch (checking the time in the night).
   - A stretch still going (the phone not used since) doesn't count.
   - The times round to 5 minutes. Any part a task already covers, on either day, is left out, keeping the longest part left; under an hour left means no suggestion. So once the night is filled in, the card goes.
-- FR-13.6 Reading when the phone was locked needs **Usage access**, a permission the user turns on in Android settings. Until then, the card says "Find it from when your phone was locked." with **Allow**, which opens that setting; the screen checks again when the user comes back. The lock times are read on the device when the screen opens and are never stored or synced; only a saved task is. The web and iOS apps show no sleep card.
+- FR-13.6 Reading when the phone was locked needs **Usage access**, a permission the user turns on in Android settings. Until then, the card says "Needs Usage access." with **Allow**, which opens that setting; the screen checks again when the user comes back. The lock times are read on the device when the screen opens and are never stored or synced; only a saved task is. The web and iOS apps show no sleep card.
 - FR-13.7 (Later: guesses from what the user usually does at that time, shown only on the Unknown time screen.)
+
+### FR-14 Time in apps (Android)
+
+How long apps were on screen, such as Reddit or YouTube. It is shown plainly, "YouTube 30m", with no judgment: the time may have been research as easily as a break.
+
+- FR-14.1 An app is on screen from one of its screens coming to the front until none of them is. One app is in front at a time, so another app coming to the front ends it, and the screen turning off does too. Moves between an app's own screens less than a minute apart count as one stretch. Apps used in a browser count as the browser.
+- FR-14.2 **Settings → Phone** (Android only) has two switches, both off until the user turns them on: **Track sleep** (FR-13.5) and **Track apps**. With Track apps on, the user picks **All apps** (every app with an icon, except this one and the home screen) or **Selected apps**, ticked in a list of the phone's apps, most used in the last 7 days first, with that time. Both need Usage access (FR-13.6): turning one on without it opens the setting, and the section offers **Allow** until it's on. The choices are per device, not synced.
+- FR-14.3 **Unknown time screen.** Unknown time that was mostly one tracked app shows as that app: its uses joined across gaps under 5 minutes, rounded to 5 minutes, at least 15 minutes long, the longer kept where two overlap. The rest stays unknown. **Add** saves it at once as an untracked task with the app's name as its label (created the first time); tapping the card opens it in the task form first. Each task also shows the tracked apps' time during it, after its length ("3h · YouTube 25m"), up to 3 apps, leaving out an app the task is named after.
+- FR-14.4 **Stats → Apps**: for each tracked app used in the last 14 days, up to 10, most used first: today, the average a day over the 7 days before today, and a 14-day bar sparkline. Android keeps only about a week of this detail, so each finished day's minutes per app are kept on the device (never synced) for 120 days, for every app with an icon, so an app chosen later has its past too.
 
 ## 4. Non-functional requirements
 
@@ -204,7 +213,7 @@ The aim is to account for the whole day: what happened in the time no task cover
 - NFR-5 **Responsive:** mobile first, usable from 360px wide up to desktop.
 - NFR-6 **Performance:** first load under 3 seconds on a mid-range phone. Interactions under 100 ms.
 - NFR-7 **Storage durability:** the web version calls `navigator.storage.persist()` on first run.
-- NFR-8 **Privacy:** the user's data is stored on the device and in Cloudflare D1, linked to their Google account ID and email. It is used only to sync the user's own devices. No analytics, no sharing. On Android, the times the phone was locked and unlocked are read on the device to suggest sleep, and are never stored or sent anywhere (FR-13.6). Deleting the account deletes the server copy (FR-10.7).
+- NFR-8 **Privacy:** the user's data is stored on the device and in Cloudflare D1, linked to their Google account ID and email. It is used only to sync the user's own devices. No analytics, no sharing. On Android, with the user's choice, the times the phone was locked and unlocked and when apps were on screen are read on the device. Lock times are never stored; daily minutes per app are kept on the device only. Neither is ever sent anywhere (FR-13.6, FR-14.4). Deleting the account deletes the server copy (FR-10.7).
 - NFR-10 **Security:** the server verifies every Google ID token's signature, issuer, audience, and expiry. Session tokens are random and stored only as SHA-256 hashes. Every database query is scoped to the user from the session, never to an ID sent by the client.
 - NFR-11 **Sync cost:** stays within the Cloudflare Workers free plan for a single user (each sync request uses at most a few D1 queries, using `batch()`).
 - NFR-9 **Accessibility:** all timer controls work with a keyboard and screen reader. The remaining time is announced at phase changes, not every second.
@@ -488,14 +497,14 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 | Screen | Purpose |
 |---|---|
 | **Today** (home) | The day's progress (FR-9.1), then its tasks as a timeline: start and end times beside each task, free time between tasks, and a progress bar on each task with focus; untracked tasks greyed out. The task scheduled now is outlined and has a start button (FR-4.1). Tap a task to open the timer on it; hold a task to edit or delete it (FR-4.1). The timeline covers the whole day: free time that has passed reads "unknown" and can be tapped to add a task there, and the day's unknown total, under its progress, opens the Unknown time screen (FR-13). Swipe left or right, or use the arrows, to view other days; the date in the heading opens a date picker, and **Today** returns to today. The day follows the finger, with the next day beside it, and slides into place on release (or springs back after a short drag); the arrows slide the same way, and a jump further through the date picker fades the day in. On a past day, tapping a task opens its time log (FR-7.3). **Add task** adds a task to the shown day (FR-4.1). |
-| **Unknown time** | Opened from Today for today or a past day. The day's unknown total, on Android the night's sleep to add, and the day so far: tasks (tap to edit) and unknown time as cards to fill in (FR-13.3, FR-13.5). |
+| **Unknown time** | Opened from Today for today or a past day. The day's unknown total, on Android the night's sleep to add, and the day so far: tasks (tap to edit) with time in apps, and unknown time as cards to fill in, or as an app's stretch to add (FR-13.3, FR-13.5, FR-14.3). |
 | **Timer** | A full-screen focus mode without the tab bar: the task as the title (tap it to pick another tracked task), countdown, phase, focus so far against the task's time, **Adjust time**, one main button (start, pause, resume or skip break) and **Stop**. A small timer bar, with a pause button and a line showing the phase's progress, stays visible on other screens while a timer is active. |
 | **Goals** | Goals with their progress and checklist counts; create goals. One goal: its progress, checklist, and **Edit** (FR-8.4). |
-| **Statistics** | Goal cards, cards for labels without a goal, daily focus chart with trend, time by label (7 days, 30 days, all time). |
+| **Statistics** | Goal cards, cards for labels without a goal, daily focus chart with trend, time by label (7 days, 30 days, all time), and on Android time in apps (FR-14.4). |
 | **Label** | One label: its goal card, today / yesterday / this week / last week / 7-day average, and daily history with trend (FR-9.10). |
 | **Sign in** | Shown until the user signs in. App name and a **Sign in with Google** button. |
 | **Todo** | Named todo lists with done counts; one list's items to add, tick, open and delete; one item's text and description (FR-12). Renaming and deleting a list, and deleting an item, are in a ⋯ menu. |
-| **Settings** | Opened from the gear on the Today screen. Timer durations (− and + buttons, saved as they change), the end-of-phase sound (a switch), account (email, sign out, delete account), sync status and **Sync now**. |
+| **Settings** | Opened from the gear on the Today screen. Timer durations (− and + buttons, saved as they change), the end-of-phase sound (a switch), on Android what the phone tracks (FR-14.2), account (email, sign out, delete account), sync status and **Sync now**. |
 
 ### 6.9 Project structure
 
@@ -512,7 +521,8 @@ src/
   domain/           pure functions: time maths, timer engine, reconciliation, goal stats, validation
   platform/
     alerts/         TimerAlerts interface, web and native implementations
-    phoneUse.ts     when the phone was locked (Android plugin, FR-13.5)
+    phoneUse.ts     when the phone was locked and apps were on screen (Android plugin, FR-13.5, FR-14)
+    phoneTracking.ts, appDays.ts   what the phone tracks, and kept daily app minutes (device only)
   db/               Dexie schema, repositories, migrations
   auth/             Google sign-in, session storage, sign-in screen
   sync/             sync engine, API client
@@ -631,7 +641,7 @@ The app sends the token as a Bearer header, not a cookie. This works across orig
 
 **Request limits:** request bodies over 1 MB are rejected. Each record's `data` must be at most 64 KB, `kind` must be one of the record kinds, and `id` at most 200 characters.
 
-### 6.13 Sleep from phone use (Android)
+### 6.13 Sleep and apps from phone use (Android)
 
 The app's own Capacitor plugin, `PhoneUsePlugin.java`, registered in `MainActivity`, reads Android's usage events with `UsageStatsManager.queryEvents`, keeping four kinds: `KEYGUARD_HIDDEN` (unlock), `KEYGUARD_SHOWN` (lock), `SCREEN_INTERACTIVE` (on) and `SCREEN_NON_INTERACTIVE` (off). These exist from Android 9; the plugin returns none before that. The manifest declares `PACKAGE_USAGE_STATS`, which the user grants as Usage access in Settings (`Settings.ACTION_USAGE_ACCESS_SETTINGS`); `AppOpsManager` tells whether it is on.
 
@@ -640,10 +650,18 @@ interface PhoneUse {                                     // src/platform/phoneUs
   isAllowed(): Promise<boolean>;
   openSettings(): Promise<void>;
   screenEvents(from: number, to: number): Promise<{ at: number; kind: 'unlock' | 'lock' | 'on' | 'off' }[]>;
+  listApps(): Promise<{ id: string; name: string; recentMin: number }[]>;            // FR-14.2
+  appEvents(from: number, to: number, apps: string[] | null): Promise<{             // FR-14.1; null: all apps
+    events: { at: number; app: string; kind: 'start' | 'stop'; activity: string }[];
+    names: Record<string, string>;
+    earliest: number | null;
+  }>;
 }
 ```
 
 For the night that ends on a date, the Unknown time screen reads the events from 12:00 the day before to 14:00 (or now), and `domain/sleep.ts` works out the sleep (FR-13.5): spans in use, then the stretches between them, then the longest that qualifies, then the times without the parts tasks cover. Android keeps a few days of usage events, so the suggestion is there when the user fills in the day that evening or the next; older days may have none.
+
+For apps (FR-14), the plugin also lists launchable apps (`queryIntentActivities` for `MAIN`/`LAUNCHER`, minus `HOME`; the manifest declares both in `<queries>` so Android 11+ shows them) with their foreground minutes from `queryAndAggregateUsageStats`, and returns `ACTIVITY_RESUMED` / `ACTIVITY_PAUSED` events with each app's name and the time of the earliest event, which tells how far back Android's records go. `domain/appUse.ts` turns events into sessions, per-day minutes and stretches.
 
 The alarm clock was considered as the source and rejected: `AlarmManager.getNextAlarmClock()` gives only the next alarm, with no history of when it rang, and says nothing about when the user fell asleep.
 
@@ -664,7 +682,7 @@ The alarm clock was considered as the source and rejected: `AlarmManager.getNext
 
 ## 8. Testing
 
-- **Unit (`domain/`):** unknown time and the whole-day timeline; sleep from screen events (lock screen or none, a look at the phone in the night, a longer use, no stretch long enough, tasks covering part of the night); timer remaining-time maths, pause/resume, reconciliation when the app was closed during focus, during break, and across both; long-break counting; goal stats edge cases (goal not started, ended, last day, over-completion, nothing scheduled in range, days with no plan in the middle of the range, scheduled time added or removed after the goal was created).
+- **Unit (`domain/`):** unknown time and the whole-day timeline; sleep from screen events (lock screen or none, a look at the phone in the night, a longer use, no stretch long enough, tasks covering part of the night); app sessions (moves between an app's screens, another app in front, on screen at either end of the range), minutes per app and day, app stretches (joined, rounded, too short, overlapping) and splitting unknown time around them; timer remaining-time maths, pause/resume, reconciliation when the app was closed during focus, during break, and across both; long-break counting; goal stats edge cases (goal not started, ended, last day, over-completion, nothing scheduled in range, days with no plan in the middle of the range, scheduled time added or removed after the goal was created).
 - **Sync (`src/sync`):** pending changes recorded in the same transaction as writes; push removes only unchanged pending changes; pull applies newer remote changes, ignores older ones, respects local tombstones and newer pending changes; two simulated devices converge after editing the same records offline.
 - **Server (`server/`, in the Workers runtime with a local D1):** ID token checks (bad signature, wrong `aud`, wrong `iss`, expired) using a test key set; session expiry and logout; push last-write-wins and future-timestamp clamping; pull paging by rev; one user cannot read or write another user's records; account deletion removes everything; CORS allows only configured origins.
 - **Component:** timer controls, task switch confirmation, day task form overlap errors.
@@ -696,6 +714,7 @@ The alarm clock was considered as the source and rejected: `AlarmManager.getNext
 | Description format | Stored as HTML. It is only ever shown by loading it into the editor, which drops anything outside its own formatting (scripts, styles, event handlers), so a stored description can't run code (FR-12.6). |
 | Filled-in time | Saved as untracked tasks, not a new kind of record: it reuses the timeline, sync and midnight splitting, and changes no totals (FR-13.4). |
 | Sleep source | When the phone was locked and unlocked (Usage access), not the alarm clock, which gives only the next alarm (6.13). Always a suggestion the user adds or changes (FR-13.5). |
+| Phone tracking | Off until the user turns it on, per device (FR-14.2). Time in apps counts during tasks too, shown without judgment (FR-14). |
 | Backend | Cloudflare Workers with D1 (SQLite), one database with a `user_id` on every row (6.11). |
 | Sign-in | Google only. The app cannot be used without an account (FR-10.1). |
 | Conflicts | Last write wins per record, by device clock, with future timestamps clamped (6.11). |

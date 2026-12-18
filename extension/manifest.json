@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Time Tracker: browser time",
+  "version": "1.0.0",
+  "description": "Lets Time Tracker show which sites you used and when. Nothing leaves this browser.",
+  "icons": { "128": "icon.png" },
+  "permissions": ["alarms", "history", "idle", "storage", "tabs"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://hotpath-hooligan.github.io/time_tracker/*",
+        "http://localhost:5173/*",
+        "http://localhost:4173/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
