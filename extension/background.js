@@ -43,8 +43,8 @@ function serial(fn) {
 
 /** The site in front of the user, or null: no browser window focused, idle, or locked. */
 async function inFront() {
-  const state = await chrome.idle.queryState(IDLE_SEC);
-  if (state === 'locked') return null;
+  // Sound doesn't count: a video left playing while the user is away isn't time on the site.
+  if ((await chrome.idle.queryState(IDLE_SEC)) !== 'active') return null;
   /** @type {chrome.windows.Window | null} */
   let win = null;
   try {
@@ -53,9 +53,7 @@ async function inFront() {
     return null; // no windows
   }
   if (!win.focused) return null;
-  const tab = win.tabs?.find((t) => t.active);
-  if (!tab || (state === 'idle' && !tab.audible)) return null;
-  return siteOf(tab.url);
+  return siteOf(win.tabs?.find((t) => t.active)?.url);
 }
 
 /**
@@ -133,7 +131,7 @@ chrome.windows.onFocusChanged.addListener(() => void check());
 chrome.windows.onRemoved.addListener(() => void check());
 chrome.tabs.onActivated.addListener(() => void check());
 chrome.tabs.onUpdated.addListener((_id, change, tab) => {
-  if (tab.active && (change.url !== undefined || change.audible !== undefined)) void check();
+  if (tab.active && change.url !== undefined) void check();
 });
 
 // The app's questions, passed on by content.js. See src/platform/browserUse.ts.

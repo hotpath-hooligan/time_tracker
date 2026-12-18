@@ -6,7 +6,7 @@
 /** @typedef {{ spans: Span[], locks: LockEvent[] }} Day What was recorded on one day, by when each thing began. */
 /** @typedef {{ site: string, at: number }} Visit A page opened, from the browser's history. */
 
-/** No input for this long is idle, unless the tab is playing sound. */
+/** No input for this long is idle, even with sound playing. */
 export const IDLE_SEC = 120;
 /** How often the open span is marked as still going. */
 export const BEAT_MIN = 1;
