@@ -122,6 +122,8 @@ Not added yet. On a Mac: `npm install @capacitor/ios && npx cap add ios && npx c
 
 There's no build step. To install it in Chrome (or Edge, Brave): open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension/` folder. After pulling changes, click its reload button there, then reload the app's page. Chrome on Android doesn't run extensions; the phone's own app tracking covers it.
 
+The same folder works in Firefox. Open `about:debugging#/runtime/this-firefox` and click **Load Temporary Add-on**, then choose `extension/manifest.json`. It stays until Firefox restarts. To keep it, it has to be signed by Mozilla, which is free: upload it to addons.mozilla.org as unlisted (self-distributed) and install the signed `.xpi` it gives back.
+
 ## Browser limitation
 
 In the browser, timer alerts only fire while the page is open and the screen is on (the app keeps the screen awake during a timer). Recorded focus time is always correct, because it is computed from timestamps. Use the Android or iOS app for alerts with the screen off.
