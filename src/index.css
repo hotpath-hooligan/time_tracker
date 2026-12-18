@@ -248,9 +248,11 @@ button,
     transform 0.1s;
 }
 
-button:hover:not(:disabled),
-.button:hover {
-  border-color: color-mix(in srgb, var(--muted) 50%, var(--border));
+@media (hover: hover) {
+  button:hover:not(:disabled),
+  .button:hover {
+    border-color: color-mix(in srgb, var(--muted) 50%, var(--border));
+  }
 }
 
 button:active:not(:disabled),
@@ -271,10 +273,12 @@ button:disabled {
   font-weight: 600;
 }
 
-.primary:hover:not(:disabled),
-.button.primary:hover {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 88%, var(--fg));
+@media (hover: hover) {
+  .primary:hover:not(:disabled),
+  .button.primary:hover {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 88%, var(--fg));
+  }
 }
 
 .danger {
@@ -282,9 +286,11 @@ button:disabled {
   color: var(--danger);
 }
 
-.danger:hover:not(:disabled) {
-  border-color: var(--danger);
-  background: var(--danger-soft);
+@media (hover: hover) {
+  .danger:hover:not(:disabled) {
+    border-color: var(--danger);
+    background: var(--danger-soft);
+  }
 }
 
 /* Quiet buttons: icons in headers, and secondary actions such as Stop. */
@@ -295,11 +301,13 @@ button.ghost,
   color: var(--muted);
 }
 
-button.ghost:hover:not(:disabled),
-.button.ghost:hover {
-  border-color: transparent;
-  background: var(--surface-2);
-  color: var(--fg);
+@media (hover: hover) {
+  button.ghost:hover:not(:disabled),
+  .button.ghost:hover {
+    border-color: transparent;
+    background: var(--surface-2);
+    color: var(--fg);
+  }
 }
 
 /* A small pill, such as "Today" while another day is shown. */
@@ -452,9 +460,47 @@ button.date-heading > span {
   font-size: 0.8rem;
 }
 
-/* FR-9.1: the day so far, split as on Stats → Day. */
+/* FR-9.1: the day so far, split as in FR-9.11. The bar opens the list of its parts. */
 .day-split {
   margin: 4px 0 14px;
+}
+
+button.day-split-toggle {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  margin: -8px 0;
+  padding: 8px 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  gap: 8px;
+  color: var(--muted);
+}
+
+button.day-split-toggle:active:not(:disabled) {
+  transform: none;
+}
+
+.day-split-toggle .spent-bar {
+  flex: 1;
+}
+
+.day-split-toggle .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-right: -2px;
+  transition: transform 0.15s;
+}
+
+.day-split-toggle[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
+.day-split .spent-list {
+  margin: 14px 24px 4px 0;
+  font-size: 0.9rem;
 }
 
 .row {
@@ -506,8 +552,10 @@ button.date-heading > span {
   height: 18px;
 }
 
-.back-link:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .back-link:hover {
+    color: var(--fg);
+  }
 }
 
 /* ==== Menu (⋯) ==== */
@@ -540,14 +588,24 @@ button.date-heading > span {
   font-weight: 500;
 }
 
-.menu-list button:hover:not(:disabled),
 .menu-list button:focus-visible {
   background: var(--surface-2);
 }
 
-.menu-list button.danger:hover:not(:disabled),
+@media (hover: hover) {
+  .menu-list button:hover:not(:disabled) {
+    background: var(--surface-2);
+  }
+}
+
 .menu-list button.danger:focus-visible {
   background: var(--danger-soft);
+}
+
+@media (hover: hover) {
+  .menu-list button.danger:hover:not(:disabled) {
+    background: var(--danger-soft);
+  }
 }
 
 /* ==== Todo lists (FR-12) ==== */
@@ -1084,8 +1142,10 @@ button.block-button:active:not(:disabled) {
   transform: scale(0.99);
 }
 
-.block-card:has(button.block-button:hover) {
-  border-color: color-mix(in srgb, var(--muted) 50%, var(--border));
+@media (hover: hover) {
+  .block-card:has(button.block-button:hover) {
+    border-color: color-mix(in srgb, var(--muted) 50%, var(--border));
+  }
 }
 
 .block-head {
@@ -1161,8 +1221,10 @@ button.block-play {
   color: #fff;
 }
 
-button.block-play:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--c) 68%, #000);
+@media (hover: hover) {
+  button.block-play:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--c) 68%, #000);
+  }
 }
 
 .block-play .icon {
@@ -1182,10 +1244,14 @@ button.block-play:hover:not(:disabled) {
   font-size: 0.78rem;
 }
 
+/* Striped like unknown time in the day split (FR-9.1), so the line says what it is. */
 .gap-text::after {
   content: '';
   flex: 1;
-  border-top: 1px dashed var(--border);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--unknown-fill);
+  opacity: 0.7;
 }
 
 /* FR-13.2: unknown time that has passed: tap to fill it in. */
@@ -1199,43 +1265,14 @@ button.gap-text {
   text-align: left;
 }
 
-button.gap-text:hover:not(:disabled) {
-  color: var(--fg);
+@media (hover: hover) {
+  button.gap-text:hover:not(:disabled) {
+    color: var(--fg);
+  }
 }
 
 button.gap-text:active:not(:disabled) {
   transform: none;
-}
-
-/* FR-13.3: the day's unknown time, under its progress, quietly opening the Unknown time screen. */
-button.day-unknown {
-  display: flex;
-  width: 100%;
-  min-height: 0;
-  margin: -4px 0 14px;
-  padding: 4px 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  justify-content: flex-start;
-  gap: 2px;
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-
-button.day-unknown:hover:not(:disabled) {
-  color: var(--fg);
-}
-
-button.day-unknown:active:not(:disabled) {
-  transform: none;
-}
-
-.day-unknown .icon {
-  width: 15px;
-  height: 15px;
 }
 
 /* An unknown stretch on the Unknown time screen: an empty slot to fill. */
@@ -1252,6 +1289,10 @@ button.day-unknown:active:not(:disabled) {
 .block-row.unknown .block-label {
   color: var(--muted);
   font-weight: 500;
+}
+
+.block-row.unknown:not(.app) .block-card::before {
+  background: var(--unknown-fill);
 }
 
 .unknown-add {
@@ -1336,8 +1377,10 @@ button.sleep-main:active:not(:disabled) {
   color: var(--muted);
 }
 
-.add-row:hover:not(:disabled) {
-  color: var(--fg);
+@media (hover: hover) {
+  .add-row:hover:not(:disabled) {
+    color: var(--fg);
+  }
 }
 
 .add-row .icon {
@@ -1683,10 +1726,12 @@ input[type='checkbox'].switch:checked::before {
   color: var(--muted);
 }
 
-.calendar .rdp-button_previous:hover:not(:disabled),
-.calendar .rdp-button_next:hover:not(:disabled) {
-  background: var(--surface-2);
-  color: var(--fg);
+@media (hover: hover) {
+  .calendar .rdp-button_previous:hover:not(:disabled),
+  .calendar .rdp-button_next:hover:not(:disabled) {
+    background: var(--surface-2);
+    color: var(--fg);
+  }
 }
 
 .calendar .rdp-day_button {
@@ -1697,8 +1742,10 @@ input[type='checkbox'].switch:checked::before {
   transition: background 0.15s;
 }
 
-.calendar .rdp-day_button:hover:not(:disabled) {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .calendar .rdp-day_button:hover:not(:disabled) {
+    background: var(--surface-2);
+  }
 }
 
 .calendar .rdp-today:not(.rdp-outside, .rdp-selected) .rdp-day_button {
@@ -1845,8 +1892,10 @@ input[type='checkbox'].switch:checked::before {
   cursor: pointer;
 }
 
-.task-switch:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .task-switch:hover {
+    background: var(--surface-2);
+  }
 }
 
 .task-switch:has(select:focus-visible) {
@@ -2120,8 +2169,10 @@ input[type='checkbox'].switch:checked::before {
   transition: transform 0.1s;
 }
 
-.card-link:hover {
-  border-color: color-mix(in srgb, var(--muted) 50%, var(--border));
+@media (hover: hover) {
+  .card-link:hover {
+    border-color: color-mix(in srgb, var(--muted) 50%, var(--border));
+  }
 }
 
 .card-link:active {
@@ -2225,8 +2276,10 @@ input[type='checkbox'].switch:checked::before {
   text-decoration: none;
 }
 
-.totals a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .totals a:hover {
+    text-decoration: underline;
+  }
 }
 
 .sparkline {
@@ -2429,25 +2482,6 @@ button.app-add {
   }
 }
 
-.day-switch {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.day-switch .icon-button {
-  min-width: 34px;
-}
-
-.spent-card {
-  gap: 16px;
-  padding-left: 16px;
-}
-
-.spent-card::before {
-  content: none;
-}
-
 .spent-bar {
   display: flex;
   gap: 2px;
@@ -2499,52 +2533,41 @@ button.app-add {
   white-space: nowrap;
 }
 
-/* Unknown opens to the stretches of it spent in one app (FR-14.4). */
-button.spent-open {
-  justify-content: flex-start;
-  gap: 4px;
+/* Unknown opens the Unknown time screen (FR-13.3). */
+.spent-list li.unknown:has(> button) {
+  display: block;
+}
+
+button.spent-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  width: calc(100% + 16px);
   min-height: 0;
   margin: -6px -8px;
   padding: 6px 8px;
-  border-color: transparent;
-  background: transparent;
-  font-weight: inherit;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
 }
 
-button.spent-open:hover:not(:disabled) {
-  border-color: transparent;
+button.spent-row:active:not(:disabled) {
   background: var(--surface-2);
+  transform: none;
 }
 
-button.spent-open .icon {
-  width: 16px;
-  height: 16px;
+.spent-row .spent-name {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.spent-row .icon {
+  width: 15px;
+  height: 15px;
   flex: none;
-  transition: transform 0.15s;
-}
-
-button.spent-open[aria-expanded='true'] .icon {
-  transform: rotate(180deg);
-}
-
-.spent-apps {
-  display: grid;
-  grid-column: 2 / -1;
-  gap: 6px;
-  margin: 6px 0 2px;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-
-.spent-list .spent-apps li {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-}
-
-.spent-time {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .spent-list li.unknown .spent-name,

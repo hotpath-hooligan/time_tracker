@@ -97,32 +97,35 @@ export function Timeline<T extends { startMin: number; endMin: number }>({
 }
 
 /**
- * A gap that has passed as a line, "2h unknown"; `onClick` adds a task there (FR-13.2). Time still
- * to come isn't shown: the tasks' times already say what's free.
+ * A gap that has passed as its length on a striped line, the stripes of unknown time in the day
+ * split; `onClick` adds a task there (FR-13.2). Time still to come isn't shown: the tasks' times
+ * already say what's free.
  */
 export function GapRow({ gap, onClick }: { gap: Gap; onClick?: () => void }) {
   if (!gap.past) return null;
-  const text = `${formatDuration(gap.endMin - gap.startMin)} unknown`;
+  const length = formatDuration(gap.endMin - gap.startMin);
+  const said = `${length} unknown, ${formatHHmm(gap.startMin)}–${formatHHmm(gap.endMin)}`;
   return (
     <li className="gap-row">
       <span className="block-time" aria-hidden />
       {onClick ? (
-        <button
-          type="button"
-          className="gap-text"
-          onClick={onClick}
-          aria-label={`${text}, ${formatHHmm(gap.startMin)}–${formatHHmm(gap.endMin)}. Add a task`}
-        >
-          {text}
+        <button type="button" className="gap-text" onClick={onClick} aria-label={`${said}. Add a task`}>
+          {length}
         </button>
       ) : (
-        <span className="gap-text">{text}</span>
+        <span className="gap-text">
+          <span aria-hidden>{length}</span>
+          <span className="sr-only">{said}</span>
+        </span>
       )}
     </li>
   );
 }
 
-/** FR-13.3: a stretch of unknown time as a card, to tap and fill in. */
+/**
+ * FR-13.3: a stretch of unknown time as a card, to tap and fill in. Its length, and striped like
+ * unknown time in the day split: the screen's title already says what it is.
+ */
 export function UnknownRow({ gap, onClick }: { gap: TimeRange; onClick: () => void }) {
   return (
     <li className="block-row unknown">
@@ -133,13 +136,10 @@ export function UnknownRow({ gap, onClick }: { gap: TimeRange; onClick: () => vo
       <div className="block-card">
         <button type="button" className="block-button" onClick={onClick}>
           <span className="block-head">
-            <span className="block-label">Unknown</span>
+            <span className="block-label">{formatDuration(gap.endMin - gap.startMin)}</span>
           </span>
-          <span className="block-sub">
-            <span className="sr-only">
-              {formatHHmm(gap.startMin)}–{formatHHmm(gap.endMin)},{' '}
-            </span>
-            <span>{formatDuration(gap.endMin - gap.startMin)}</span>
+          <span className="sr-only">
+            unknown, {formatHHmm(gap.startMin)}–{formatHHmm(gap.endMin)}
           </span>
         </button>
         <span className="unknown-add" aria-hidden>

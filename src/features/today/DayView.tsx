@@ -1,12 +1,14 @@
+import type { CSSProperties } from 'react';
 import { formatDuration, MINUTES_PER_DAY } from '../../domain/time';
-import { unknownTime, type Gap } from '../../domain/timeline';
-import { splitRows, timeSpent } from '../../domain/timeSpent';
+import type { Gap } from '../../domain/timeline';
+import { splitRows, timeSpent, type SplitRow } from '../../domain/timeSpent';
 import { isTracked, type DayTask } from '../../domain/types';
 import type { Labels } from '../../ui/common';
-import { ChevronRightIcon, PlayIcon } from '../../ui/icons';
+import { ChevronDownIcon, ChevronRightIcon, PlayIcon } from '../../ui/icons';
 import { Progress } from '../../ui/Progress';
 import { SplitBar } from '../../ui/SplitBar';
 import { GapRow, TaskRow, Timeline } from '../../ui/TaskRow';
+import { useSplitOpen } from './useSplitOpen';
 
 interface Props {
   tasks: DayTask[];
@@ -29,6 +31,48 @@ interface Props {
   onOpenUnknown?: () => void;
 }
 
+/**
+ * FR-9.1, FR-9.11: the day so far as a thin bar. Tapping it opens the list of its parts, with their
+ * times; Unknown there opens the Unknown time screen (FR-13.3).
+ */
+function DaySplit({ rows, futureMin, onOpenUnknown }: { rows: SplitRow[]; futureMin: number; onOpenUnknown?: () => void }) {
+  const [open, toggle] = useSplitOpen();
+  return (
+    <div className="day-split">
+      <button type="button" className="day-split-toggle" aria-expanded={open} onClick={toggle}>
+        <SplitBar rows={rows} futureMin={futureMin} label={rows.map((r) => `${r.name} ${formatDuration(r.minutes)}`).join(', ')} />
+        <ChevronDownIcon />
+      </button>
+      {open && (
+        <ul className="spent-list">
+          {rows.map((r) => {
+            const swatch = <span className="spent-swatch" style={{ '--c': r.color } as CSSProperties} />;
+            const value = <span className="spent-value">{formatDuration(r.minutes)}</span>;
+            return r.key === 'unknown' && onOpenUnknown ? (
+              <li key={r.key} className="unknown">
+                <button type="button" className="spent-row" onClick={onOpenUnknown}>
+                  {swatch}
+                  <span className="spent-name">
+                    {r.name}
+                    <ChevronRightIcon />
+                  </span>
+                  {value}
+                </button>
+              </li>
+            ) : (
+              <li key={r.key} className={r.key === 'unknown' ? 'unknown' : undefined}>
+                {swatch}
+                <span className="spent-name">{r.name}</span>
+                {value}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function DayView({
   tasks,
   totals,
@@ -44,28 +88,12 @@ export function DayView({
 }: Props) {
   if (tasks.length === 0) return null;
 
-  // FR-9.1: the day so far, every block counted, tracked or not, as on Stats → Day (FR-9.11).
+  // FR-9.1: the day so far, every block counted, tracked or not, and unknown time (FR-9.11).
   const split = splitRows(timeSpent([{ date: tasks[0].date, elapsedMin, tasks }]), (id) => labels.byId.get(id));
-  // FR-13.1: time gone by that no task covers.
-  const unknownMin = unknownTime(tasks, elapsedMin).reduce((sum, r) => sum + r.endMin - r.startMin, 0);
 
   return (
     <>
-      {split.length > 0 && (
-        <div className="day-split">
-          <SplitBar
-            rows={split}
-            futureMin={isToday ? MINUTES_PER_DAY - elapsedMin : 0}
-            label={split.map((r) => `${r.name} ${formatDuration(r.minutes)}`).join(', ')}
-          />
-        </div>
-      )}
-      {onOpenUnknown && unknownMin > 0 && (
-        <button type="button" className="day-unknown" onClick={onOpenUnknown}>
-          {formatDuration(unknownMin)} unknown
-          <ChevronRightIcon />
-        </button>
-      )}
+      {split.length > 0 && <DaySplit rows={split} futureMin={isToday ? MINUTES_PER_DAY - elapsedMin : 0} onOpenUnknown={onOpenUnknown} />}
       <Timeline
         blocks={tasks}
         nowMin={elapsedMin}

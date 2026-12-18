@@ -12,7 +12,6 @@ import { goalTiming } from '../../ui/useGoalStats';
 import { useToday } from '../../ui/useToday';
 import { DailyFocus, LabelCard } from './FocusHistory';
 import { GoalCard } from './GoalCard';
-import { DaySection } from './DaySection';
 import { labelPath } from './paths';
 
 export function StatisticsScreen() {
@@ -26,8 +25,6 @@ export function StatisticsScreen() {
   return (
     <section>
       <h1>Statistics</h1>
-
-      <DaySection today={today} />
 
       <h2>Goals</h2>
       {active.length === 0 ? (
