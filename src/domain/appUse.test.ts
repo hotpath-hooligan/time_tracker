@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { appSessions, appStretches, atMinute, dailyAppMinutes, gapPieces, minutesByApp, type AppEvent } from './appUse';
+import {
+  appSessions,
+  appStretches,
+  atMinute,
+  dailyAppMinutes,
+  gapPieces,
+  minutesByApp,
+  usageDates,
+  usageRows,
+  type AppEvent,
+} from './appUse';
 
 const DAY = '2026-12-18';
 const m = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3));
@@ -101,5 +111,37 @@ describe('gapPieces', () => {
       'reddit',
       `${m('21:40')}-${m('22:00')}`,
     ]);
+  });
+});
+
+describe('usageRows', () => {
+  const byDate = new Map<string, Record<string, number>>([
+    ['2026-12-18', { 'youtube.com': 30, 'github.com': 90 }],
+    ['2026-12-17', { 'youtube.com': 70 }],
+    ['2026-12-11', { 'github.com': 140 }],
+    ['2026-12-05', { 'old.com': 60 }], // the first of the 14 days: shown, but not in the 7-day average
+  ]);
+
+  it('covers the 14 days to today', () => {
+    expect(usageDates(DAY)).toHaveLength(14);
+    expect(usageDates(DAY)[0]).toBe('2026-12-05');
+    expect(usageDates(DAY).at(-1)).toBe(DAY);
+  });
+
+  it('gives today, the 7-day average and each day, most used first', () => {
+    const rows = usageRows(byDate, DAY, { 'github.com': 'GitHub' }, null, 10);
+    expect(rows.map((r) => [r.name, r.todayMin, r.average7Min])).toEqual([
+      ['GitHub', 90, 20],
+      ['youtube.com', 30, 10],
+      ['old.com', 0, 0],
+    ]);
+    expect(rows[1].last14.at(-1)).toBe(30);
+    expect(rows[1].last14.at(-2)).toBe(70);
+  });
+
+  it('keeps to the chosen ones, a minute or more, and at most `max`', () => {
+    expect(usageRows(byDate, DAY, {}, ['youtube.com'], 10).map((r) => r.id)).toEqual(['youtube.com']);
+    expect(usageRows(new Map([[DAY, { 'a.com': 0.4 }]]), DAY, {}, null, 10)).toEqual([]);
+    expect(usageRows(byDate, DAY, {}, null, 1).map((r) => r.id)).toEqual(['github.com']);
   });
 });

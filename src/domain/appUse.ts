@@ -1,4 +1,5 @@
 // FR-14: time in apps, from when their screens came to the front and left it (Android usage events).
+import { focusSummary, shiftDate } from './focusHistory';
 import { MIN_GAP_MIN } from './timeline';
 import { rangesOverlap, type TimeRange } from './time';
 import type { ISODate } from './types';
@@ -149,4 +150,54 @@ export function gapPieces(range: TimeRange, stretches: readonly AppStretch[]): G
   }
   unknown(range.endMin);
   return pieces;
+}
+
+/** FR-14.4, FR-15.4: days in Stats → Apps and Sites. Also enough for the 7-day average. */
+export const USAGE_DAYS = 14;
+
+/** The days in Stats → Apps and Sites, today last. */
+export function usageDates(today: ISODate): ISODate[] {
+  return Array.from({ length: USAGE_DAYS }, (_, i) => shiftDate(today, i - USAGE_DAYS + 1));
+}
+
+/** FR-14.4, FR-15.4: an app's or a site's line in Stats. */
+export interface UsageRow {
+  id: string;
+  name: string;
+  todayMin: number;
+  /** Average a day over the 7 days before today. */
+  average7Min: number;
+  /** Minutes on each of `usageDates(today)`, today last. */
+  last14: number[];
+}
+
+/**
+ * FR-14.4, FR-15.4: lines for Stats from minutes per app or site on each day: the ones in `only`
+ * (null: all) used a minute or more on one of the days, most used first, at most `max`.
+ */
+export function usageRows(
+  byDate: ReadonlyMap<ISODate, Record<string, number>>,
+  today: ISODate,
+  names: Record<string, string>,
+  only: readonly string[] | null,
+  max: number,
+): UsageRow[] {
+  const dates = usageDates(today);
+  const ids = new Set(dates.flatMap((d) => Object.keys(byDate.get(d) ?? {})));
+  return [...ids]
+    .filter((id) => only === null || only.includes(id))
+    .map((id) => {
+      const days = dates.map((date) => ({ date, focusSec: (byDate.get(date)?.[id] ?? 0) * 60 }));
+      const summary = focusSummary(days, today);
+      return {
+        id,
+        name: names[id] ?? id,
+        todayMin: summary.todayMin,
+        average7Min: summary.average7Min,
+        last14: days.map((d) => d.focusSec / 60),
+      };
+    })
+    .filter((r) => r.last14.some((m) => m >= 1))
+    .sort((a, b) => b.average7Min - a.average7Min || b.todayMin - a.todayMin)
+    .slice(0, max);
 }

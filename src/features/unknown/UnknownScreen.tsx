@@ -19,6 +19,7 @@ import { useNowMin } from '../../ui/useNowMin';
 import { useToday } from '../../ui/useToday';
 import { DayTaskEditor } from '../today/DayTaskEditor';
 import { useAppSessions, type DayApps } from './useAppSessions';
+import { useSiteSessions } from './useSiteSessions';
 import { useSleepSuggestion, type SleepState } from './useSleepSuggestion';
 
 /** FR-13.5: the label sleep is saved under, made the first time. */
@@ -38,7 +39,10 @@ interface Addition {
   endMin: number;
 }
 
-/** FR-13.3: a day so far, with its unknown time to fill in, and on Android sleep and apps (FR-14). */
+/**
+ * FR-13.3: a day so far, with its unknown time to fill in, and on Android sleep and apps (FR-14).
+ * On a computer, sites take the place of apps (FR-15).
+ */
 export function UnknownScreen() {
   const [params] = useSearchParams();
   const today = useToday();
@@ -50,7 +54,10 @@ export function UnknownScreen() {
   // FR-14.2: read when the screen opens; Settings is a screen of its own.
   const [tracking] = useState(getPhoneTracking);
   const sleep = useSleepSuggestion(date, tracking.sleep);
-  const apps = useAppSessions(date, tracking);
+  // Each is null where the other can be read: apps on Android, sites in a computer's browser.
+  const phoneApps = useAppSessions(date, tracking);
+  const sites = useSiteSessions(date);
+  const apps = phoneApps ?? sites;
   const [editing, setEditing] = useState<Editing | null>(null);
   const [error, setError] = useState<string | null>(null);
 

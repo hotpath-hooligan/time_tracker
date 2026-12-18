@@ -118,7 +118,7 @@ Not added yet. On a Mac: `npm install @capacitor/ios && npx cap add ios && npx c
 
 ## Browser extension
 
-`extension/` records which site is in front of you on a computer (the focused tab, until 2 minutes without input, even with a video playing), and when the computer is locked. It keeps this in the browser for 120 days and only gives it to the app's own page (`https://hotpath-hooligan.github.io/time_tracker/` and the local dev and preview servers), through `src/platform/browserUse.ts`. The page can also ask for pages opened, from the browser's history, which goes back before the extension was added.
+`extension/` records which site is in front of you on a computer (the focused tab, until 2 minutes without input, even with a video playing), and when the computer is locked. It keeps this in the browser for 120 days and only gives it to the app's own page (`https://hotpath-hooligan.github.io/time_tracker/` and the local dev and preview servers), through `src/platform/browserUse.ts`. With it installed, the web app shows time on sites on the Unknown time screen and in Stats; there's no setting (FR-15). The page can also ask for pages opened, from the browser's history, which goes back before the extension was added.
 
 There's no build step. To install it in Chrome (or Edge, Brave): open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension/` folder. After pulling changes, click its reload button there, then reload the app's page. Chrome on Android doesn't run extensions; the phone's own app tracking covers it.
 

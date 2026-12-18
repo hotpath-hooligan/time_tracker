@@ -1,5 +1,6 @@
-// Time on sites, from the Time Tracker browser extension (extension/), when it's installed in the
-// browser the app is open in. Its content.js passes messages between this page and the extension.
+// FR-15: time on sites, from the Time Tracker browser extension (extension/), when it's installed in
+// the browser the app is open in. Its content.js passes messages between this page and the extension.
+import type { AppSession } from '../domain/appUse';
 import type { ScreenEvent } from '../domain/sleep';
 
 const EXTENSION = 'time-tracker-extension';
@@ -36,6 +37,11 @@ export interface BrowserUse {
   usage(from: number, to: number): Promise<BrowserUsage>;
   /** Pages opened from `from` to `to`, from history, so also before the extension was added. */
   visits(from: number, to: number): Promise<SiteVisit[]>;
+}
+
+/** Site spans as app sessions, with the site as the app, so FR-14's handling of apps applies. */
+export function siteSessions(spans: readonly SiteSpan[]): AppSession[] {
+  return spans.map((s) => ({ app: s.site, start: s.start, end: s.end }));
 }
 
 let nextId = 0;

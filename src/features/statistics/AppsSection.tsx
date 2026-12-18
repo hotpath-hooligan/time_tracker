@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { appSessions, atMinute, dailyAppMinutes } from '../../domain/appUse';
-import { focusSummary, shiftDate } from '../../domain/focusHistory';
+import { appSessions, atMinute, dailyAppMinutes, usageDates, usageRows, type UsageRow } from '../../domain/appUse';
+import { shiftDate } from '../../domain/focusHistory';
 import { formatDuration } from '../../domain/time';
 import type { ISODate } from '../../domain/types';
 import { getPhoneUse } from '../../platform';
@@ -8,19 +8,8 @@ import { APP_DAYS_KEPT, loadAppDays, saveAppDays } from '../../platform/appDays'
 import { getPhoneTracking, trackedApps } from '../../platform/phoneTracking';
 import { Sparkline } from './FocusHistory';
 
-/** Days shown, today last. Also enough for the 7-day average. */
-const DAYS = 14;
-/** At most this many apps, most used first. */
-const MAX_APPS = 10;
-
-interface AppRow {
-  id: string;
-  name: string;
-  todayMin: number;
-  average7Min: number;
-  /** Minutes on each of the last 14 days, today last. */
-  last14: number[];
-}
+/** At most this many apps or sites, most used first. */
+export const MAX_USAGE_ROWS = 10;
 
 /**
  * FR-14.4: each app's minutes on each of the last 14 days. Finished days come from what this
@@ -29,7 +18,7 @@ interface AppRow {
 async function readAppDays(today: ISODate): Promise<{ names: Record<string, string>; byDate: Map<ISODate, Record<string, number>> }> {
   const phoneUse = getPhoneUse();
   const kept = loadAppDays();
-  const dates = Array.from({ length: DAYS }, (_, i) => shiftDate(today, i - DAYS + 1));
+  const dates = usageDates(today);
   const missing = dates.filter((d) => d === today || !kept.days[d]);
   const byDate = new Map<ISODate, Record<string, number>>(dates.filter((d) => kept.days[d]).map((d) => [d, kept.days[d]]));
   if (!phoneUse || missing.length === 0) return { names: kept.names, byDate };
@@ -55,7 +44,7 @@ export function AppsSection({ today }: { today: ISODate }) {
   const [tracking] = useState(getPhoneTracking);
   const apps = trackedApps(tracking);
   const enabled = !!getPhoneUse() && apps !== 'off';
-  const [rows, setRows] = useState<{ today: ISODate; rows: AppRow[] } | null>(null);
+  const [rows, setRows] = useState<{ today: ISODate; rows: UsageRow[] } | null>(null);
 
   useEffect(() => {
     const only = trackedApps(tracking);
@@ -63,25 +52,7 @@ export function AppsSection({ today }: { today: ISODate }) {
     let live = true;
     readAppDays(today).then(
       ({ names, byDate }) => {
-        const dates = Array.from({ length: DAYS }, (_, i) => shiftDate(today, i - DAYS + 1));
-        const ids = new Set(dates.flatMap((d) => Object.keys(byDate.get(d) ?? {})));
-        const shown = [...ids].filter((id) => only === null || only.includes(id));
-        const result = shown
-          .map((id) => {
-            const days = dates.map((date) => ({ date, focusSec: (byDate.get(date)?.[id] ?? 0) * 60 }));
-            const summary = focusSummary(days, today);
-            return {
-              id,
-              name: names[id] ?? id,
-              todayMin: summary.todayMin,
-              average7Min: summary.average7Min,
-              last14: days.map((d) => d.focusSec / 60),
-            };
-          })
-          .filter((r) => r.last14.some((m) => m >= 1))
-          .sort((a, b) => b.average7Min - a.average7Min || b.todayMin - a.todayMin)
-          .slice(0, MAX_APPS);
-        if (live) setRows({ today, rows: result });
+        if (live) setRows({ today, rows: usageRows(byDate, today, names, only, MAX_USAGE_ROWS) });
       },
       (err) => console.error(err),
     );
@@ -90,10 +61,16 @@ export function AppsSection({ today }: { today: ISODate }) {
     };
   }, [enabled, today, tracking]);
 
-  if (!enabled || !rows || rows.today !== today || rows.rows.length === 0) return null;
+  if (!enabled || !rows || rows.today !== today) return null;
+  return <UsageCard title="Apps" rows={rows.rows} />;
+}
+
+/** FR-14.4, FR-15.4: apps or sites, each with today, the 7-day average and the last 14 days. */
+export function UsageCard({ title, rows }: { title: string; rows: UsageRow[] }) {
+  if (rows.length === 0) return null;
   return (
     <>
-      <h2>Apps</h2>
+      <h2>{title}</h2>
       <div className="card apps-card">
         <div className="app-row app-head" aria-hidden>
           <span />
@@ -101,7 +78,7 @@ export function AppsSection({ today }: { today: ISODate }) {
           <span>7-day avg</span>
           <span />
         </div>
-        {rows.rows.map((r) => (
+        {rows.map((r) => (
           <div key={r.id} className="app-row">
             <span className="app-name">{r.name}</span>
             <strong>{formatDuration(r.todayMin)}</strong>

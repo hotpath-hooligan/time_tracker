@@ -14,6 +14,7 @@ import { AppsSection } from './AppsSection';
 import { DailyFocus, LabelCard } from './FocusHistory';
 import { GoalCard } from './GoalCard';
 import { labelPath } from './paths';
+import { SitesSection } from './SitesSection';
 
 export function StatisticsScreen() {
   const today = useToday();
@@ -47,6 +48,7 @@ export function StatisticsScreen() {
       <TimeByLabel today={today} labelsById={labels.byId} />
 
       <AppsSection today={today} />
+      <SitesSection today={today} />
     </section>
   );
 }
