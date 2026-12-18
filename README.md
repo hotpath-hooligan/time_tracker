@@ -57,7 +57,7 @@ cd server && npx wrangler dev --var "ALLOWED_ORIGINS:http://localhost:5173,http:
 npm run dev -- --host 127.0.0.1
 ```
 
-Server tests: `cd server && npm test`.
+Server tests: `cd server && npm test`. They run in the Workers runtime through `@cloudflare/vitest-pool-workers`, which supports Vitest 4 only, so the server stays on Vitest 4 while the app uses Vitest 5.
 
 ## Google sign-in setup
 

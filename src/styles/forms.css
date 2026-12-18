@@ -1,0 +1,218 @@
+/* ==== Forms and modal ==== */
+.form {
+  display: grid;
+  gap: 14px;
+}
+
+.form label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.form label input,
+.form label select {
+  color: var(--fg);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.form label.checkbox {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 10px;
+  color: var(--fg);
+}
+
+.form label.checkbox .small {
+  grid-column: 2;
+  color: var(--muted);
+}
+
+/* A form or list directly in a screen sits on a raised panel, like a settings group. */
+section > .form {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.form p {
+  margin: 0;
+}
+
+/* A setting on the left, its − value + control on the right. */
+.stepper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.form .stepper-row label {
+  display: block;
+  color: var(--fg);
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+.stepper {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stepper button {
+  width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.stepper input {
+  width: 3.2em;
+  min-height: 38px;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+}
+
+.stepper input::-webkit-inner-spin-button,
+.stepper input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.stepper-unit {
+  margin-right: 4px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* A setting with an on/off switch on the right, and a note under both. */
+.form label.switch-row {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  color: var(--fg);
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+.form label.switch-row .small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+
+input[type='checkbox'].switch {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  appearance: none;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+input[type='checkbox'].switch::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform 0.15s;
+}
+
+input[type='checkbox'].switch:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+input[type='checkbox'].switch:checked::before {
+  transform: translateX(18px);
+}
+
+.modal {
+  width: min(92vw, 440px);
+  max-height: 88vh;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-lg);
+}
+
+.modal::backdrop {
+  background: rgb(8 10 16 / 0.5);
+  backdrop-filter: blur(2px);
+}
+
+.modal[open] {
+  animation: pop 0.16s ease-out;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+/* On a phone a dialog is a sheet at the bottom, in reach of the thumb, and above the keyboard. */
+@media (max-width: 599px) {
+  .modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(90dvh - var(--kb, 0px));
+    margin: auto 0 var(--kb, 0px);
+    padding-bottom: calc(22px + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .modal[open] {
+    animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.warning {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 0.88rem;
+}
+
+/* A button in a form that shows a value and opens a picker for it, styled as an input. */
+.form button.field-button {
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--fg);
+  font-size: 1rem;
+  font-weight: 400;
+}

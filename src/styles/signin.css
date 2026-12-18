@@ -1,0 +1,29 @@
+/* ==== Sign in (HLD 6.8). No tab bar on this screen. ==== */
+.screen.sign-in {
+  max-width: 400px;
+  padding-top: calc(15vh + env(safe-area-inset-top));
+}
+
+.sign-in-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.chart-error {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 20px;
+  text-align: center;
+}

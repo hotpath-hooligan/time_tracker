@@ -1,0 +1,95 @@
+/* ==== Clock: the time on a dial, the hour first and then the minutes ==== */
+.clock-caption {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.clock-time {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin: 2px 0 18px;
+  color: var(--muted);
+  font-size: 3rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.clock-time button {
+  min-height: 0;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+}
+
+.clock-time button.on,
+.clock-time button.on:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.clock-dial {
+  display: block;
+  width: min(280px, 100%);
+  height: auto;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: none; /* a drag on the dial moves the hand, not the sheet */
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A tap focuses the dial too: only the keyboard shows the ring. */
+.clock-dial:focus {
+  outline: none;
+}
+
+.clock-dial:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.clock-face {
+  fill: var(--surface-2);
+}
+
+.clock-hand {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.clock-pin,
+.clock-knob {
+  fill: var(--accent);
+}
+
+.clock-dot {
+  fill: var(--accent-fg);
+}
+
+.clock-num {
+  fill: var(--fg);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.clock-num.inner {
+  fill: var(--muted);
+  font-size: 12.5px;
+}
+
+.clock-num.on {
+  fill: var(--accent-fg);
+  font-weight: 650;
+}

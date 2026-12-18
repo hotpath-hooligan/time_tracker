@@ -1,4 +1,4 @@
-import { isSoundOn } from './soundPreference';
+import { soundPref } from '../devicePrefs';
 import type { PermissionResult, ScheduledAlert, TimerAlerts } from './TimerAlerts';
 
 /**
@@ -69,7 +69,7 @@ export class WebTimerAlerts implements TimerAlerts {
     if (!this.pending.some((a) => a.id === alert.id)) return; // already fired or cancelled
     this.drop(alert.id);
 
-    const sound = isSoundOn();
+    const sound = soundPref.get();
     if (sound) void playChime();
     if ('Notification' in window && Notification.permission === 'granted') {
       // Our chime is the sound; keep the system one from playing over it (or at all, if off).

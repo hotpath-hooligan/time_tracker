@@ -1,0 +1,244 @@
+/* ==== Timer: a focus mode, with no tab bar ==== */
+.screen:has(.timer-screen) {
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+}
+
+.timer-header {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 8px;
+}
+
+.timer-header h1 {
+  margin: 0;
+  font-size: 1.15rem;
+  text-align: center;
+}
+
+/* The task, as the screen's title. A see-through select over it picks another task. */
+.task-switch {
+  position: relative;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .task-switch:hover {
+    background: var(--surface-2);
+  }
+}
+
+.task-switch:has(select:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.task-switch .dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.task-switch-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.task-switch-text strong {
+  overflow: hidden;
+  font-size: 1.05rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-switch-text span {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.task-switch > .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+.task-switch select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dial {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  width: min(76vw, 300px);
+  aspect-ratio: 1;
+  margin: 28px auto 16px;
+}
+
+.dial-ring {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.dial-ring circle {
+  fill: none;
+  stroke-width: 5;
+}
+
+.dial-track {
+  stroke: var(--surface-2);
+}
+
+.dial-fill {
+  stroke: var(--c);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear;
+}
+
+/* Nothing elapsed yet: hide the round cap that would otherwise show as a dot. */
+.dial.phase-idle .dial-fill,
+.dial.phase-ready .dial-fill {
+  stroke: none;
+}
+
+/* Breaks: a lighter ring so they don't read as focus. */
+.dial.phase-shortBreak .dial-fill,
+.dial.phase-longBreak .dial-fill {
+  stroke: color-mix(in srgb, var(--c) 45%, var(--surface-2));
+}
+
+.dial .phase,
+.dial .cycle {
+  position: relative;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.dial .phase:first-of-type {
+  color: color-mix(in srgb, var(--c) 60%, var(--fg));
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.dial.phase-idle .phase:first-of-type {
+  color: var(--muted);
+}
+
+.countdown {
+  position: relative;
+  font-size: 4rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+/* One main button that stays put, and Stop under it. The same height either way, so nothing jumps. */
+.timer-controls {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  min-height: 108px;
+  margin: 20px 0 8px;
+}
+
+.timer-controls .big {
+  min-width: 220px;
+}
+
+.big .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.timer-bar {
+  position: fixed;
+  inset: auto 10px calc(var(--tab-height) + 10px + env(safe-area-inset-bottom)) 10px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  max-width: 700px;
+  margin: 0 auto;
+  padding-right: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+/* The label's color, as a stripe inside the left edge, like a task's card. */
+.timer-bar::before {
+  content: '';
+  flex: none;
+  align-self: stretch;
+  width: 4px;
+  margin: 10px 0 10px 10px;
+  border-radius: 2px;
+  background: var(--c, var(--accent));
+}
+
+.timer-bar-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 10px 12px 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.timer-bar-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* How far the phase has run, along the bottom edge. */
+.timer-bar-progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--c, var(--accent));
+  transition: width 1s linear;
+}
+
+.countdown-small {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Leave room for the timer bar above the tab bar. */
+.screen:has(+ .timer-bar) {
+  padding-bottom: calc(var(--tab-height) + 88px + env(safe-area-inset-bottom));
+}

@@ -1,3 +1,5 @@
+import { MAX_BODY_BYTES } from '../../shared/protocol';
+
 export class HttpError extends Error {
   constructor(
     readonly status: number,
@@ -6,8 +8,6 @@ export class HttpError extends Error {
     super(message);
   }
 }
-
-export const MAX_BODY_BYTES = 1_000_000; // HLD 6.12
 
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

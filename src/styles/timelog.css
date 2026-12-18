@@ -1,0 +1,47 @@
+/* ==== Lists in the time log ==== */
+.session-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.session-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.session-list .session-main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.session-note {
+  overflow-wrap: anywhere;
+}
+
+.session-note-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.session-note-form input {
+  flex: 1 1 12rem;
+}
+
+.session-note-form .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.session-list li:last-child {
+  border-bottom: none;
+}

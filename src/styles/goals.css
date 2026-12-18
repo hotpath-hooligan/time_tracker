@@ -1,0 +1,12 @@
+/* ==== Goals ==== */
+.pace.ok {
+  color: var(--success);
+}
+
+.pace.bad {
+  color: var(--danger);
+}
+
+.pace.muted {
+  color: var(--muted);
+}

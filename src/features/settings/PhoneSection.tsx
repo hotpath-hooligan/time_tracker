@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getPhoneUse } from '../../platform';
 import type { AppInfo, PhoneUse } from '../../platform/phoneUse';
-import { getPhoneTracking, setPhoneTracking, type PhoneTracking } from '../../platform/phoneTracking';
+import { phoneTrackingPref, type PhoneTracking } from '../../platform/devicePrefs';
 import { formatDuration } from '../../domain/time';
 
 /**
@@ -9,7 +9,7 @@ import { formatDuration } from '../../domain/time';
  * either every app or the ones chosen. Both need Usage access. Android only.
  */
 export function PhoneSection({ phoneUse }: { phoneUse: PhoneUse }) {
-  const [tracking, setTracking] = useState(getPhoneTracking);
+  const [tracking, setTracking] = useState(phoneTrackingPref.get);
   const [allowed, setAllowed] = useState<boolean | null>(null);
 
   // Checked again on coming back from Android's settings.
@@ -22,7 +22,7 @@ export function PhoneSection({ phoneUse }: { phoneUse: PhoneUse }) {
   }, [phoneUse]);
 
   const update = (next: PhoneTracking) => {
-    setPhoneTracking(next);
+    phoneTrackingPref.set(next);
     setTracking(next);
     // Turning something on without access goes straight to the setting for it.
     const turnedOn = (next.sleep && !tracking.sleep) || (next.apps && !tracking.apps);

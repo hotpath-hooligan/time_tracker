@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { appSessions, atMinute, type AppSession } from '../../domain/appUse';
 import type { ISODate } from '../../domain/types';
 import { getPhoneUse } from '../../platform';
-import { trackedApps, type PhoneTracking } from '../../platform/phoneTracking';
+import { trackedApps, type PhoneTracking } from '../../platform/devicePrefs';
 
 export interface DayApps {
   sessions: AppSession[];

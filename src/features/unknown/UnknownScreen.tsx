@@ -10,7 +10,7 @@ import { formatDuration, formatHHmm } from '../../domain/time';
 import { dayElapsedMin, unknownTime, type Gap } from '../../domain/timeline';
 import { isTracked, type DayTask, type ISODate, type Label } from '../../domain/types';
 import { getPhoneUse } from '../../platform';
-import { getPhoneTracking } from '../../platform/phoneTracking';
+import { phoneTrackingPref } from '../../platform/devicePrefs';
 import { BackLink } from '../../ui/BackLink';
 import { errorMessage, LABEL_COLORS, useLabels } from '../../ui/common';
 import type { TaskFormValue } from '../../ui/TaskForm';
@@ -46,7 +46,7 @@ export function UnknownScreen() {
   const labels = useLabels();
   const tasks = useLiveQuery(() => repos.days.listTasks(date), [date]);
   // FR-14.2: read when the screen opens; Settings is a screen of its own.
-  const [tracking] = useState(getPhoneTracking);
+  const [tracking] = useState(phoneTrackingPref.get);
   const sleep = useSleepSuggestion(date, tracking.sleep);
   const apps = useAppSessions(date, tracking);
   const [editing, setEditing] = useState<Editing | null>(null);

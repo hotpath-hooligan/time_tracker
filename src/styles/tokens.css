@@ -1,0 +1,79 @@
+/* ==== Design tokens ==== */
+:root {
+  /* Surfaces: page background, raised cards, and inset controls. */
+  --bg: #f5f6fa;
+  --surface: #ffffff;
+  --surface-2: #eef0f5;
+  --fg: #0f172a;
+  --muted: #64748b;
+  --border: #e3e6ee;
+
+  --accent: #5b5bd6;
+  --accent-fg: #ffffff;
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --success: #15803d;
+  --danger: #dc2626;
+  --danger-soft: rgb(220 38 38 / 0.1);
+  --warn: #b45309;
+  --warn-soft: rgb(217 119 6 / 0.12);
+
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 6px 20px rgb(15 23 42 / 0.06);
+  --shadow-lg: 0 10px 40px rgb(15 23 42 / 0.18);
+
+  --tab-height: 64px;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  line-height: 1.45;
+  color: var(--fg);
+  background: var(--bg);
+  color-scheme: light dark;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0d12;
+    --surface: #151922;
+    --surface-2: #1d222d;
+    --fg: #eef1f6;
+    --muted: #8e97a9;
+    --border: #262c38;
+
+    --accent: #8282f5;
+    --accent-fg: #0b0d12;
+    --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+    --success: #4ade80;
+    --danger: #f87171;
+    --danger-soft: rgb(248 113 113 / 0.12);
+    --warn: #fbbf24;
+    --warn-soft: rgb(251 191 36 / 0.12);
+
+    --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset;
+    --shadow-lg: 0 10px 40px rgb(0 0 0 / 0.6);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--bg);
+}
+
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

@@ -1,0 +1,496 @@
+/* ==== Type ==== */
+.screen h1 {
+  margin: 4px 0 12px;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+/* Section headings: small, quiet labels that group what follows. */
+h2 {
+  margin: 28px 0 10px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.modal h2 {
+  margin: 0 0 14px;
+  color: var(--fg);
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.small {
+  font-size: 0.8rem;
+}
+
+.placeholder {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.center {
+  text-align: center;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ==== App shell ==== */
+.screen {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: calc(20px + env(safe-area-inset-top)) 16px calc(var(--tab-height) + 24px + env(safe-area-inset-bottom));
+}
+
+.tab-bar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  height: calc(var(--tab-height) + env(safe-area-inset-bottom));
+  padding: 6px 8px env(safe-area-inset-bottom);
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.tab-bar a {
+  flex: 1;
+  max-width: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.tab-bar .icon {
+  width: 24px;
+  height: 24px;
+  padding: 2px 14px;
+  box-sizing: content-box;
+  border-radius: 999px;
+  transition: background 0.15s;
+}
+
+.tab-bar a.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tab-bar a.active .icon {
+  background: var(--accent-soft);
+}
+
+.update-banner {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.update-banner.warn {
+  background: var(--warn-soft);
+  color: var(--fg);
+  backdrop-filter: blur(14px);
+}
+
+.update-banner button {
+  min-height: 32px;
+  border-color: currentColor;
+  background: transparent;
+  color: inherit;
+}
+
+/* ==== Controls ==== */
+button,
+.button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.1s;
+}
+
+@media (hover: hover) {
+  button:hover:not(:disabled),
+  .button:hover {
+    border-color: color-mix(in srgb, var(--muted) 50%, var(--border));
+  }
+}
+
+button:active:not(:disabled),
+.button:active {
+  transform: scale(0.98);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.primary,
+.button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .primary:hover:not(:disabled),
+  .button.primary:hover {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 88%, var(--fg));
+  }
+}
+
+.danger {
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+  color: var(--danger);
+}
+
+@media (hover: hover) {
+  .danger:hover:not(:disabled) {
+    border-color: var(--danger);
+    background: var(--danger-soft);
+  }
+}
+
+/* Quiet buttons: icons in headers, and secondary actions such as Stop. */
+button.ghost,
+.button.ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  button.ghost:hover:not(:disabled),
+  .button.ghost:hover {
+    border-color: transparent;
+    background: var(--surface-2);
+    color: var(--fg);
+  }
+}
+
+/* A small pill, such as "Today" while another day is shown. */
+button.chip {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.block {
+  display: flex;
+  width: 100%;
+  margin-top: 16px;
+}
+
+.big {
+  min-height: 54px;
+  padding: 0 36px;
+  border-radius: 999px;
+  font-size: 1.05rem;
+}
+
+button.link {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+input,
+select {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+input:focus,
+select:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  box-shadow: none;
+}
+
+/* ==== Layout helpers ==== */
+.screen-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.screen-header h1,
+.screen-header h2 {
+  margin: 0;
+}
+
+/* Section headers with a control on the right (e.g. a period picker). */
+.screen-header:has(h2) {
+  margin-top: 28px;
+}
+
+.screen-header select {
+  min-height: 36px;
+  font-size: 0.85rem;
+}
+
+.empty {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 20px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+.empty p {
+  margin: 0;
+}
+
+/* Today: the heading opens the date picker, so it looks like the heading, not a button. */
+button.date-heading {
+  max-width: 100%;
+  min-height: 0;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-weight: inherit;
+  letter-spacing: inherit;
+}
+
+button.date-heading > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.date-heading .icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--muted);
+}
+
+.day-header h1 {
+  min-width: 0;
+}
+
+/* A date is longer than "Today": it shrinks on narrow phones so the buttons still fit. */
+.day-header h1.date-title {
+  font-size: clamp(1.15rem, 5.4vw, 1.75rem);
+}
+
+.day-header h1.date-title .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.day-header .header-actions {
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.day-header .icon-button {
+  min-width: 34px;
+}
+
+.day-header .chip {
+  margin-right: 4px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+}
+
+/* FR-9.1: the day so far, split as in FR-9.11: a thin bar, and the list of its parts. */
+.day-split {
+  margin: 4px 0 14px;
+}
+
+.day-split .spent-list {
+  margin: 14px 0 4px;
+  font-size: 0.9rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* ==== Header extras ==== */
+.header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.icon-button {
+  min-width: 42px;
+  padding: 0;
+}
+
+.icon-button .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 4px -6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.back-link .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+@media (hover: hover) {
+  .back-link:hover {
+    color: var(--fg);
+  }
+}
+
+/* ==== Menu (⋯) ==== */
+.menu {
+  position: relative;
+  flex: none;
+}
+
+.menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 25;
+  display: grid;
+  min-width: 160px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: pop 0.12s ease-out;
+}
+
+.menu-list button {
+  justify-content: flex-start;
+  min-height: 40px;
+  padding: 0 12px;
+  border: none;
+  background: none;
+  font-weight: 500;
+}
+
+.menu-list button:focus-visible {
+  background: var(--surface-2);
+}
+
+@media (hover: hover) {
+  .menu-list button:hover:not(:disabled) {
+    background: var(--surface-2);
+  }
+}
+
+.menu-list button.danger:focus-visible {
+  background: var(--danger-soft);
+}
+
+@media (hover: hover) {
+  .menu-list button.danger:hover:not(:disabled) {
+    background: var(--danger-soft);
+  }
+}

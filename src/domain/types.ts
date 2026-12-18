@@ -1,3 +1,5 @@
+import { MAX_DATA_BYTES, type RecordKind } from '../../shared/protocol';
+
 // Data model from docs/requirements-hld.md section 6.3.
 // Times of day are minutes since midnight (0..1440).
 // Dates are local "YYYY-MM-DD" strings. Timestamps are epoch milliseconds.
@@ -110,10 +112,10 @@ export const MAX_TODO_TEXT = 300;
 /** FR-12.6: characters of text in a description, not counting formatting. */
 export const MAX_DESCRIPTION_LENGTH = 15_000;
 /**
- * The largest a todo item may be, as JSON. The server refuses records over 64 KB, and one refused
- * record would stop every other change from syncing, so this stays safely below that.
+ * The largest a todo item may be, as JSON. The server refuses records over MAX_DATA_BYTES, and one
+ * refused record would stop every other change from syncing, so this stays safely below that.
  */
-export const MAX_TODO_ITEM_BYTES = 60_000;
+export const MAX_TODO_ITEM_BYTES = MAX_DATA_BYTES - 5_536;
 
 export interface TodoList extends Synced {
   id: string;
@@ -133,25 +135,7 @@ export interface TodoItem extends Synced {
   doneAt: number | null;
 }
 
-/** Must match RECORD_KINDS in server/src/sync.ts. */
-export type RecordKind =
-  | 'label'
-  | 'dayTask'
-  | 'focusSession'
-  | 'goal'
-  | 'settings'
-  | 'todoList'
-  | 'todoItem';
-
-export const RECORD_KINDS: readonly RecordKind[] = [
-  'label',
-  'dayTask',
-  'focusSession',
-  'goal',
-  'settings',
-  'todoList',
-  'todoItem',
-];
+export { RECORD_KINDS, type RecordKind } from '../../shared/protocol';
 
 /** A local change the server hasn't accepted yet. The value is read from the record at push time. */
 export interface PendingChange {
@@ -179,4 +163,12 @@ export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
   shortBreakMin: 5,
   longBreakMin: 15,
   sessionsBeforeLongBreak: 4,
+};
+
+/** Section 7: the allowed range of each timer setting. The Settings form and validation both use it. */
+export const TIMER_SETTING_LIMITS: Record<keyof TimerSettings, { min: number; max: number }> = {
+  focusMin: { min: 1, max: 120 },
+  shortBreakMin: { min: 1, max: 60 },
+  longBreakMin: { min: 1, max: 60 },
+  sessionsBeforeLongBreak: { min: 1, max: 10 },
 };

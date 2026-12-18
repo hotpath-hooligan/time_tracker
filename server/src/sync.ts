@@ -1,44 +1,21 @@
+import { isRecordKind, MAX_DATA_BYTES, MAX_ID_LENGTH, MAX_PULL, MAX_PUSH, type WireChange } from '../../shared/protocol';
 import type { Env } from './env';
 import { HttpError } from './http';
 
-// Must match RecordKind in the app (src/domain/types.ts).
-export const RECORD_KINDS = new Set([
-  'label',
-  'dayTask',
-  'focusSession',
-  'goal',
-  'settings',
-  'todoList',
-  'todoItem',
-]);
-
-export const MAX_PUSH = 200;
-export const MAX_PULL = 500;
-export const DEFAULT_PULL = 500;
-export const MAX_ID_LENGTH = 200;
-export const MAX_DATA_BYTES = 64 * 1024;
 /** Future timestamps are clamped to now + this, so a wrong clock can't win forever (6.11). */
-export const MAX_CLOCK_SKEW_MS = 5 * 60_000;
-
-export interface Change {
-  kind: string;
-  id: string;
-  updatedAt: number;
-  deleted: boolean;
-  data: Record<string, unknown> | null;
-}
+const MAX_CLOCK_SKEW_MS = 5 * 60_000;
 
 /** Validates the push body against the limits in HLD 6.12. */
-export function parseChanges(body: Record<string, unknown>): Change[] {
+export function parseChanges(body: Record<string, unknown>): WireChange[] {
   const raw = body.changes;
   if (!Array.isArray(raw)) throw new HttpError(400, '`changes` must be an array');
   if (raw.length > MAX_PUSH) throw new HttpError(400, `At most ${MAX_PUSH} changes per push`);
 
-  return raw.map((c, i): Change => {
+  return raw.map((c, i): WireChange => {
     const bad = (why: string) => new HttpError(400, `changes[${i}]: ${why}`);
     if (typeof c !== 'object' || c === null) throw bad('must be an object');
     const { kind, id, updatedAt, deleted, data } = c as Record<string, unknown>;
-    if (typeof kind !== 'string' || !RECORD_KINDS.has(kind)) throw bad('unknown kind');
+    if (!isRecordKind(kind)) throw bad('unknown kind');
     if (typeof id !== 'string' || id.length === 0 || id.length > MAX_ID_LENGTH) throw bad('invalid id');
     if (typeof updatedAt !== 'number' || !Number.isSafeInteger(updatedAt) || updatedAt <= 0) throw bad('invalid updatedAt');
     if (typeof deleted !== 'boolean') throw bad('deleted must be a boolean');
@@ -54,7 +31,7 @@ export function parseChanges(body: Record<string, unknown>): Change[] {
  * when applied), then read the stored copy. Rejected changes return that copy, so a device whose
  * clock went backwards still converges even though its next pull starts after that record's rev.
  */
-export async function push(env: Env, userId: string, changes: Change[], now: number) {
+export async function push(env: Env, userId: string, changes: WireChange[], now: number) {
   const maxAllowed = now + MAX_CLOCK_SKEW_MS;
   const statements: D1PreparedStatement[] = [];
 
@@ -134,7 +111,7 @@ export async function pull(env: Env, userId: string, since: number, limit: numbe
 
 export function parsePullQuery(url: URL): { since: number; limit: number } {
   const since = Number(url.searchParams.get('since') ?? '0');
-  const limit = Number(url.searchParams.get('limit') ?? String(DEFAULT_PULL));
+  const limit = Number(url.searchParams.get('limit') ?? String(MAX_PULL));
   if (!Number.isSafeInteger(since) || since < 0) throw new HttpError(400, '`since` must be a non-negative integer');
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_PULL) throw new HttpError(400, `\`limit\` must be 1 to ${MAX_PULL}`);
   return { since, limit };

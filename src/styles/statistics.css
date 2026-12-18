@@ -1,0 +1,211 @@
+/* ==== Statistics ==== */
+.cards {
+  display: grid;
+  gap: 12px;
+}
+
+.card {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 16px 16px 16px 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+/* The label's color, as a stripe inside the left edge. */
+.card::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: 12px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--c, var(--accent));
+}
+
+.card p {
+  margin: 0;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.card-header strong {
+  font-size: 1.05rem;
+}
+
+.card-link {
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.1s;
+}
+
+@media (hover: hover) {
+  .card-link:hover {
+    border-color: color-mix(in srgb, var(--muted) 50%, var(--border));
+  }
+}
+
+.card-link:active {
+  transform: scale(0.99);
+}
+
+.chart {
+  min-height: 120px;
+  padding: 12px 8px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+/* A raised panel around a table or list. */
+.panel {
+  padding: 4px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.totals {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.totals th,
+.totals td {
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.totals th:first-child,
+.totals td:first-child {
+  text-align: left;
+}
+
+.totals thead th {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* A label's figures, then its bar under them. */
+.totals tbody tr:not(.totals-bar) td {
+  padding-bottom: 4px;
+  border-bottom: none;
+}
+
+.totals .totals-bar td {
+  padding: 0 4px 12px;
+}
+
+.totals tfoot :is(th, td) {
+  border-bottom: none;
+  font-weight: 700;
+}
+
+/* Focused, over a track as long as what was scheduled. Past 100% it runs beyond the track. */
+.bullet {
+  position: relative;
+  display: block;
+  height: 6px;
+}
+
+.bullet > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 999px;
+}
+
+.bullet-scheduled {
+  background: var(--surface-2);
+}
+
+.bullet-focused {
+  background: var(--c);
+}
+
+.totals a {
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .totals a:hover {
+    text-decoration: underline;
+  }
+}
+
+.sparkline {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 36px;
+  margin-top: 6px;
+}
+
+.sparkline > span {
+  flex: 1;
+  min-width: 0;
+  border-radius: 3px 3px 1px 1px;
+  background: var(--surface-2);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.figures div {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.figures dt {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.figures dd {
+  margin: 4px 0 0;
+  font-size: 1.2rem;
+  white-space: nowrap;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+h1 .dot {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 10px;
+  border-radius: 50%;
+  vertical-align: middle;
+}

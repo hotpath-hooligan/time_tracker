@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { MAX_BODY_BYTES } from '../../shared/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRepositories } from '../db/repositories';
 import { TimeTrackerDB } from '../db/schema';
@@ -183,7 +184,7 @@ describe('sync engine', () => {
     };
     await syncOnce(a.db, server);
     expect(sizes.length).toBeGreaterThan(1);
-    expect(Math.max(...sizes)).toBeLessThan(1_000_000); // MAX_BODY_BYTES in server/src/http.ts
+    expect(Math.max(...sizes)).toBeLessThan(MAX_BODY_BYTES);
     expect(await a.db.pendingChanges.count()).toBe(0);
     await syncOnce(b.db, server);
     expect(await b.repos.todos.listItems(list.id)).toHaveLength(40);

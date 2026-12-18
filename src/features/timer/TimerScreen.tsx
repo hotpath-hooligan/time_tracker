@@ -7,6 +7,7 @@ import { slotEndAt, slotLeftSec } from '../../domain/timer';
 import { formatDuration, formatHHmm } from '../../domain/time';
 import { isTracked, type DayTask } from '../../domain/types';
 import { getTimerAlerts, isNative } from '../../platform';
+import { webNoticeSeenPref } from '../../platform/devicePrefs';
 import { errorMessage, useLabels } from '../../ui/common';
 import { ChevronDownIcon, PauseIcon, PlayIcon, SelectorIcon } from '../../ui/icons';
 import { Modal } from '../../ui/Modal';
@@ -15,8 +16,6 @@ import { TimeLog } from '../../ui/TimeLog';
 import { formatCountdown, PHASE_LABEL, useActiveTimer } from '../../ui/useActiveTimer';
 import { useNow } from '../../ui/useNowMin';
 import { useToday } from '../../ui/useToday';
-
-const WEB_NOTICE_KEY = 'webTimerNoticeSeen';
 
 /** The task scheduled now, else the next one to come. */
 function defaultTask(tasks: DayTask[], nowMin: number): DayTask | undefined {
@@ -136,7 +135,7 @@ export function TimerScreen() {
     setConfirmSwitch(false);
     // Ask for notification permission on first start. On the web, explain the limitation once (FR-6.3).
     await getTimerAlerts().requestPermission();
-    if (!isNative && !localStorage.getItem(WEB_NOTICE_KEY)) setShowWebNotice(true);
+    if (!isNative && !webNoticeSeenPref.get()) setShowWebNotice(true);
     await act(() => timer.start(selected.id));
   }
 
@@ -312,7 +311,7 @@ export function TimerScreen() {
             <button
               className="primary"
               onClick={() => {
-                localStorage.setItem(WEB_NOTICE_KEY, '1');
+                webNoticeSeenPref.set(true);
                 setShowWebNotice(false);
               }}
             >

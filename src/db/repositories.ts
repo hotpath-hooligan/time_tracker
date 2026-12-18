@@ -10,6 +10,7 @@ import {
   MAX_TODO_ITEM_BYTES,
   MAX_TODO_LIST_NAME,
   MAX_TODO_TEXT,
+  TIMER_SETTING_LIMITS,
   TIMER_SETTINGS_ID,
   type ActiveTimer,
   type DayTask,
@@ -296,14 +297,18 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       return { focusMin, shortBreakMin, longBreakMin, sessionsBeforeLongBreak };
     },
 
-    /** Section 7: focus 1-120 min, breaks 1-60 min, long-break interval 1-10. */
+    /** Section 7: each value must be within TIMER_SETTING_LIMITS. */
     async setTimer(timer: TimerSettings) {
-      const ok = (v: number, min: number, max: number) => Number.isInteger(v) && v >= min && v <= max;
-      if (!ok(timer.focusMin, 1, 120)) throw new ValidationError('Focus must be 1 to 120 minutes');
-      if (!ok(timer.shortBreakMin, 1, 60) || !ok(timer.longBreakMin, 1, 60))
-        throw new ValidationError('Breaks must be 1 to 60 minutes');
-      if (!ok(timer.sessionsBeforeLongBreak, 1, 10))
-        throw new ValidationError('Sessions before a long break must be 1 to 10');
+      const L = TIMER_SETTING_LIMITS;
+      const ok = (key: keyof TimerSettings) =>
+        Number.isInteger(timer[key]) && timer[key] >= L[key].min && timer[key] <= L[key].max;
+      if (!ok('focusMin')) throw new ValidationError(`Focus must be ${L.focusMin.min} to ${L.focusMin.max} minutes`);
+      if (!ok('shortBreakMin') || !ok('longBreakMin'))
+        throw new ValidationError(`Breaks must be ${L.shortBreakMin.min} to ${L.shortBreakMin.max} minutes`);
+      if (!ok('sessionsBeforeLongBreak'))
+        throw new ValidationError(
+          `Sessions before a long break must be ${L.sessionsBeforeLongBreak.min} to ${L.sessionsBeforeLongBreak.max}`,
+        );
       const db = getDb();
       await db.transaction('rw', tracked(db, db.settings), () =>
         putTracked<SettingsRecord>(db, 'settings', [{ id: TIMER_SETTINGS_ID, ...timer }]),

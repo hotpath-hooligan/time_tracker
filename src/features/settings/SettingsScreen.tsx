@@ -4,8 +4,8 @@ import { AuthError, deleteAccount, signOut, unsyncedChanges, useAuth } from '../
 import type { StoredSession } from '../../auth/session';
 import { repos } from '../../db/repositories';
 import { getTimerAlerts, isNative } from '../../platform';
-import { isSoundOn, setSoundOn } from '../../platform/alerts/soundPreference';
-import { DEFAULT_TIMER_SETTINGS, type TimerSettings } from '../../domain/types';
+import { soundPref } from '../../platform/devicePrefs';
+import { DEFAULT_TIMER_SETTINGS, TIMER_SETTING_LIMITS, type TimerSettings } from '../../domain/types';
 import { syncNow } from '../../sync/service';
 import { BackLink } from '../../ui/BackLink';
 import { errorMessage } from '../../ui/common';
@@ -14,11 +14,11 @@ import { useAutosave } from '../../ui/useAutosave';
 import { PhoneSettings } from './PhoneSection';
 import { useSyncInfo } from '../../ui/useSyncInfo';
 
-const FIELDS: { key: keyof TimerSettings; label: string; min: number; max: number; unit: string }[] = [
-  { key: 'focusMin', label: 'Focus', min: 1, max: 120, unit: 'min' },
-  { key: 'shortBreakMin', label: 'Short break', min: 1, max: 60, unit: 'min' },
-  { key: 'longBreakMin', label: 'Long break', min: 1, max: 60, unit: 'min' },
-  { key: 'sessionsBeforeLongBreak', label: 'Focus sessions before a long break', min: 1, max: 10, unit: '' },
+const FIELDS: { key: keyof TimerSettings; label: string; unit: string }[] = [
+  { key: 'focusMin', label: 'Focus', unit: 'min' },
+  { key: 'shortBreakMin', label: 'Short break', unit: 'min' },
+  { key: 'longBreakMin', label: 'Long break', unit: 'min' },
+  { key: 'sessionsBeforeLongBreak', label: 'Focus sessions before a long break', unit: '' },
 ];
 
 export function SettingsScreen() {
@@ -48,7 +48,7 @@ export function SettingsScreen() {
 
 /** FR-6.5: alert sound on or off for this device, and a way to hear it. */
 function SoundSection() {
-  const [on, setOn] = useState(isSoundOn);
+  const [on, setOn] = useState(soundPref.get);
   const [error, setError] = useState<string | null>(null);
 
   async function test() {
@@ -70,7 +70,7 @@ function SoundSection() {
           className="switch"
           checked={on}
           onChange={(e) => {
-            setSoundOn(e.target.checked);
+            soundPref.set(e.target.checked);
             setOn(e.target.checked);
           }}
         />
@@ -265,8 +265,8 @@ function TimerSettingsForm({ saved }: { saved: TimerSettings }) {
           key={f.key}
           label={f.label}
           unit={f.unit}
-          min={f.min}
-          max={f.max}
+          min={TIMER_SETTING_LIMITS[f.key].min}
+          max={TIMER_SETTING_LIMITS[f.key].max}
           value={values[f.key]}
           onChange={(v) => change({ ...values, [f.key]: v })}
         />

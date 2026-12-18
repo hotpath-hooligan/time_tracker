@@ -31,10 +31,6 @@ export function formatDuration(totalMin: number): string {
   return `${h}h ${m}m`;
 }
 
-export function rangeLength(r: TimeRange): number {
-  return r.endMin - r.startMin;
-}
-
 /** FR-2.1, FR-2.2: same-day range, end after start. */
 export function isValidRange(r: TimeRange): boolean {
   return (

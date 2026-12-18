@@ -2,7 +2,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { Capacitor } from '@capacitor/core';
 import type { PermissionResult, ScheduledAlert, TimerAlerts } from './TimerAlerts';
 
-import { isSoundOn } from './soundPreference';
+import { soundPref } from '../devicePrefs';
 
 // Android fixes a channel's sound when it is created, so the chime needed a new channel id.
 // 'timer' was the first channel, with the default notification sound; it is deleted.
@@ -49,7 +49,7 @@ export class NativeTimerAlerts implements TimerAlerts {
   }
 
   async replace(alerts: ScheduledAlert[]): Promise<void> {
-    const channelId = isSoundOn() ? CHANNEL_ID : SILENT_CHANNEL_ID;
+    const channelId = soundPref.get() ? CHANNEL_ID : SILENT_CHANNEL_ID;
     const now = Date.now();
     const wanted = new Map(alerts.map((a) => [a.id, a]));
     // The plugin keeps each alert's record until it's cancelled or swiped away, so this also

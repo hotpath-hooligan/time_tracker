@@ -1,0 +1,56 @@
+/* ==== FR-14: time in apps ==== */
+
+/* Unknown time that was one app: an empty slot like unknown time, named, with Add. */
+.block-row.unknown.app .block-label {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+button.app-add {
+  flex: none;
+  min-height: 34px;
+  margin-right: 10px;
+  padding: 0 14px;
+  font-size: 0.85rem;
+}
+
+/* Settings: all apps or selected apps, then the apps to choose from. */
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.app-picker {
+  display: grid;
+  gap: 2px;
+  max-height: 360px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.app-picker label.checkbox {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 40px;
+}
+
+.app-picker label.checkbox .small {
+  grid-column: 3;
+}
+
+.choice input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.app-picker .app-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* FR-9.11: where the day's time went. A thin bar of the split, and the list names every part. */

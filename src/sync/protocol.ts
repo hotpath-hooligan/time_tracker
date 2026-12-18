@@ -1,18 +1,14 @@
-// Wire format for /sync/push and /sync/pull (HLD 6.11). Must match server/src/sync.ts.
+// Responses from /sync/push and /sync/pull (HLD 6.11). The limits and record kinds are in
+// shared/protocol.ts, which the server uses too.
 
-import type { RecordKind } from '../domain/types';
+import { MAX_BODY_BYTES, MAX_PULL, type RecordKind, type WireChange } from '../../shared/protocol';
 
-export const MAX_PUSH = 200;
-/** The server refuses request bodies over 1 MB (HLD 6.12). This leaves room for the wrapper around the changes. */
-export const MAX_PUSH_BYTES = 900_000;
-export const PULL_LIMIT = 500;
+export { MAX_PUSH } from '../../shared/protocol';
+/** Leaves room under the server's body limit for the wrapper around the changes. */
+export const MAX_PUSH_BYTES = MAX_BODY_BYTES - 100_000;
+export const PULL_LIMIT = MAX_PULL;
 
-export interface RemoteChange {
-  kind: RecordKind;
-  id: string;
-  updatedAt: number;
-  deleted: boolean;
-  data: Record<string, unknown> | null;
+export interface RemoteChange extends WireChange {
   rev?: number;
 }
 

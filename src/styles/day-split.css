@@ -1,0 +1,103 @@
+/* ==== Today's day split: where the day went ==== */
+:root {
+  --unknown-fill: repeating-linear-gradient(135deg, #94a3b8 0 2px, #e2e8f0 2px 5px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --unknown-fill: repeating-linear-gradient(135deg, #64748b 0 2px, #2a3140 2px 5px);
+  }
+}
+
+.spent-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+.spent-bar > span {
+  flex-basis: 0;
+  min-width: 3px;
+}
+
+.spent-bar > .spent-future {
+  background: var(--surface-2);
+}
+
+.spent-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spent-list li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 2px;
+}
+
+.spent-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--c);
+}
+
+.spent-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spent-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Unknown opens the Unknown time screen (FR-13.3). */
+.spent-list li.unknown:has(> button) {
+  display: block;
+}
+
+button.spent-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  width: calc(100% + 16px);
+  min-height: 0;
+  margin: -6px -8px;
+  padding: 6px 8px;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+
+button.spent-row:active:not(:disabled) {
+  background: var(--surface-2);
+  transform: none;
+}
+
+.spent-row .spent-name {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.spent-row .icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.spent-list li.unknown .spent-name,
+.spent-list li.unknown .spent-value {
+  color: var(--muted);
+}
