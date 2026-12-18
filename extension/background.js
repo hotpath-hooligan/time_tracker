@@ -180,7 +180,7 @@ async function answer(method, params) {
           if (!site || !page.url) return [];
           return (await chrome.history.getVisits({ url: page.url }))
             .filter((v) => isOpened(v) && v.visitTime !== undefined && v.visitTime >= from && v.visitTime <= to)
-            .map((v) => ({ site, at: /** @type {number} */ (v.visitTime) }));
+            .map((v) => ({ site, at: Math.round(/** @type {number} */ (v.visitTime)) }));
         }),
       );
       return { visits: visits.flat().sort((a, b) => a.at - b.at) };
