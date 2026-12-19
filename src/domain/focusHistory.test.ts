@@ -1,63 +1,49 @@
 import { describe, expect, it } from 'vitest';
-import { dailyFocus, focusSummary, shiftDate, summaryStart, trailingAverage } from './focusHistory';
+import { busiestHours, focusByHour } from './focusHistory';
 
-const session = (date: string, min: number) => ({ date, focusSec: min * 60 });
+const at = (h: number, m = 0) => new Date(2026, 11, 9, h, m).getTime();
+const session = (startedAt: number, endedAt: number, focusMin: number, manual?: boolean) => ({
+  startedAt,
+  endedAt,
+  focusSec: focusMin * 60,
+  manual,
+});
 
-describe('dailyFocus', () => {
-  it('adds up sessions per day and fills days without focus with 0', () => {
-    const days = dailyFocus([session('2026-12-01', 25), session('2026-12-01', 50), session('2026-12-03', 30)], '2026-12-01', '2026-12-04');
-    expect(days).toEqual([
-      { date: '2026-12-01', focusMin: 75 },
-      { date: '2026-12-02', focusMin: 0 },
-      { date: '2026-12-03', focusMin: 30 },
-      { date: '2026-12-04', focusMin: 0 },
-    ]);
+describe('focusByHour', () => {
+  it('splits a session between the hours it ran in', () => {
+    const hours = focusByHour([session(at(9, 45), at(10, 15), 30), session(at(10, 30), at(11), 30)]);
+    expect(hours[9]).toBeCloseTo(15);
+    expect(hours[10]).toBeCloseTo(45);
+    expect(hours[11]).toBe(0);
   });
 
-  it('crosses month and year ends', () => {
-    expect(dailyFocus([], '2026-12-30', '2027-01-02').map((d) => d.date)).toEqual([
-      '2026-12-30',
-      '2026-12-31',
-      '2027-01-01',
-      '2027-01-02',
-    ]);
+  it('spreads the focus evenly when the session was paused', () => {
+    const hours = focusByHour([session(at(9, 30), at(10, 30), 20)]);
+    expect(hours[9]).toBeCloseTo(10);
+    expect(hours[10]).toBeCloseTo(10);
+  });
+
+  it('runs past midnight', () => {
+    const hours = focusByHour([session(at(23, 50), at(24, 10), 20)]);
+    expect(hours[23]).toBeCloseTo(10);
+    expect(hours[0]).toBeCloseTo(10);
+  });
+
+  it('leaves out time added by hand, which has no time of day', () => {
+    expect(focusByHour([session(at(9), at(9), 60, true)])).toEqual(Array(24).fill(0));
   });
 });
 
-describe('trailingAverage', () => {
-  it('averages each day with the days before it once a full window exists', () => {
-    const days = [10, 20, 30, 40].map((focusMin, i) => ({ date: shiftDate('2026-12-01', i), focusMin }));
-    expect(trailingAverage(days, 3)).toEqual([null, null, 20, 30]);
+describe('busiestHours', () => {
+  const day = (minutes: Record<number, number>) => Array.from({ length: 24 }, (_, h) => minutes[h] ?? 0);
+  it('finds the busiest 3 hours', () => {
+    expect(busiestHours(day({ 9: 30, 10: 50, 11: 40, 20: 45 }))).toEqual({ from: 9, to: 12 });
+    expect(busiestHours(day({ 21: 10, 22: 20, 23: 30 }))).toEqual({ from: 21, to: 24 });
   });
-});
-
-describe('focusSummary', () => {
-  // Friday 11 Dec 2026. This week started Monday 7 Dec; last week was 30 Nov to 6 Dec.
-  const today = '2026-12-11';
-
-  it('needs sessions from the earlier of last Monday-week and a week ago', () => {
-    expect(summaryStart(today)).toBe('2026-11-30');
-    // On a Monday, a week ago is the same as last week's Monday.
-    expect(summaryStart('2026-12-07')).toBe('2026-11-30');
+  it('leaves out empty hours at its ends', () => {
+    expect(busiestHours(day({ 14: 25 }))).toEqual({ from: 14, to: 15 });
   });
-
-  it('reports today, yesterday, this week, last week and the 7-day average', () => {
-    const s = focusSummary(
-      [
-        session('2026-11-30', 60), // last week (Mon)
-        session('2026-12-06', 120), // last week (Sun)
-        session('2026-12-07', 240), // this week (Mon)
-        session('2026-12-10', 270), // yesterday
-        session('2026-12-11', 150), // today
-        session('2026-12-11', 30),
-      ],
-      today,
-    );
-    expect(s.todayMin).toBe(180);
-    expect(s.yesterdayMin).toBe(270);
-    expect(s.thisWeekMin).toBe(240 + 270 + 180);
-    expect(s.lastWeekMin).toBe(180);
-    // 4 to 10 Dec: 120 + 240 + 270 = 630 over 7 days. Today isn't included.
-    expect(s.average7Min).toBe(90);
+  it('has none without focus', () => {
+    expect(busiestHours(day({}))).toBeNull();
   });
 });

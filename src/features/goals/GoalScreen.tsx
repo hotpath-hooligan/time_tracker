@@ -68,7 +68,7 @@ export function GoalScreen() {
       )}
 
       <div className="cards">
-        <GoalCard goal={goal} label={label} today={today} named={false} />
+        <GoalCard goal={goal} label={label} today={today} />
       </div>
 
       <h2>Checklist</h2>

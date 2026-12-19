@@ -13,8 +13,7 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         // Libraries go in their own file, which only changes when a library is upgraded, so an
-        // app update downloads just the app's own code. Recharts stays out: it loads only on
-        // Statistics.
+        // app update downloads just the app's own code.
         codeSplitting: {
           groups: [
             {

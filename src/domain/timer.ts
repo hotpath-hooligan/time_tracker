@@ -76,6 +76,15 @@ export function cycleOf(t: ActiveTimer): TimerCycle {
 }
 
 /**
+ * FR-5.14: how many of the `perCycle` sessions up to the long break are done. All of them during
+ * the long break, and none once it's over.
+ */
+export function sessionsDone(t: Pick<ActiveTimer, 'phase' | 'focusCountInCycle'>, perCycle: number): number {
+  const done = t.focusCountInCycle % perCycle;
+  return done === 0 && (t.phase === 'shortBreak' || t.phase === 'longBreak') ? perCycle : done;
+}
+
+/**
  * Completed focus phases a new focus follows on from. The cycle carries on across stops and task
  * switches, but not into a new day: the first focus of the day starts a fresh cycle.
  */

@@ -70,7 +70,11 @@ export class WebTimerAlerts implements TimerAlerts {
     this.drop(alert.id);
 
     const sound = soundPref.get();
-    if (sound) void playChime();
+    if (sound) {
+      void playChime();
+      // As the Android app's alert does. Not every browser can.
+      navigator.vibrate?.(VIBRATION);
+    }
     if ('Notification' in window && Notification.permission === 'granted') {
       // Our chime is the sound; keep the system one from playing over it (or at all, if off).
       new Notification(alert.title, { body: alert.body, tag: 'timer', silent: true });
@@ -143,6 +147,8 @@ const NOTE_GAP = 0.18;
 const NOTE_LENGTH = 0.6;
 const REPEAT_GAP = 0.9;
 const VOLUME = 0.5;
+/** On, off, on, in ms: one buzz with each round of the chime. */
+const VIBRATION = [250, 650, 250];
 
 async function playChime() {
   try {

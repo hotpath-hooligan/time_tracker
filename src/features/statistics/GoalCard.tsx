@@ -11,12 +11,10 @@ interface Props {
   today: ISODate;
   /** Opens the label's page. Off on that page itself. */
   link?: boolean;
-  /** Shows the label's name. Off where the screen's heading already says it. */
-  named?: boolean;
 }
 
-/** One goal: progress and pace. */
-export function GoalCard({ goal, label, today, link = true, named = true }: Props) {
+/** One goal: progress and pace. The screen's heading names its label. */
+export function GoalCard({ goal, label, today, link = true }: Props) {
   const s = useGoalStats(goal, today);
   if (!s) return null;
   const progress = goalProgress(s);
@@ -25,10 +23,7 @@ export function GoalCard({ goal, label, today, link = true, named = true }: Prop
 
   const body = (
     <>
-      <header className="card-header">
-        {named && <strong>{label?.name ?? 'Unknown label'}</strong>}
-        <span className="muted">{formatDateRange(goal)}</span>
-      </header>
+      <span className="muted">{formatDateRange(goal)}</span>
       <p>
         {progress.text}
         {pace && <span className={`pace ${pace.tone}`}> · {pace.text}</span>}

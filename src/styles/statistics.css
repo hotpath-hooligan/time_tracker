@@ -31,18 +31,6 @@
   margin: 0;
 }
 
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.card-header strong {
-  font-size: 1.05rem;
-}
-
 .card-link {
   color: inherit;
   text-decoration: none;
@@ -59,15 +47,6 @@
   transform: scale(0.99);
 }
 
-.chart {
-  min-height: 120px;
-  padding: 12px 8px 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
 /* A raised panel around a table or list. */
 .panel {
   padding: 4px 16px;
@@ -77,6 +56,207 @@
   box-shadow: var(--shadow);
 }
 
+.stats-panel {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+}
+
+/* ---- The period: its name with arrows, then week, month or year ---- */
+.period-bar {
+  margin-bottom: 16px;
+}
+
+.period-bar .screen-header {
+  margin-bottom: 8px;
+}
+
+.period-bar h2 {
+  color: var(--fg);
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.period-bar .header-actions {
+  gap: 2px;
+}
+
+.segmented {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.segmented button {
+  min-height: 36px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* In the dark a raised surface is lighter than what it's on. */
+@media (prefers-color-scheme: dark) {
+  .segmented button[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--fg) 14%, var(--surface-2));
+  }
+}
+
+/* ---- Figures ---- */
+.headline p {
+  margin: 0;
+}
+
+.headline strong {
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ---- Charts: an axis on the left and a column for each part, so charts of a period line up ---- */
+.plot {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  --plot-height: 150px;
+}
+
+.time-map {
+  --plot-height: 240px;
+}
+
+.plot-axis {
+  position: relative;
+  height: var(--plot-height);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.plot-axis > span {
+  position: absolute;
+  left: 0;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.plot-columns {
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plot-column {
+  position: relative;
+  display: grid;
+  /* A tick wider than its column spills over both sides, without widening it. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--plot-height) 20px;
+  padding: 0 1px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.plot-tick {
+  align-self: end;
+  justify-self: center;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.current > .plot-tick {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+/* ---- The map of the period: each day from midnight to midnight ---- */
+.map-day {
+  position: relative;
+  justify-self: center;
+  width: 100%;
+  max-width: 28px;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.map-elapsed,
+.map-block {
+  position: absolute;
+  right: 0;
+  left: 0;
+}
+
+.map-elapsed {
+  top: 0;
+  background: var(--surface-2);
+}
+
+/* A line of the surface keeps blocks that touch apart. */
+.map-block {
+  background: var(--c);
+  box-shadow: 0 0 0 0.5px var(--surface);
+}
+
+@media (hover: hover) {
+  a.plot-column:hover .map-elapsed {
+    background: var(--border);
+  }
+}
+
+/* ---- Bars ---- */
+.bars-readout {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.bars-readout strong {
+  color: var(--fg);
+}
+
+.bar-slot {
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  border-bottom: 1px solid var(--border);
+}
+
+.bar {
+  width: 100%;
+  max-width: 24px;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--c);
+}
+
+/* Narrow bars, in a month or a day, take a smaller curve. */
+.plot-columns:has(> :nth-child(13)) .bar {
+  border-radius: 2px 2px 0 0;
+}
+
+.plot-columns:has(> .picked) .plot-column:not(.picked) .bar {
+  opacity: 0.4;
+}
+
+/* ---- Time by label ---- */
 .totals {
   width: 100%;
   border-collapse: collapse;
@@ -86,17 +266,22 @@
 
 .totals th,
 .totals td {
-  padding: 10px 4px;
+  padding: 10px 0 10px 12px;
   border-bottom: 1px solid var(--border);
   text-align: right;
+  white-space: nowrap;
 }
 
 .totals th:first-child,
 .totals td:first-child {
+  width: 100%;
+  max-width: 0;
+  padding-left: 0;
   text-align: left;
 }
 
 .totals thead th {
+  padding-top: 0;
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
@@ -104,19 +289,87 @@
   text-transform: uppercase;
 }
 
-/* A label's figures, then its bar under them. */
-.totals tbody tr:not(.totals-bar) td {
-  padding-bottom: 4px;
+.totals tbody tr:last-child td {
+  padding-bottom: 0;
   border-bottom: none;
 }
 
-.totals .totals-bar td {
-  padding: 0 4px 12px;
+.totals td:nth-child(n + 3),
+.totals .unknown {
+  color: var(--muted);
 }
 
-.totals tfoot :is(th, td) {
-  border-bottom: none;
-  font-weight: 700;
+.totals :is(a, .totals-name) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.totals .spent-swatch {
+  flex: none;
+}
+
+/* As plain as unknown time is on the map. */
+.totals .unknown .spent-swatch {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+@media (hover: hover) {
+  .totals a:hover {
+    text-decoration: underline;
+  }
+}
+
+@media (max-width: 360px) {
+  .totals {
+    font-size: 0.8rem;
+  }
+
+  .totals :is(th, td):not(:first-child) {
+    padding-left: 8px;
+  }
+
+  .totals thead th {
+    font-size: 0.65rem;
+  }
+}
+
+.show-all {
+  justify-self: center;
+  min-height: 36px;
+}
+
+/* ---- Focus by label ---- */
+.focus-labels {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9rem;
+  list-style: none;
+}
+
+.focus-labels li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+}
+
+.focus-of {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-of strong {
+  color: var(--fg);
+}
+
+.focus-labels .bullet {
+  grid-column: 1 / -1;
 }
 
 /* Focused, over a track as long as what was scheduled. Past 100% it runs beyond the track. */
@@ -140,65 +393,6 @@
 
 .bullet-focused {
   background: var(--c);
-}
-
-.totals a {
-  color: inherit;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-@media (hover: hover) {
-  .totals a:hover {
-    text-decoration: underline;
-  }
-}
-
-.sparkline {
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 36px;
-  margin-top: 6px;
-}
-
-.sparkline > span {
-  flex: 1;
-  min-width: 0;
-  border-radius: 3px 3px 1px 1px;
-  background: var(--surface-2);
-}
-
-.figures {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: 8px;
-  margin: 16px 0;
-}
-
-.figures div {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
-.figures dt {
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.figures dd {
-  margin: 4px 0 0;
-  font-size: 1.2rem;
-  white-space: nowrap;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
 }
 
 h1 .dot {

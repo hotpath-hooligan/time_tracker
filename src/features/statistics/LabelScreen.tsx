@@ -1,26 +1,32 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
-import { focusSummary, summaryStart } from '../../domain/focusHistory';
 import { BackLink } from '../../ui/BackLink';
 import { useLabels } from '../../ui/common';
 import { goalTiming } from '../../ui/useGoalStats';
 import { useToday } from '../../ui/useToday';
-import { DailyFocus, FocusFigures } from './FocusHistory';
+import { FocusSection, PartBars } from './FocusSection';
 import { GoalCard } from './GoalCard';
+import { Headline } from './Headline';
+import { PeriodBar } from './PeriodBar';
+import { TimeMap } from './TimeMap';
+import { usePeriod } from './usePeriod';
+import { usePeriodStats } from './usePeriodStats';
 
-/** FR-9.10: one label's goal (if any), today / week figures, and daily history. */
+const NO_TIME = { totalMin: 0, averageMin: null, changeMin: null };
+
+/** FR-9.10: one label's goal (if any), when its time was, and its focus. */
 export function LabelScreen() {
   const { labelId = '' } = useParams();
   const today = useToday();
+  const choice = usePeriod(today);
   const labels = useLabels();
   const goals = useLiveQuery(() => repos.goals.list(), []);
-  const start = summaryStart(today);
-  const sessions = useLiveQuery(() => repos.focus.listForLabel(labelId, start, today), [labelId, start, today]);
+  const stats = usePeriodStats(choice.period, today, labelId);
 
-  if (!labels || !goals || !sessions) return null;
+  if (!labels || !goals || stats === undefined) return null;
   const label = labels.byId.get(labelId);
-  const back = <BackLink to="/statistics">Statistics</BackLink>;
+  const back = <BackLink to={`/statistics${choice.search}`}>Stats</BackLink>;
   if (!label) {
     return (
       <section>
@@ -31,6 +37,7 @@ export function LabelScreen() {
   }
 
   const goal = goals.find((g) => g.labelId === label.id && goalTiming(g, today) === 'active');
+  const time = stats?.labels.at(0);
 
   return (
     <section>
@@ -39,18 +46,32 @@ export function LabelScreen() {
         <span className="dot" style={{ background: label.color }} aria-hidden />
         {label.name}
       </h1>
+      {goal && <GoalCard goal={goal} label={label} today={today} link={false} />}
 
-      {goal ? (
-        <div className="cards">
-          <GoalCard goal={goal} label={label} today={today} link={false} named={false} />
-        </div>
-      ) : (
-        <p className="muted">
-          No target. <Link to="/goals">Set a goal</Link> to track pace toward a total.
-        </p>
+      <PeriodBar choice={choice} today={today} since={stats?.since} heading="h2" />
+      {stats && (
+        <>
+          <div className="panel stats-panel">
+            <Headline figures={time ?? NO_TIME} unit={stats.period.unit} />
+            {/* A year's months have no time of day, and their bars come next. */}
+            {time && stats.period.unit !== 'year' && (
+              <TimeMap period={stats.period} columns={stats.columns} labels={labels} today={today} />
+            )}
+          </div>
+          {stats.focus ? (
+            <FocusSection period={stats.period} focus={stats.focus} color={label.color} today={today} />
+          ) : (
+            time && (
+              <>
+                <h2>{stats.period.unit === 'year' ? 'By month' : 'By day'}</h2>
+                <div className="panel stats-panel">
+                  <PartBars period={stats.period} parts={time.parts} color={label.color} today={today} />
+                </div>
+              </>
+            )
+          )}
+        </>
       )}
-      <FocusFigures summary={focusSummary(sessions, today)} />
-      <DailyFocus today={today} labelId={label.id} title="History" color={label.color} />
     </section>
   );
 }

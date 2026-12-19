@@ -48,6 +48,9 @@ function assertRange(r: TimeRange) {
 
 type Input<T> = Omit<T, 'updatedAt'>;
 
+/** Past this many tasks, reading every session once is quicker than looking up each task's. */
+const MANY_TASKS = 1000;
+
 const formatDateShort = (date: ISODate) => format(parseISO(date), 'EEE d MMM');
 
 /**
@@ -85,6 +88,9 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     listTasks: (date: ISODate) => getDb().dayTasks.where('date').equals(date).sortBy('startMin'),
 
     getTask: (id: string) => getDb().dayTasks.get(id),
+
+    /** The first day with anything on it. undefined when there's none. */
+    firstDate: async (): Promise<ISODate | undefined> => (await getDb().dayTasks.orderBy('date').first())?.date,
 
     /** All day tasks from `from` to `to`, inclusive. */
     listTasksBetween: (from: ISODate, to: ISODate) =>
@@ -220,7 +226,9 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     async listBetween(from: ISODate, to: ISODate): Promise<FocusSession[]> {
       const db = getDb();
       const taskIds = (await db.dayTasks.where('date').between(from, to, true, true).primaryKeys()) as string[];
-      return db.focusSessions.where('dayTaskId').anyOf(taskIds).toArray();
+      if (taskIds.length <= MANY_TASKS) return db.focusSessions.where('dayTaskId').anyOf(taskIds).toArray();
+      const inRange = new Set(taskIds);
+      return (await db.focusSessions.toArray()).filter((s) => inRange.has(s.dayTaskId));
     },
 
     /** Focus seconds per day task on one date (FR-7.1). Tasks with no sessions are absent. */

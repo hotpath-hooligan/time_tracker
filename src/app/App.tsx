@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { HashRouter, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/auth';
 import { usePwaUpdate } from './pwa';
@@ -10,7 +10,6 @@ import { TimerScreen } from '../features/timer/TimerScreen';
 import { GoalScreen } from '../features/goals/GoalScreen';
 import { GoalsScreen } from '../features/goals/GoalsScreen';
 import { LabelScreen } from '../features/statistics/LabelScreen';
-import { preloadCharts } from '../features/statistics/preloadCharts';
 import { StatisticsScreen } from '../features/statistics/StatisticsScreen';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { TimerBar } from '../features/timer/TimerBar';
@@ -48,7 +47,6 @@ export function App() {
 }
 
 function SignedInApp({ expired }: { expired: boolean }) {
-  useEffect(preloadCharts, []);
   return (
     <HashRouter>
       {expired && <SessionEndedBanner />}

@@ -8,12 +8,12 @@ import type { Gap } from '../../domain/timeline';
 import type { DayTask, ISODate } from '../../domain/types';
 import { getTimerAlerts } from '../../platform';
 import { useLabels } from '../../ui/common';
-import { DatePickerSheet } from '../../ui/DatePicker';
 import type { TaskFormValue } from '../../ui/TaskForm';
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, SettingsIcon } from '../../ui/icons';
 import { TimeLog } from '../../ui/TimeLog';
 import { useTimedTaskId } from '../../ui/useTimedTaskId';
 import { useToday } from '../../ui/useToday';
+import { DayCalendar } from './DayCalendar';
 import { DayPage, type PageRole } from './DayPage';
 import { DayTaskEditor } from './DayTaskEditor';
 import { PAGE_GAP_PX, useDayPager } from './useDayPager';
@@ -93,9 +93,10 @@ export function TodayScreen() {
           </button>
         </h1>
         {picking && (
-          <DatePickerSheet
-            title="Choose a day"
+          <DayCalendar
             value={date}
+            today={today}
+            timedTaskId={timedTaskId}
             onPick={(next) => {
               setPicking(false);
               goTo(next);

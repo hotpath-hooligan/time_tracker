@@ -49,9 +49,9 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-2.3 Tasks within one day must not overlap.
 - FR-2.4 The user picks an existing label or creates one inline. A label has a unique name (case-insensitive) and a color.
 - FR-2.5 Labels cannot be renamed or deleted in v1. (Label IDs are derived from the name, 6.3.)
-- FR-2.6 Each task has a **Track time** checkbox, on by default. It is turned off for daily activities such as lunch or commute: untracked tasks appear on the day greyed out, cannot be timed, and are left out of all progress, goal and statistics totals. Both parts of a task that runs past midnight get it. A task with focus time recorded, or a running timer, can't be turned off. Labels have no tracking setting.
+- FR-2.6 Each task has a **Track time** checkbox, on by default. It is turned off for daily activities such as lunch or commute: untracked tasks appear on the day greyed out, cannot be timed, and are left out of all progress, goal and focus totals. Once done (FR-2.8), they count as time in the day split and on Statistics. Both parts of a task that runs past midnight get it. A task with focus time recorded, or a running timer, can't be turned off. Labels have no tracking setting.
 - FR-2.7 (Removed: labels also had a Track time setting, which tasks without their own followed. When the app opens and after each sync, an untracked label's setting is copied onto its tasks that had none, except tasks with focus recorded, and removed from the label.)
-- FR-2.8 **Marking untracked tasks done.** On Today, an untracked task has a slider where a tracked one has its progress bar, for how much of it was done, from 0 to 100% in steps of 5, saved on letting go. At the end of its row, where a tracked one has its start button, a round tick sets it to 100% in one tap, or back to 0%. Both show on today and past days, not on days to come. An untracked task added once its time is over, such as filled-in unknown time (FR-13.4), starts at 100%. Turning **Track time** on clears it. Only one done at least in part counts in the day split, for its whole slot (FR-9.11); no other totals change.
+- FR-2.8 **Marking untracked tasks done.** On Today, an untracked task has a slider where a tracked one has its progress bar, for how much of it was done, from 0 to 100% in steps of 5, saved on letting go. At the end of its row, where a tracked one has its start button, a round tick sets it to 100% in one tap, or back to 0%. Both show on today and past days, not on days to come. An untracked task added once its time is over, such as filled-in unknown time (FR-13.4), starts at 100%. Turning **Track time** on clears it. Only one done at least in part counts in the day split and on Statistics, for its whole slot (FR-9.11, FR-9.8); no other totals change.
 
 ### FR-3 Applying the routine to days
 
@@ -91,12 +91,13 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-5.11 The timer survives the app being closed or killed. On reopen, the app works out what happened from stored timestamps (section 6.5).
 - FR-5.12 A focus session that runs past midnight is credited in full to the day task it was started on.
 - FR-5.13 **The time slot is a limit.** A focus can't run past the end of its task's time slot. It can start before the slot begins, but not once the slot has ended; under 1 minute left counts as ended. A focus is cut short at the slot's end, and the break after it runs as usual, with alerts that say the task's time is done. A pause can't carry a focus past the slot's end: on resume the focus is shortened to end there, or, if the slot is already over, ends at once and its focus time is saved. With the slot over, the Timer screen says so and offers the next task still to come. To keep working on a task, the user makes it end later: the Timer screen's link opens the task's editor on Today (FR-4.1).
+- FR-5.14 **Finishing a session.** A dot for each focus session up to the long break sits under the countdown: filled when done, outlined while under way. When a focus runs to its end, its ring closes and pulses, and its dot pops in. As the phone is usually locked at that moment, this plays the first time the Timer screen shows the break after it, once. Stopping a focus part way shows nothing. With the system's reduced motion setting on, the dot just fills in.
 
 ### FR-6 Alerts
 
 - FR-6.1 **Android and iOS apps:** when focus or a break ends, the phone plays a notification sound and shows a notification, even if the screen is off, the app is closed, and there is no network.
 - FR-6.2 On iOS, the sound follows the ring/silent switch. In silent mode the phone vibrates only. This is accepted for v1. AlarmKit is deferred (section 9).
-- FR-6.3 **Web:** alerts play a sound and show a browser notification while the app is open. The web version keeps the screen on during a timer (Screen Wake Lock) where supported. Alerts with the screen off or the tab closed are not guaranteed in the browser, and the app tells the user this the first time they start a timer on the web.
+- FR-6.3 **Web:** alerts play a sound (with a vibration, where the browser can) and show a browser notification while the app is open. The web version keeps the screen on during a timer (Screen Wake Lock) where supported. Alerts with the screen off or the tab closed are not guaranteed in the browser, and the app tells the user this the first time they start a timer on the web.
 - FR-6.4 Alert sound: the system default notification sound in the apps. On the web, a built-in chime of three rising notes played twice (about 2 seconds). Browsers only play sound that a tap unlocked, so the chime is unlocked when the user taps Start focus or Resume, and, because a reload forgets that tap while a timer may still be running, on the first tap or key press anywhere after the page loads.
 - FR-6.5 **Sound on/off and Test sound** in Settings. The choice is per device (stored on the device, not synced) and on by default. With sound off, alerts still show as notifications: silent in the browser, and on Android through a separate low-importance channel (no sound or banner). Test sound plays the alert now: the chime on the web, a test notification in the apps, shown at once rather than scheduled (Android can deliver an alarm set a second ahead several seconds late).
 
@@ -115,7 +116,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-8.3 A label cannot have two goals with overlapping date ranges. Completed goals don't count.
 - FR-8.4 **Checklist.** Tapping a goal opens its page: its progress, and a checklist of what to get done. Items work as in a todo list, with descriptions (FR-12.2, FR-12.3, FR-12.6), but appear only under their goal, not in the Todo tab. The Goals screen shows how many are done ("3 of 8 done"). Ticking items does not change the goal's pace, which is based on time only. There is no **Clear done**, because done items are part of the goal's target.
 - FR-8.5 Deleting a goal deletes its checklist, and asks for confirmation if there is one.
-- FR-8.6 **Completing.** **Complete** on a goal's page marks it complete as of that day, whatever its progress, and **Reopen** undoes it (unless the label has another goal for those dates by then). A completed goal moves to its own section at the end of the Goals screen, shows "Completed 19 Dec" in place of its pace, counts focus time up to and including the day it was completed, and is no longer active in Statistics.
+- FR-8.6 **Completing.** **Complete** on a goal's page marks it complete as of that day, whatever its progress, and **Reopen** undoes it (unless the label has another goal for those dates by then). A completed goal moves to its own section at the end of the Goals screen, shows "Completed 19 Dec" in place of its pace, counts focus time up to and including the day it was completed, and no longer shows on its label's page.
 
 ### FR-9 Statistics
 
@@ -143,11 +144,14 @@ Rules for "expected by today":
 Also:
 
 - FR-9.1 **The day so far**, at the top of Today: a thin bar of the day's split (FR-9.11), counting every task that was done, tracked or not, and unknown time (striped), with the rest of today left empty, and under it the split as a list, always shown, also on a day with no tasks once it has started. Focus against a task's time shows on the task itself (FR-7.2).
-- FR-9.2 **Time by label:** focus vs scheduled minutes of tracked tasks for every label, with or without a goal, over the last 7 days, the last 30 days, or all time. Shown as a table with a total row, most-focused label first; under each label a bar shows its focus against what was scheduled.
+- FR-9.2 **Statistics** shows one period at a time: a week (from Monday), a month or a year, with arrows to the ones before and after, back to the first day with anything on it. It opens on this week. Everything on the screen is for that period, and so is a label's page opened from it. Days before the first one with anything on it aren't counted. Goals aren't shown: the Goals tab has them.
 - FR-9.3 (Removed: a warning when the plan falls short of the target, with the extra time a day to close the gap. "Ahead / behind" says enough.)
-- FR-9.8 **Labels without a goal:** a card for each label that has no active goal and had a tracked task or focus time in the last 14 days. It shows today and yesterday, this week (Monday to today) and last week (Monday to Sunday), the average a day over the 7 days before today, and a 14-day bar sparkline. Cards are ordered by this week's time. These are open-ended goals: time spent, with no target or pace.
-- FR-9.9 **Daily focus:** focus time per day across all labels, as a bar chart with a 7-day average trend line, over the last 14, 30 or 90 days, with the period's total and daily average.
-- FR-9.10 **Label page:** every goal card, label card, and label in the Time by label table opens the label's page. It shows the label's goal card (if it has an active goal), the FR-9.8 figures, and the FR-9.9 chart for that label alone.
+- FR-9.8 **All time**, first on Statistics, counted as in the day split (FR-9.11), over the period:
+  - A map: a column for each day, midnight at the top, with what was done at its time of day in its label's color, and unknown time left plain. Tapping a day opens it on Today. A year has a column for each month instead, stacked as its average day; tapping one opens the month.
+  - A table, which is also the map's key: each label's total, its average a day, and how far that is from the period before's, longest first, then Unknown. The first 8 labels show, with **Show all** for the rest.
+  - Averages are over the days that are over, so today doesn't pull them down. A period still going is compared with the same days of the one before; a finished one with all of it. There is no change to show until the period before was recorded in full. Changes are plain figures, with no color for better or worse.
+- FR-9.9 **Focus:** for the period, focus time against what tracked tasks had planned up to now, the average a day and its change (as in FR-9.8), a bar for each day (or each month of a year), and each label's focus against its plan. Under it, focus by hour of the day, naming the busiest 3 hours; time added by hand has no time of day, so it's left out there. Pointing at a bar, or tapping it, shows its time. Not shown when nothing tracked was planned or done.
+- FR-9.10 **Label page:** every label in the table (FR-9.8), and the card on a goal's page, opens the label's page. It shows the label's goal card (if it has an active goal), then for the chosen period (FR-9.2) the label's total, average and change, its map, and its focus (FR-9.9). A label whose time isn't tracked has bars of its time instead of focus.
 - FR-9.11 **Day split:** where one day's time went, on Today (FR-9.1) for the day shown. Each minute that has passed counts once: a task's time is its label's (tracked or not, so sleep and time added from unknown time count), and the rest is unknown (FR-13.1). A task counts only if it was done, and then for its whole slot: a tracked one has focus time, from the timer or added by hand, or the timer is on it now; an untracked one is marked done, at least in part (FR-2.8). Apps are never a part of their own: they explain unknown time on the Unknown time screen (FR-14.3). The list: each part's swatch, name and time, longest first, at most 6 named and the rest as Other, then Unknown, which opens the Unknown time screen (FR-13.3). Today fills in as it goes.
 
 ### FR-10 Accounts and sign-in
@@ -160,6 +164,7 @@ Also:
 - FR-10.6 **Sign out** removes the account's data from the device. If there are pending changes that cannot be uploaded (for example, offline), the app says how many will be lost and asks for confirmation.
 - FR-10.7 **Delete account** asks for confirmation, then deletes all of the user's data on the server and on the device.
 - FR-10.8 Signing in with a different Google account on the same device shows only that account's data.
+- FR-10.9 **Clear data** in Settings asks for confirmation, then removes everything except the timer settings from every device. It needs a connection. Other devices clear at their next sync (FR-11.3). Anything a device hasn't uploaded by then is removed too, even if it was added after the clear.
 
 ### FR-11 Sync
 
@@ -185,7 +190,7 @@ Todo lists are separate from the plan: they have nothing to do with tasks, label
 
 ### FR-13 Unknown time
 
-The aim is to account for the whole day: what happened in the time no task covers. Filling it in adds untracked tasks, so it never changes progress, goals or statistics.
+The aim is to account for the whole day: what happened in the time no task covers. Filling it in adds untracked tasks, so it never changes progress, goals or focus; it only moves time from unknown to a label.
 
 - FR-13.1 **Unknown time** is time that has passed with no task on it, or only a task that wasn't done (FR-9.11): on a past day, the whole day; today, up to now; a future day has none. Stretches under 15 minutes are changeovers between tasks and don't count.
 - FR-13.2 Today's timeline covers the whole day, 00:00 to 24:00: time with no task that has passed is shown before the first task and after the last as well as between tasks, as its length on a dashed line ("2h"); today, the stretch the current time falls in is split there. Time with no task still to come isn't shown: the tasks' times already say what's free. Tapping unknown time opens the form to add time, with its times and **Track time** off. Nothing else marks it out: no icons or prompts on the timeline.
@@ -198,6 +203,7 @@ The aim is to account for the whole day: what happened in the time no task cover
   - The times round to 5 minutes. Any part a task already covers, on either day, is left out, keeping the longest part left; under an hour left means no suggestion. So once the night is filled in, the card goes.
 - FR-13.6 Reading when the phone was locked needs **Usage access**, a permission the user turns on in Android settings. Until then, the card says "Needs Usage access." with **Allow**, which opens that setting; the screen checks again when the user comes back. The lock times are read on the device when the screen opens and are never stored or synced; only a saved task is. The web and iOS apps show no sleep card.
 - FR-13.7 (Later: guesses from what the user usually does at that time, shown only on the Unknown time screen.)
+- FR-13.8 **Rings in the calendar.** In the calendar opened from Today's heading, each day has a ring for how much of its 24 hours is accounted for, that is, not unknown (FR-13.1). From 90% the day counts as full: the ring is closed and the day tinted. Today's ring grows as the day goes. A day where nothing was done has no ring, nor has one still to come. The calendars in forms have no rings.
 
 ### FR-14 Time in apps (Android)
 
@@ -210,7 +216,7 @@ When apps were on screen, such as Reddit or YouTube, to explain unknown time. Ap
 
 ## 4. Non-functional requirements
 
-- NFR-1 **Offline:** after the first sign-in, every feature except sign-in and account deletion works with no network. Changes sync when the network returns.
+- NFR-1 **Offline:** after the first sign-in, every feature except sign-in, clearing all data and account deletion works with no network. Changes sync when the network returns.
 - NFR-2 **Alert timing (mobile):** the focus-end alert fires within 5 seconds of the scheduled time with the screen off, on a device that has granted the required permissions.
 - NFR-3 **Timer accuracy:** recorded focus time is computed from timestamps, never from counting ticks, so it stays correct when the app is paused or killed by the OS.
 - NFR-4 **Platforms:** Android 10+, iOS 16+, and the latest two versions of Chrome, Safari, Firefox, and Edge.
@@ -257,6 +263,7 @@ When apps were on screen, such as Reddit or YouTube, to explain unknown time. Ap
                          Cloudflare Worker (server/)
                          - POST /auth/google: verify Google ID token, issue session
                          - POST /sync/push, GET /sync/pull
+                         - POST /sync/clear
                          - DELETE /account
                                                 │
                                          Cloudflare D1 (SQLite)
@@ -281,7 +288,7 @@ The platform is detected once at startup (`Capacitor.isNativePlatform()`) and th
 | Storage | Dexie.js over IndexedDB | Works in the browser and inside the Capacitor web view |
 | State | Zustand | Small, minimal boilerplate |
 | Dates | `date-fns` | Date maths |
-| Charts | Recharts | Statistics charts |
+| Charts | Plain HTML and CSS | A few kinds of bars; a chart library was the largest part of the app |
 | Calendar | `react-day-picker` | The date picker, styled like the app (the web view's own picker isn't). Task times use the app's own clock dial |
 | Rich text | Tiptap | Todo descriptions. Loaded only when an item is opened |
 | Routing | React Router (hash router) | Avoids 404s on GitHub Pages, works in Capacitor |
@@ -375,7 +382,7 @@ interface TimerSettings {
 // Device-local, not synced.
 interface PendingChange { kind: RecordKind; id: string; updatedAt: number; deleted: boolean }
 interface Tombstone     { kind: RecordKind; id: string; updatedAt: number }
-interface SyncState     { lastRev: number; lastSyncedAt: number | null; lastError: string | null }
+interface SyncState     { lastRev: number; lastSyncedAt: number | null; lastError: string | null; clearedRev?: number }
 type RecordKind = 'label' | 'dayTask' | 'focusSession' | 'goal' | 'settings' | 'todoList' | 'todoItem';
 
 // Singleton. Where the focus cycle stands; outlives the timer (FR-5.7). Device-local, not synced.
@@ -511,11 +518,11 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 | **Unknown time** | Opened from Today for today or a past day. The day's unknown total, on Android the night's sleep to add, and the day so far: tasks (tap to edit), and unknown time as cards to fill in, or as an app's stretch to add (FR-13.3, FR-13.5, FR-14.3). |
 | **Timer** | A full-screen focus mode without the tab bar: the task as the title (tap it to pick another tracked task), countdown, phase, focus so far against the task's time, **Adjust time**, one main button (start, pause, resume or skip break) and **Stop**. A small timer bar, with a pause button and a line showing the phase's progress, stays visible on other screens while a timer is active. |
 | **Goals** | Goals with their progress and checklist counts; create goals. One goal: its progress, its checklist with each item's hours, **Edit**, and **Complete** or **Reopen** (FR-8.4, FR-8.6). |
-| **Statistics** | Goal cards, cards for labels without a goal, daily focus chart with trend, and time by label (7 days, 30 days, all time). |
-| **Label** | One label: its goal card, today / yesterday / this week / last week / 7-day average, and daily history with trend (FR-9.10). |
+| **Statistics** | One week, month or year: a map of its days by time of day, a table of time by label, then focus against plan, by day, by label and by hour (FR-9.2, FR-9.8, FR-9.9). |
+| **Label** | One label: its goal card, and for a week, month or year its time, its map, and its focus (FR-9.10). |
 | **Sign in** | Shown until the user signs in. App name and a **Sign in with Google** button. |
 | **Checklist** | Named todo lists with done counts; one list's items to add, tick, open and delete, and **Complete checklist** (FR-12.7); one item's text and description (FR-12). Renaming and deleting a list, and deleting an item, are in a ⋯ menu. |
-| **Settings** | Opened from the gear on the Today screen. Timer durations (− and + buttons, saved as they change), the end-of-phase sound (a switch), on Android what the phone tracks (FR-14.2), account (email, sign out, delete account), sync status and **Sync now**. |
+| **Settings** | Opened from the gear on the Today screen. Timer durations (− and + buttons, saved as they change), the end-of-phase sound (a switch), on Android what the phone tracks (FR-14.2), account (email, sign out, delete account), **Clear data** (FR-10.9), sync status and **Sync now**. |
 
 ### 6.9 Project structure
 
@@ -564,7 +571,8 @@ CREATE TABLE users (
   email       TEXT NOT NULL,
   name        TEXT,
   rev         INTEGER NOT NULL DEFAULT 0, -- per-user change counter
-  created_at  INTEGER NOT NULL
+  created_at  INTEGER NOT NULL,
+  cleared_rev INTEGER NOT NULL DEFAULT 0  -- rev when all data was last cleared, 0 if never
 );
 CREATE TABLE sessions (
   token_hash   TEXT PRIMARY KEY,          -- SHA-256 of the session token
@@ -593,8 +601,9 @@ CREATE INDEX records_by_rev ON records (user_id, rev);
 | `POST /auth/google` | `{ idToken }` | Verifies the token, creates the user on first sign-in, returns `{ token, user: { id, email, name } }` |
 | `POST /auth/logout` | | Deletes the session |
 | `GET /me` | | `{ user }`. Used to check the session |
-| `POST /sync/push` | `{ changes: [{ kind, id, updatedAt, deleted, data }] }`, at most 200 | `{ results: [{ kind, id, applied, current? }], rev }`. `current` is the stored copy when a change was rejected |
-| `GET /sync/pull` | `?since=<rev>&limit=<n>` (n at most 500) | `{ changes: [...], rev, hasMore }`, ordered by rev |
+| `POST /sync/push` | `{ changes: [{ kind, id, updatedAt, deleted, data }], clearedRev }`, at most 200 changes | `{ results: [{ kind, id, applied, current? }], rev }`. `current` is the stored copy when a change was rejected. `409`, with nothing stored, if `clearedRev` is out of date |
+| `GET /sync/pull` | `?since=<rev>&limit=<n>` (n at most 500) | `{ changes: [...], rev, hasMore, clearedRev }`, ordered by rev |
+| `POST /sync/clear` | | Deletes every record except the timer settings, and sets the user's `cleared_rev` |
 | `DELETE /account` | | Deletes the user, sessions, and records |
 
 **Push.** For each change, in one D1 `batch()` (a single transaction):
@@ -613,6 +622,14 @@ An older change is not stored. The response includes the stored copy (`current`)
    - Otherwise, if the remote `updatedAt` is newer than the local record or tombstone, apply it: write the record, or delete it and store a tombstone.
 3. Save `lastRev`, `lastSyncedAt`, and clear `lastError`. On failure, save the error and retry later with backoff (30 s, doubling up to 5 min).
 
+A device that doesn't know `clearedRev` yet (its first sync) pulls before it pushes.
+
+**Clearing all data (FR-10.9).** Deleting record by record would push a change for each one, and leave a tombstone for each on the server and every device. Instead, an account has one marker: `cleared_rev`, the rev at its last clear. `POST /sync/clear` bumps `rev`, sets `cleared_rev` to it, and deletes the records outright, in one batch.
+- **Pull** returns `clearedRev`. If it isn't the one the device has, the device empties its record tables, pending changes, tombstones and timer in one transaction, saves the new marker, and pulls again from 0. The timer settings stay, with any pending change to them.
+- **Push** sends the marker the device has. Every write in the batch checks it, so a device that was offline can't bring cleared data back: it gets a `409` and goes on to pull. An app from before clearing existed sends no marker, which counts as 0, so after a clear it can't push until it is updated.
+- A device that has never pulled saves the marker without emptying anything: what it holds was added since signing in.
+- The device that clears does nothing special. It syncs right after the request and drops its copy like the others.
+
 Remote changes are applied with the same Dexie transaction rules as local writes, but without creating pending changes.
 
 **Recording changes.** Every repository write sets `updatedAt = Date.now()` and writes a `pendingChanges` row in the same Dexie transaction. Every delete removes the row, writes a tombstone, and writes a pending change with `deleted: true`. Cascading deletes (a day task's focus sessions) record a tombstone for each removed record.
@@ -622,7 +639,7 @@ Remote changes are applied with the same Dexie transaction rules as local writes
 **Known limits:**
 - Validation rules (section 7), such as no overlapping tasks, are checked on the device that makes the change. Two offline devices can create tasks that overlap after sync. The app shows them as they are.
 - Last write wins uses device clocks. A device with a clock several minutes off can lose or win a conflict it should not. This is acceptable for one person's own devices.
-- Tombstones are kept forever on the server in v1. They are small.
+- Tombstones are kept on the server until all data is cleared. They are small.
 - A todo item is one record, so if its description is edited on two devices before they sync, the later edit replaces the whole of the other.
 
 **Adding a record kind:** the server's `RECORD_KINDS` must accept it before any app sends it, so the Worker is deployed first. An older app skips records of kinds it doesn't know but still moves past them, so the Dexie version that adds a kind resets `lastRev` to 0 and pulls everything once (as version 2 did for todo lists). Applying is idempotent, so this only costs one full download.
@@ -694,7 +711,7 @@ The alarm clock was considered as the source and rejected: `AlarmManager.getNext
 
 ## 8. Testing
 
-- **Unit (`domain/`):** unknown time and the whole-day timeline; the day's split (a tracked task never timed, an untracked one not ticked, today up to now, several days, nothing known); sleep from screen events (lock screen or none, a look at the phone in the night, several looks, a longer use, no stretch long enough, tasks covering part of the night); app sessions (moves between an app's screens, another app in front, on screen at either end of the range), minutes per app and day, app stretches (joined, rounded, too short, overlapping) and splitting unknown time around them; timer remaining-time maths, pause/resume, reconciliation when the app was closed during focus, during break, and across both; long-break counting; goal stats edge cases (goal not started, ended, last day, over-completion, nothing scheduled in range, days with no plan in the middle of the range, scheduled time added or removed after the goal was created).
+- **Unit (`domain/`):** unknown time and the whole-day timeline; the day's split (a tracked task never timed, an untracked one not ticked, today up to now, several days, nothing known); sleep from screen events (lock screen or none, a look at the phone in the night, several looks, a longer use, no stretch long enough, tasks covering part of the night); app sessions (moves between an app's screens, another app in front, on screen at either end of the range), minutes per app and day, app stretches (joined, rounded, too short, overlapping) and splitting unknown time around them; timer remaining-time maths, pause/resume, reconciliation when the app was closed during focus, during break, and across both; long-break counting; periods and their names; the days compared with the period before (still going, over, months of different lengths, not recorded in full); focus by hour; goal stats edge cases (goal not started, ended, last day, over-completion, nothing scheduled in range, days with no plan in the middle of the range, scheduled time added or removed after the goal was created).
 - **Sync (`src/sync`):** pending changes recorded in the same transaction as writes; push removes only unchanged pending changes; pull applies newer remote changes, ignores older ones, respects local tombstones and newer pending changes; two simulated devices converge after editing the same records offline.
 - **Server (`server/`, in the Workers runtime with a local D1):** ID token checks (bad signature, wrong `aud`, wrong `iss`, expired) using a test key set; session expiry and logout; push last-write-wins and future-timestamp clamping; pull paging by rev; one user cannot read or write another user's records; account deletion removes everything; CORS allows only configured origins.
 - **Component:** timer controls, task switch confirmation, day task form overlap errors.
@@ -729,6 +746,7 @@ The alarm clock was considered as the source and rejected: `AlarmManager.getNext
 | Sleep source | When the phone was locked and unlocked (Usage access), not the alarm clock, which gives only the next alarm (6.13). Always a suggestion the user adds or changes (FR-13.5). |
 | Phone tracking | Off until the user turns it on, per device (FR-14.2). App time only explains unknown time, shown without judgment (FR-14). |
 | Day split | Every minute counted once, so the parts add up to the day: tasks by label, and unknown. Apps aren't parts: a total per app says little, so app stretches only explain unknown time, on the Unknown time screen (FR-14.3). A thin bar on Today with a list under it, rather than a pie, which can't show 7 or more parts on a phone. Only on Today: Stats showed the same numbers a second time. |
+| Statistics | One period for the whole screen, so its figures compare, and all time rather than only focus, since the aim is to account for the day. Days are drawn by time of day, which shows habits (bedtimes, when work happens) that totals and stacked bars can't. |
 | Computer time | Not tracked. A browser extension recorded time on sites, but site history is sensitive, couldn't sync without sending it to the server, and most computer time is in tasks already. Past time is added as a task. |
 | Backend | Cloudflare Workers with D1 (SQLite), one database with a `user_id` on every row (6.11). |
 | Sign-in | Google only. The app cannot be used without an account (FR-10.1). |

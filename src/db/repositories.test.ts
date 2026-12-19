@@ -307,6 +307,13 @@ describe('adjusting time by hand (FR-7.3)', () => {
     await expect(repos.focus.setNote('missing', 'hi')).rejects.toThrow('no longer exists');
   });
 
+  it('finds the first day with anything on it', async () => {
+    expect(await repos.days.firstDate()).toBeUndefined();
+    const { labelId } = await taskOn('2026-12-09');
+    await repos.days.saveTask({ date: '2026-11-30', labelId, startMin: 540, endMin: 600 });
+    expect(await repos.days.firstDate()).toBe('2026-11-30');
+  });
+
   it('removes a session and leaves a tombstone so the delete syncs', async () => {
     const task = await taskOn('2026-12-09');
     const s = await repos.focus.addManual(task.id, 30, today);
@@ -327,6 +334,25 @@ describe('focus.listBetween', () => {
 
     const sessions = await repos.focus.listBetween('2026-12-09', '2026-12-11');
     expect(sessions.map((s) => s.dayTaskId).sort()).toEqual([ta.id, tb.id].sort());
+  });
+
+  it('returns the same for a range with a great many tasks', async () => {
+    const task = (id: string, date: string) => ({ id, date, labelId: 'a', startMin: 0, endMin: 60, updatedAt: 1 });
+    const session = (id: string, dayTaskId: string, date: string) => ({
+      id, dayTaskId, date, labelId: 'a', startedAt: 1, endedAt: 2, focusSec: 60, updatedAt: 1,
+    });
+    await db.dayTasks.bulkAdd([
+      ...Array.from({ length: 1001 }, (_, i) => task(`in-${i}`, '2026-12-09')),
+      task('out', '2026-12-12'),
+    ]);
+    await db.focusSessions.bulkAdd([
+      session('first', 'in-0', '2026-12-09'),
+      session('last', 'in-1000', '2026-12-09'),
+      session('outside', 'out', '2026-12-12'),
+    ]);
+
+    const sessions = await repos.focus.listBetween('2026-12-09', '2026-12-11');
+    expect(sessions.map((s) => s.id).sort()).toEqual(['first', 'last']);
   });
 });
 

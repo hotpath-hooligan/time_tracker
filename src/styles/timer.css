@@ -130,8 +130,7 @@
   stroke: color-mix(in srgb, var(--c) 45%, var(--surface-2));
 }
 
-.dial .phase,
-.dial .cycle {
+.dial .phase {
   position: relative;
   color: var(--muted);
   font-size: 0.9rem;
@@ -156,6 +155,105 @@
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
+}
+
+/* A dot for each session up to the long break: done, under way, or to come. */
+.dial .cycle {
+  position: relative;
+  display: flex;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.cycle > span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c) 22%, var(--surface-2));
+}
+
+.cycle > .done {
+  background: var(--c);
+}
+
+.cycle > .now {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--c);
+}
+
+/* A session just finished: the ring closes, pulses and fades into the break's, and its dot pops in. */
+.dial-done {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.dial-done circle {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 5;
+  transform-origin: center;
+  animation: 1.8s ease-out both;
+}
+
+.dial-done .dial-done-ring {
+  animation-name: dial-done-ring;
+}
+
+.dial-done .dial-done-wave {
+  animation-name: dial-done-wave;
+}
+
+.dial-done ~ .cycle > .last {
+  animation: cycle-dot-in 0.5s 0.35s ease-out both;
+}
+
+@keyframes dial-done-ring {
+  15% {
+    transform: scale(1.05);
+  }
+  35%,
+  65% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes dial-done-wave {
+  0%,
+  10% {
+    opacity: 0.5;
+    transform: none;
+  }
+  60%,
+  100% {
+    opacity: 0;
+    stroke-width: 1;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes cycle-dot-in {
+  0% {
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dial-done {
+    display: none;
+  }
+
+  .dial-done ~ .cycle > .last {
+    animation: none;
+  }
 }
 
 /* One main button that stays put, and Stop under it. The same height either way, so nothing jumps. */

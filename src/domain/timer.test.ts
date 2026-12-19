@@ -7,6 +7,7 @@ import {
   reconcile,
   remainingMs,
   resume,
+  sessionsDone,
   skipBreak,
   SlotOverError,
   slotEndAt,
@@ -212,6 +213,28 @@ describe('slot end limit (FR-5.13)', () => {
     const r = reconcile(resume(t, T0 + 45 * MIN), T0 + 45 * MIN);
     expect(r.sessions).toHaveLength(0);
     expect(r.timer!.phase).toBe('shortBreak');
+  });
+});
+
+describe('sessionsDone (FR-5.14)', () => {
+  it('fills up over the cycle and empties after the long break', () => {
+    const seen: number[] = [];
+    let now = T0;
+    let count = 0;
+    for (let i = 0; i < 4; i++) {
+      const focus = startFocus('task', S, now, count);
+      const onBreak = reconcile(focus, now + 25 * MIN).timer!;
+      const ready = skipBreak(onBreak, now + 26 * MIN);
+      seen.push(...[focus, onBreak, ready].map((t) => sessionsDone(t, S.sessionsBeforeLongBreak)));
+      count = cycleOf(ready).focusCount;
+      now += 30 * MIN;
+    }
+    expect(seen).toEqual([0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 0]);
+  });
+
+  it('stays in range when the cycle is made shorter part way', () => {
+    expect(sessionsDone({ phase: 'focus', focusCountInCycle: 3 }, 2)).toBe(1);
+    expect(sessionsDone({ phase: 'longBreak', focusCountInCycle: 4 }, 2)).toBe(2);
   });
 });
 

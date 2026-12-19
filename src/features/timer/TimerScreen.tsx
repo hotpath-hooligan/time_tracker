@@ -16,6 +16,8 @@ import { TimeLog } from '../../ui/TimeLog';
 import { formatCountdown, PHASE_LABEL, useActiveTimer } from '../../ui/useActiveTimer';
 import { useNow } from '../../ui/useNowMin';
 import { useToday } from '../../ui/useToday';
+import { CycleDots } from './CycleDots';
+import { SessionDone } from './SessionDone';
 
 /** The task scheduled now, else the next one to come. */
 function defaultTask(tasks: DayTask[], nowMin: number): DayTask | undefined {
@@ -197,18 +199,16 @@ export function TimerScreen() {
             strokeDashoffset={DIAL_LEN * (1 - elapsedFraction)}
           />
         </svg>
+        {isActiveTask && (phase === 'shortBreak' || phase === 'longBreak') && (
+          // The break starts the moment the focus ends.
+          <SessionDone key={t!.phaseStartedAt} endedAt={t!.phaseStartedAt} r={DIAL_R} />
+        )}
         <span className="phase">{phaseLabel}</span>
         <span className="countdown" role="timer" aria-live="off">
           {formatCountdown(countdownMs)}
         </span>
         {paused && <span className="phase">Paused</span>}
-        {isActiveTask && phase !== 'ready' && (
-          <span className="cycle">
-            {/* During focus the current session isn't counted yet; during a break it is. */}
-            Session {phase === 'focus' ? t!.focusCountInCycle + 1 : t!.focusCountInCycle} of{' '}
-            {settings.sessionsBeforeLongBreak}
-          </span>
-        )}
+        {isActiveTask && <CycleDots timer={t!} perCycle={settings.sessionsBeforeLongBreak} />}
       </div>
 
       {/* Phase changes are announced; the per-second countdown is not (NFR-9). */}
