@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { formatHHmm, parseHHmm } from '../domain/time';
-import { createLabel, errorMessage, NEW_LABEL, useLabels } from './common';
+import { createLabel, errorMessage, useLabels } from './common';
 import { TimeField } from './ClockPicker';
 import { Modal } from './Modal';
 
@@ -21,6 +21,8 @@ interface Props {
   /** FR-4.4: day tasks may end after midnight; onSave then gets an end before the start. */
   allowOvernight?: boolean;
 }
+
+const NEW_LABEL = '__new__';
 
 export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvernight = false }: Props) {
   const labels = useLabels();
@@ -46,7 +48,7 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvern
     try {
       let id = labelId;
       if (creatingLabel) {
-        id = (await createLabel(newLabelName, labels?.list ?? [])).id;
+        id = (await createLabel(newLabelName, labels?.list.length ?? 0)).id;
         setLabelId(id); // if the task save fails, don't try to create the label again
       }
       if (!id) throw new Error('No label selected');

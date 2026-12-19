@@ -8,21 +8,26 @@ interface Props {
   /** The title still names the dialog for screen readers; the content heads it instead. */
   hideTitle?: boolean;
   className?: string;
+  /** Opens with the title focused, not the first field, so a phone's keyboard doesn't cover the rest. Needs a shown title. */
+  quiet?: boolean;
 }
 
 /**
  * Uses <dialog> for built-in focus trapping, Esc to close, and screen reader semantics. On a
  * phone it is a sheet at the bottom of the screen (CSS), lifted above the keyboard (`--kb`).
  */
-export function Modal({ title, onClose, children, hideTitle = false, className }: Props) {
+export function Modal({ title, onClose, children, hideTitle = false, className, quiet = false }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const keyboard = useKeyboardHeight(true);
 
   useEffect(() => {
     const dialog = ref.current;
+    // showModal focuses what has this attribute, which React doesn't write out.
+    heading.current?.toggleAttribute('autofocus', quiet);
     dialog?.showModal();
     return () => dialog?.close();
-  }, []);
+  }, [quiet]);
 
   return (
     <dialog
@@ -37,7 +42,11 @@ export function Modal({ title, onClose, children, hideTitle = false, className }
         onClose();
       }}
     >
-      {!hideTitle && <h2>{title}</h2>}
+      {!hideTitle && (
+        <h2 ref={heading} tabIndex={quiet ? -1 : undefined}>
+          {title}
+        </h2>
+      )}
       {children}
     </dialog>
   );

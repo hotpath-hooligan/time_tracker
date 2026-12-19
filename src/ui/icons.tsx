@@ -131,6 +131,26 @@ export const TodoIcon = () => (
   </Icon>
 );
 
+export const EditIcon = () => (
+  <Icon>
+    <path d="M4.5 19.5h4L19 9l-4-4L4.5 15.5zM12.5 7.5l4 4" />
+  </Icon>
+);
+
+export const UndoIcon = () => (
+  <Icon>
+    <path d="M8.5 13.5 4 9l4.5-4.5" />
+    <path d="M4 9h10.5a5 5 0 0 1 0 10H11" />
+  </Icon>
+);
+
+export const RedoIcon = () => (
+  <Icon>
+    <path d="M15.5 13.5 20 9l-4.5-4.5" />
+    <path d="M20 9H9.5a5 5 0 0 0 0 10H13" />
+  </Icon>
+);
+
 /** An item that has a description. */
 export const NoteIcon = () => (
   <Icon>

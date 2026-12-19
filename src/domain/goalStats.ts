@@ -23,7 +23,7 @@ export function goalTargetMin(goal: Pick<Goal, 'targetMin'>, items: readonly Pic
 
 /**
  * FR-9. `targetMin` comes from goalTargetMin. `dayTasks` and `sessions` must already be filtered
- * to the goal's label and date range (the [labelId+date] index query does this). `nowMin` is the
+ * to the goal's labels and date range (the [labelId+date] index query does this). `nowMin` is the
  * time of day, in minutes since midnight: a block of today counts toward "expected" only once it
  * has ended (FR-9.5).
  * A completed goal stops counting after the day it was completed (FR-8.6).

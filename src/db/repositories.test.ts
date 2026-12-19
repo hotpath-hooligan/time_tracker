@@ -95,6 +95,37 @@ describe('repositories', () => {
       repos.goals.save({ labelId: label.id, startDate: '2026-12-11', endDate: '2026-12-20' }),
     ).resolves.toBeDefined();
   });
+
+  it('gives a goal a name and several labels (FR-8.2)', async () => {
+    const [fr, books, films] = await Promise.all(['fr', 'books', 'films'].map((n) => repos.labels.create(n, '#000000')));
+    const dates = { startDate: '2026-12-01', endDate: '2026-12-10' };
+    const goal = await repos.goals.save({
+      name: '  Pass   B1 ',
+      labelId: fr.id,
+      otherLabelIds: [books.id, fr.id, books.id],
+      ...dates,
+    });
+    expect(goal).toMatchObject({ name: 'Pass B1', labelId: fr.id, otherLabelIds: [books.id] });
+    await expect(repos.goals.save({ name: ' ', labelId: films.id, ...dates })).rejects.toThrow('Enter a name');
+    await expect(repos.goals.save({ name: 'x'.repeat(61), labelId: films.id, ...dates })).rejects.toThrow('60 characters');
+
+    // Back to one label. Saving without a name keeps it.
+    const edited = await repos.goals.save({ id: goal.id, labelId: books.id, ...dates });
+    expect(edited).toMatchObject({ name: 'Pass B1', labelId: books.id });
+    expect(edited).not.toHaveProperty('otherLabelIds');
+  });
+
+  it('rejects overlapping goals for any of their labels, and says which (FR-8.3)', async () => {
+    const [fr, books, films] = await Promise.all(['fr', 'books', 'films'].map((n) => repos.labels.create(n, '#000000')));
+    const dates = { startDate: '2026-12-01', endDate: '2026-12-10' };
+    const first = await repos.goals.save({ name: 'A', labelId: fr.id, otherLabelIds: [books.id], ...dates });
+    const second = { name: 'B', labelId: films.id, otherLabelIds: [books.id] };
+    await expect(repos.goals.save({ ...second, ...dates })).rejects.toThrow('books already has a goal');
+    await expect(repos.goals.save({ name: 'B', labelId: books.id, ...dates })).rejects.toThrow('books already has a goal');
+    await expect(repos.goals.save({ ...second, startDate: '2026-12-11', endDate: '2026-12-12' })).resolves.toBeDefined();
+    // Its own labels don't clash with it.
+    await expect(repos.goals.save({ ...first, endDate: '2026-12-09' })).resolves.toBeDefined();
+  });
 });
 
 describe('change tracking for sync (HLD 6.11)', () => {

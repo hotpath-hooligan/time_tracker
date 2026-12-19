@@ -2,12 +2,15 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { repos } from '../../db/repositories';
-import type { Goal, ISODate, Label } from '../../domain/types';
-import { useLabels } from '../../ui/common';
+import { goalLabelIds, goalName } from '../../domain/goals';
+import type { Goal, ISODate } from '../../domain/types';
+import { useLabels, type Labels } from '../../ui/common';
+import { GoalLabels } from '../../ui/GoalLabels';
+import { EditIcon } from '../../ui/icons';
 import { Progress } from '../../ui/Progress';
 import { Streak } from '../../ui/Streak';
 import { formatDateRange, goalProgress, goalTiming, paceText, useGoalStats, type GoalTiming } from '../../ui/useGoalStats';
-import { useLabelRecords } from '../../ui/useLabelRecords';
+import { useGoalStreak } from '../../ui/useLabelRecords';
 import { useToday } from '../../ui/useToday';
 import { GoalForm } from './GoalForm';
 
@@ -31,6 +34,7 @@ export function GoalsScreen() {
   const today = useToday();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Goal | null>(null);
 
   if (!goals || !labels || !counts) return null;
 
@@ -55,7 +59,14 @@ export function GoalsScreen() {
             <h2>{title}</h2>
             <ul className="task-list">
               {inSection.map((g) => (
-                <GoalRow key={g.id} goal={g} label={labels.byId.get(g.labelId)} today={today} items={counts[g.id]} />
+                <GoalRow
+                  key={g.id}
+                  goal={g}
+                  labels={labels}
+                  today={today}
+                  items={counts[g.id]}
+                  onEdit={() => setEditing(g)}
+                />
               ))}
             </ul>
           </div>
@@ -66,33 +77,40 @@ export function GoalsScreen() {
         // The goal has no hours until it has a checklist, so its page opens next.
         <GoalForm onClose={() => setCreating(false)} onCreated={(goal) => navigate(`/goals/${goal.id}`)} />
       )}
+      {editing && <GoalForm initial={editing} onClose={() => setEditing(null)} />}
     </section>
   );
 }
 
 interface RowProps {
   goal: Goal;
-  label?: Label;
+  labels: Labels;
   today: ISODate;
   /** The checklist's counts (FR-8.4). Absent when it's empty. */
   items?: { done: number; total: number };
+  onEdit: () => void;
 }
 
-function GoalRow({ goal, label, today, items }: RowProps) {
+function GoalRow({ goal, labels, today, items, onEdit }: RowProps) {
+  const label = labels.byId.get(goal.labelId);
+  const name = goalName(goal, label);
   const stats = useGoalStats(goal, today);
   const progress = stats && goalProgress(stats);
   const pace = stats ? paceText(goal, stats, today) : null;
-  const streakDays = useLabelRecords(today, goal.labelId)?.get(goal.labelId)?.streakDays;
+  const streakDays = useGoalStreak(goal, today);
+  // Not under a goal that goes by its only label's name.
+  const showLabels = goalLabelIds(goal).length > 1 || name !== label?.name;
 
   return (
-    <li className="task-row" style={{ '--c': label?.color ?? '#9ca3af' } as CSSProperties}>
+    <li className="goal-row" style={{ '--c': label?.color ?? '#9ca3af' } as CSSProperties}>
       <Link className="task-button" to={`/goals/${goal.id}`}>
         <span className="swatch" style={{ background: label?.color ?? '#9ca3af' }} aria-hidden />
         <span className="task-main">
           <span className="task-label">
-            {label?.name ?? 'Unknown label'}
+            {name}
             {goalTiming(goal, today) === 'active' && <Streak days={streakDays} />}
           </span>
+          {showLabels && <GoalLabels goal={goal} labels={labels} />}
           <span className="task-time">
             {formatDateRange(goal)}
             {goal.checklistCompletedOn !== undefined
@@ -110,6 +128,9 @@ function GoalRow({ goal, label, today, items }: RowProps) {
           )}
         </span>
       </Link>
+      <button type="button" className="icon-button ghost" aria-label={`Edit ${name}`} onClick={onEdit}>
+        <EditIcon />
+      </button>
     </li>
   );
 }

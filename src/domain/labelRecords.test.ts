@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { labelRecords, nextMilestoneMin } from './labelRecords';
+import { combinedStreakDays, labelRecords, nextMilestoneMin } from './labelRecords';
 import { SLEEP } from './systemLabels';
 import type { DayTask } from './types';
 
@@ -52,6 +52,24 @@ describe('labelRecords: streak', () => {
     const r = records([done('2026-12-14'), done('2026-12-14', 200, 260, gym), done('2026-12-15'), task('2026-12-15', 300, 360, gym)]);
     expect(r.get('french')?.streakDays).toBe(2);
     expect(r.get('gym')?.streakDays).toBe(0);
+  });
+});
+
+describe('combinedStreakDays', () => {
+  const gym = { labelId: 'gym' };
+  const streak = (tasks: DayTask[]) =>
+    combinedStreakDays({ tasks, sessions: tasks.filter((t) => t.id.startsWith('done:')).map((t) => ({ dayTaskId: t.id, focusSec: 60 })), today });
+
+  it('counts a day any of the labels was done', () => {
+    expect(streak([done('2026-12-14'), task('2026-12-14', 200, 260, gym), done('2026-12-15', 60, 120, gym)])).toBe(2);
+  });
+  it('ends at a day one was planned and none was done', () => {
+    expect(streak([done('2026-12-13'), task('2026-12-14', 200, 260, gym), done('2026-12-15')])).toBe(1);
+    expect(streak([done('2026-12-13'), task('2026-12-14', 200, 260, gym)])).toBe(0);
+  });
+  it('takes no notice of everyday labels', () => {
+    expect(streak([done('2026-12-14'), task('2026-12-15', 60, 120, { labelId: SLEEP.id })])).toBe(1);
+    expect(streak([])).toBe(0);
   });
 });
 

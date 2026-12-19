@@ -4,31 +4,32 @@ import type { Goal, ISODate, Label } from '../../domain/types';
 import { Progress } from '../../ui/Progress';
 import { Streak } from '../../ui/Streak';
 import { formatDateRange, goalProgress, goalTiming, paceText, useGoalStats } from '../../ui/useGoalStats';
-import { useLabelRecords } from '../../ui/useLabelRecords';
-import { labelPath } from './paths';
+import { useGoalStreak } from '../../ui/useLabelRecords';
 
 interface Props {
   goal: Goal;
+  /** Gives the card its color. */
   label?: Label;
   today: ISODate;
-  /** Opens the label's page. Off on that page itself. */
+  /** Names the goal and opens its page. Off on that page itself. */
   link?: boolean;
 }
 
-/** One goal: progress and pace, and its label's streak while it's active. The screen's heading names its label. */
-export function GoalCard({ goal, label, today, link = true }: Props) {
+/** One goal: progress and pace, and its streak while it's active. */
+export function GoalCard({ goal, label, today, link = false }: Props) {
   const s = useGoalStats(goal, today);
-  const records = useLabelRecords(today, goal.labelId);
-  if (!s || !records) return null;
+  const streakDays = useGoalStreak(goal, today);
+  if (!s || streakDays === undefined) return null;
   const progress = goalProgress(s);
   const pace = paceText(goal, s, today);
   const style = { '--c': label?.color } as CSSProperties;
 
   const body = (
     <>
+      {link && goal.name !== undefined && <strong className="card-name">{goal.name}</strong>}
       <span className="card-top">
         <span className="muted">{formatDateRange(goal)}</span>
-        {goalTiming(goal, today) === 'active' && <Streak days={records.get(goal.labelId)?.streakDays} />}
+        {goalTiming(goal, today) === 'active' && <Streak days={streakDays} />}
       </span>
       <p>
         {progress.text}
@@ -37,9 +38,8 @@ export function GoalCard({ goal, label, today, link = true }: Props) {
       <Progress pct={progress.pct} />
     </>
   );
-  // The whole card opens the label's page (FR-9.10), except on that page itself.
   return link ? (
-    <Link className="card card-link" to={labelPath(goal.labelId)} style={style}>
+    <Link className="card card-link" to={`/goals/${goal.id}`} style={style}>
       {body}
     </Link>
   ) : (

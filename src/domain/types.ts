@@ -68,7 +68,12 @@ export interface FocusSession extends Synced {
 
 export interface Goal extends Synced {
   id: string;
+  /** Absent on goals from before they had names: see goalName. */
+  name?: string;
+  /** The first of its labels, which gives its color. For all of them: goalLabelIds. */
   labelId: string;
+  /** The rest, if any. Apart from the first so that an app from before there could be several still reads that. */
+  otherLabelIds?: string[];
   /** Only on goals from before checklist items had hours: the target until every item has them (FR-8.2). */
   targetMin?: number;
   startDate: ISODate; // inclusive
@@ -78,6 +83,8 @@ export interface Goal extends Synced {
   /** FR-12.7: the day its checklist was marked complete. Absent while open. */
   checklistCompletedOn?: ISODate;
 }
+
+export const MAX_GOAL_NAME = 60;
 
 export interface TimerSettings {
   focusMin: number;

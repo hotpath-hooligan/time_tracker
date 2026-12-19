@@ -1,11 +1,12 @@
 import { CharacterCount, Placeholder } from '@tiptap/extensions';
+import { redoDepth, undoDepth } from '@tiptap/pm/history';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { repos } from '../../db/repositories';
 import { MAX_DESCRIPTION_LENGTH, type TodoItem } from '../../domain/types';
 import { errorMessage } from '../../ui/common';
-import { BulletListIcon, CodeIcon, LinkIcon, NumberedListIcon } from '../../ui/icons';
+import { BulletListIcon, CodeIcon, LinkIcon, NumberedListIcon, RedoIcon, UndoIcon } from '../../ui/icons';
 import { Modal } from '../../ui/Modal';
 import { useAutosave } from '../../ui/useAutosave';
 import { useKeyboardHeight } from '../../ui/useKeyboardHeight';
@@ -75,7 +76,12 @@ export default function DescriptionEditor({ item, onError }: { item: TodoItem; o
   useEffect(() => {
     if (stored === known.current || saving.current > 0 || isPending()) return;
     known.current = stored;
-    editor.commands.setContent(stored, { emitUpdate: false, parseOptions: PARSE_OPTIONS });
+    // Not something typed here, so undo leaves it alone.
+    editor
+      .chain()
+      .setMeta('addToHistory', false)
+      .setContent(stored, { emitUpdate: false, parseOptions: PARSE_OPTIONS })
+      .run();
   }, [stored, editor, isPending]);
 
   return <EditorFrame editor={editor} focused={focused} />;
@@ -136,6 +142,8 @@ function Toolbar({ editor, docked, onLink }: { editor: Editor; docked: boolean; 
   const on = useEditorState({
     editor,
     selector: ({ editor }) => ({
+      canUndo: undoDepth(editor.state) > 0,
+      canRedo: redoDepth(editor.state) > 0,
       bold: editor.isActive('bold'),
       italic: editor.isActive('italic'),
       strike: editor.isActive('strike'),
@@ -153,6 +161,12 @@ function Toolbar({ editor, docked, onLink }: { editor: Editor; docked: boolean; 
       {face}
     </button>
   );
+  // Not `disabled`: pressing a disabled button takes the focus, which would close the keyboard.
+  const step = (label: string, enabled: boolean, onClick: () => void, face: ReactNode) => (
+    <button type="button" aria-label={label} title={label} aria-disabled={!enabled} onClick={enabled ? onClick : undefined}>
+      {face}
+    </button>
+  );
 
   return (
     <div
@@ -167,6 +181,8 @@ function Toolbar({ editor, docked, onLink }: { editor: Editor; docked: boolean; 
         </a>
       )}
       <div className="editor-buttons" role="toolbar" aria-label="Formatting">
+        {step('Undo', on.canUndo, () => run().undo().run(), <UndoIcon />)}
+        {step('Redo', on.canRedo, () => run().redo().run(), <RedoIcon />)}
         {button('Bold', on.bold, () => run().toggleBold().run(), <b>B</b>)}
         {button('Italic', on.italic, () => run().toggleItalic().run(), <i>I</i>)}
         {button('Strikethrough', on.strike, () => run().toggleStrike().run(), <s>S</s>)}

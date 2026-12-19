@@ -11,6 +11,102 @@
   color: var(--muted);
 }
 
+/* The edit button sits over the end of the goal's name, outside its link. */
+.goal-row {
+  position: relative;
+}
+
+.goal-row > .icon-button {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+}
+
+.goal-row .task-label {
+  padding-right: 34px;
+}
+
+.goal-row .task-label,
+.card-name {
+  overflow-wrap: anywhere;
+}
+
+.card-name {
+  font-weight: 600;
+}
+
+/* A goal's labels, each after a dot in its color. */
+.goal-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.goal-labels > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.goal-labels > a {
+  padding: 8px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Under the goal page's title. */
+h1 + .goal-labels {
+  margin: -8px 0 8px;
+}
+
+.label-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c, var(--accent));
+}
+
+/* Choosing a goal's labels: a tap puts each on or off. */
+.label-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.label-chips:empty {
+  display: none;
+}
+
+.label-chips .chip {
+  gap: 6px;
+  min-height: 38px;
+  max-width: 100%;
+  color: var(--muted);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.label-chips .chip[aria-pressed='true'] {
+  border-color: var(--c, var(--accent));
+  background: color-mix(in srgb, var(--c, var(--accent)) 16%, transparent);
+  color: var(--fg);
+}
+
+.new-label {
+  display: flex;
+  gap: 8px;
+}
+
+.new-label input {
+  flex: 1;
+  min-width: 0;
+}
+
 /* At the end of a goal's name. */
 .task-label > .mark {
   margin-left: auto;

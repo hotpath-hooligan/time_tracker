@@ -12,6 +12,18 @@
   font-weight: 500;
 }
 
+/* Like a label, for a field that is more than one control. */
+.form .form-group {
+  display: grid;
+  gap: 6px;
+}
+
+.form .form-group > span {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
 .form label input,
 .form label select {
   color: var(--fg);
@@ -200,6 +212,11 @@ input[type='checkbox'].switch:checked::before {
   background: var(--surface);
   color: var(--fg);
   box-shadow: var(--shadow-lg);
+}
+
+/* Focused only so that no field is. */
+.modal > h2:focus {
+  outline: none;
 }
 
 .modal::backdrop {

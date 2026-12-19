@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { lazy, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
+import { goalName } from '../../domain/goals';
 import { hoursValue, parseHours } from '../../domain/time';
 import { MAX_TODO_TEXT, type TodoItem } from '../../domain/types';
 import { BackLink } from '../../ui/BackLink';
@@ -33,7 +34,7 @@ export function TodoItemScreen() {
   if (!data || !labels) return null;
   const { item, list, goal } = data;
   const parent = goal
-    ? { path: `/goals/${goal.id}`, name: labels.byId.get(goal.labelId)?.name ?? 'Goal' }
+    ? { path: `/goals/${goal.id}`, name: goalName(goal, labels.byId.get(goal.labelId)) }
     : list
       ? { path: `/todo/${list.id}`, name: list.name }
       : { path: '/todo', name: 'Lists' };

@@ -80,6 +80,12 @@ export function labelRecords({ tasks, sessions, today, timedTaskId }: Input): Ma
   return new Map([...records].filter(([labelId]) => focused.has(labelId)));
 }
 
+/** FR-9.12: a goal's streak: that of its labels' tasks taken together, as if they had one label. */
+export function combinedStreakDays(input: Input): number {
+  const tasks = input.tasks.filter((t) => !isSystemLabel(t.labelId)).map((t) => ({ ...t, labelId: 'goal' }));
+  return labelRecords({ ...input, tasks }).get('goal')?.streakDays ?? 0;
+}
+
 /** FR-9.13: the milestone `totalMin` is on its way to: 10h, 25h, 50h, then ten times those, and so on. */
 export function nextMilestoneMin(totalMin: number): number {
   for (let scale = 60; ; scale *= 10) {

@@ -1,4 +1,5 @@
 import { format, parseISO } from 'date-fns';
+import { goalLabelIds } from '../domain/goals';
 import { labelIdFor, MAX_LABEL_LENGTH } from '../domain/ids';
 import { isSystemLabel, SYSTEM_LABELS } from '../domain/systemLabels';
 import type { NewFocusSession } from '../domain/timer';
@@ -17,6 +18,7 @@ import {
   DEFAULT_TIMER_SETTINGS,
   donePct,
   isTracked,
+  MAX_GOAL_NAME,
   MAX_ITEM_HOURS,
   MAX_NOTE_LENGTH,
   MAX_TODO_ITEM_BYTES,
@@ -352,14 +354,18 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
   };
 
   // ---- Goals (FR-8) ----
-  /** FR-8.3. A completed goal doesn't count, so the label can have its next one right away (FR-8.6). */
+  /** FR-8.3, for each of its labels. A completed goal doesn't count, so a label can have its next one right away (FR-8.6). */
   async function assertNoGoalOverlap(db: TimeTrackerDB, goal: Omit<Goal, 'updatedAt'>) {
     if (goal.completedOn !== undefined) return;
-    const clash = (await db.goals.where('labelId').equals(goal.labelId).toArray()).find(
+    const overlapping = (await db.goals.toArray()).filter(
       (g) =>
         g.id !== goal.id && g.completedOn === undefined && g.startDate <= goal.endDate && goal.startDate <= g.endDate,
     );
-    if (clash) throw new ValidationError('This label already has a goal for overlapping dates');
+    const taken = new Set(overlapping.flatMap(goalLabelIds));
+    const clash = goalLabelIds(goal).find((id) => taken.has(id));
+    if (clash === undefined) return;
+    const label = await db.labels.get(clash);
+    throw new ValidationError(`${label?.name ?? 'This label'} already has a goal for overlapping dates`);
   }
 
   const goals = {
@@ -367,14 +373,27 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
 
     get: (id: string) => getDb().goals.get(id),
 
-    /** The target isn't set here: it comes from the checklist (FR-8.2). */
-    async save(input: Pick<Goal, 'labelId' | 'startDate' | 'endDate'> & { id?: string }): Promise<Goal> {
+    /** The target isn't set here: it comes from the checklist (FR-8.2). Without a name, an existing goal keeps its own. */
+    async save(
+      input: Pick<Goal, 'name' | 'labelId' | 'otherLabelIds' | 'startDate' | 'endDate'> & { id?: string },
+    ): Promise<Goal> {
       const { labelId, startDate, endDate } = input;
+      const name = input.name === undefined ? undefined : checkText(input.name, 'a name', MAX_GOAL_NAME);
+      const otherLabelIds = goalLabelIds(input).slice(1);
       if (startDate > endDate) throw new ValidationError('Start date must be on or before end date');
       const db = getDb();
-      return db.transaction('rw', tracked(db, db.goals), async () => {
-        const previous = input.id === undefined ? undefined : await db.goals.get(input.id);
-        const next = { ...previous, id: input.id ?? newId(), labelId, startDate, endDate };
+      return db.transaction('rw', tracked(db, db.goals, db.labels), async () => {
+        const previous: Partial<Goal> = (input.id !== undefined && (await db.goals.get(input.id))) || {};
+        const { otherLabelIds: _old, ...kept } = previous;
+        const next = {
+          ...kept,
+          id: input.id ?? newId(),
+          ...(name !== undefined && { name }),
+          labelId,
+          ...(otherLabelIds.length > 0 && { otherLabelIds }),
+          startDate,
+          endDate,
+        };
         await assertNoGoalOverlap(db, next);
         const [goal] = await putTracked<Goal>(db, 'goal', [next]);
         return goal;
@@ -384,7 +403,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     /** FR-8.6: marks the goal complete as of today, or opens it again. */
     async setCompleted(id: string, completed: boolean): Promise<Goal> {
       const db = getDb();
-      return db.transaction('rw', tracked(db, db.goals), async () => {
+      return db.transaction('rw', tracked(db, db.goals, db.labels), async () => {
         const goal = await db.goals.get(id);
         if (!goal) throw new ValidationError('This goal no longer exists');
         if ((goal.completedOn !== undefined) === completed) return goal;

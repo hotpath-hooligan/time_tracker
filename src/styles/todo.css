@@ -250,6 +250,11 @@ html:has(.editor-toolbar.docked) {
   color: var(--accent);
 }
 
+.editor-buttons button[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .editor-buttons .icon {
   width: 21px;
   height: 21px;

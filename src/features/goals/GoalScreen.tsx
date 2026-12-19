@@ -2,9 +2,11 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
+import { goalName } from '../../domain/goals';
 import { BackLink } from '../../ui/BackLink';
 import { errorMessage, useLabels } from '../../ui/common';
 import { FinishMark } from '../../ui/FinishMark';
+import { GoalLabels } from '../../ui/GoalLabels';
 import { useToday } from '../../ui/useToday';
 import { GoalCard } from '../statistics/GoalCard';
 import { TodoItems } from '../todo/TodoItems';
@@ -61,8 +63,9 @@ export function GoalScreen() {
       </header>
       <h1 className="todo-title">
         <span className="dot" style={{ background: label?.color ?? '#9ca3af' }} aria-hidden />
-        {label?.name ?? 'Unknown label'}
+        {goalName(goal, label)}
       </h1>
+      <GoalLabels goal={goal} labels={labels} link />
 
       {error && (
         <p className="error" role="alert">

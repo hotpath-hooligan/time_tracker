@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
+import { goalLabelIds } from '../../domain/goals';
 import { BackLink } from '../../ui/BackLink';
 import { useLabels } from '../../ui/common';
 import { goalTiming } from '../../ui/useGoalStats';
@@ -39,7 +40,7 @@ export function LabelScreen() {
     );
   }
 
-  const goal = goals.find((g) => g.labelId === label.id && goalTiming(g, today) === 'active');
+  const goal = goals.find((g) => goalLabelIds(g).includes(label.id) && goalTiming(g, today) === 'active');
   const time = stats?.labels.at(0);
   const record = records.get(label.id);
 
@@ -51,7 +52,7 @@ export function LabelScreen() {
         {label.name}
       </h1>
       {goal ? (
-        <GoalCard goal={goal} label={label} today={today} link={false} />
+        <GoalCard goal={goal} label={label} today={today} link />
       ) : (
         record && record.totalMin >= 1 && <MilestoneCard label={label} record={record} />
       )}
