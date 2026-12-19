@@ -4,10 +4,12 @@ import { repos } from '../../db/repositories';
 import { BackLink } from '../../ui/BackLink';
 import { useLabels } from '../../ui/common';
 import { goalTiming } from '../../ui/useGoalStats';
+import { useLabelRecords } from '../../ui/useLabelRecords';
 import { useToday } from '../../ui/useToday';
 import { FocusSection, PartBars } from './FocusSection';
 import { GoalCard } from './GoalCard';
 import { Headline } from './Headline';
+import { MilestoneCard } from './MilestoneCard';
 import { PeriodBar } from './PeriodBar';
 import { TimeMap } from './TimeMap';
 import { usePeriod } from './usePeriod';
@@ -15,7 +17,7 @@ import { usePeriodStats } from './usePeriodStats';
 
 const NO_TIME = { totalMin: 0, averageMin: null, changeMin: null };
 
-/** FR-9.10: one label's goal (if any), when its time was, and its focus. */
+/** FR-9.10: one label's goal or milestone, when its time was, and its focus. */
 export function LabelScreen() {
   const { labelId = '' } = useParams();
   const today = useToday();
@@ -23,8 +25,9 @@ export function LabelScreen() {
   const labels = useLabels();
   const goals = useLiveQuery(() => repos.goals.list(), []);
   const stats = usePeriodStats(choice.period, today, labelId);
+  const records = useLabelRecords(today, labelId);
 
-  if (!labels || !goals || stats === undefined) return null;
+  if (!labels || !goals || !records || stats === undefined) return null;
   const label = labels.byId.get(labelId);
   const back = <BackLink to={`/statistics${choice.search}`}>Stats</BackLink>;
   if (!label) {
@@ -38,6 +41,7 @@ export function LabelScreen() {
 
   const goal = goals.find((g) => g.labelId === label.id && goalTiming(g, today) === 'active');
   const time = stats?.labels.at(0);
+  const record = records.get(label.id);
 
   return (
     <section>
@@ -46,7 +50,11 @@ export function LabelScreen() {
         <span className="dot" style={{ background: label.color }} aria-hidden />
         {label.name}
       </h1>
-      {goal && <GoalCard goal={goal} label={label} today={today} link={false} />}
+      {goal ? (
+        <GoalCard goal={goal} label={label} today={today} link={false} />
+      ) : (
+        record && record.totalMin >= 1 && <MilestoneCard label={label} record={record} />
+      )}
 
       <PeriodBar choice={choice} today={today} since={stats?.since} heading="h2" />
       {stats && (
@@ -59,7 +67,7 @@ export function LabelScreen() {
             )}
           </div>
           {stats.focus ? (
-            <FocusSection period={stats.period} focus={stats.focus} color={label.color} today={today} />
+            <FocusSection period={stats.period} focus={stats.focus} records={records} color={label.color} today={today} />
           ) : (
             time && (
               <>

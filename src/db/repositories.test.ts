@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startFocus } from '../domain/timer';
-import { DEFAULT_TIMER_SETTINGS, donePct, isTracked, MAX_DESCRIPTION_LENGTH } from '../domain/types';
+import { SLEEP } from '../domain/systemLabels';
+import { DEFAULT_TIMER_SETTINGS, donePct, isTracked, MAX_DESCRIPTION_LENGTH, type DayTask } from '../domain/types';
 import { createRepositories, ValidationError } from './repositories';
 import { TimeTrackerDB } from './schema';
 
@@ -148,115 +149,153 @@ describe('change tracking for sync (HLD 6.11)', () => {
   });
 });
 
-describe('task time tracking (FR-2.6)', () => {
-  it('turns tracking off for one day task', async () => {
-    const label = await repos.labels.create('lld', '#000000');
-    const task = await repos.days.saveTask({ date: '2026-12-13', labelId: label.id, startMin: 1080, endMin: 1170 });
-    const off = await repos.days.saveTask({ ...task, tracked: false });
-    expect(isTracked(off)).toBe(false);
-    await expect(repos.focus.addManual(off.id, 10, '2026-12-13')).rejects.toThrow('not tracked');
+// Far enough away to stay in the past and the future.
+const PAST = '2020-01-01';
+const FUTURE = '2999-01-01';
+const hour = { startMin: 780, endMin: 840 };
+const doneSec = async (task: { id: string; date: string }) => (await repos.focus.totalsForDate(task.date))[task.id] ?? 0;
 
-    expect(await repos.goals.listDayTasksForLabel(label.id, '2026-12-13', '2026-12-13')).toEqual([]);
+describe('everyday labels (FR-2.6)', () => {
+  it('take no focus, and are stored once a task has one', async () => {
+    expect(await repos.labels.list()).toEqual([]);
+    const task = await repos.days.saveTask({ date: PAST, labelId: SLEEP.id, ...hour });
+    expect(await repos.labels.list()).toMatchObject([SLEEP]);
+    expect(await db.pendingChanges.get(['label', SLEEP.id])).toBeDefined();
+    expect(isTracked(task)).toBe(false);
+    await expect(repos.focus.addManual(task.id, 10, '2026-12-13')).rejects.toThrow('not tracked');
+    await repos.days.setDonePct(task.id, 50);
+    expect(await repos.days.getTask(task.id)).toEqual(task);
+    expect(await repos.goals.listDayTasksForLabel(SLEEP.id, PAST, PAST)).toEqual([]);
   });
 
-  it('keeps the setting on both parts of a task that runs past midnight', async () => {
-    const label = await repos.labels.create('lld', '#000000');
-    await repos.days.saveTask({ date: '2026-12-13', labelId: label.id, startMin: 1380, endMin: 60, tracked: false });
-    expect((await repos.days.listTasks('2026-12-14'))[0].tracked).toBe(false);
+  it("can't be created again, and keep a color they already had", async () => {
+    await expect(repos.labels.create('sleep', '#000000')).rejects.toThrow('already exists');
+    await db.labels.put({ id: 'lbl:workout', name: 'workout', color: '#123456', updatedAt: 1 });
+    await repos.days.saveTask({ date: PAST, labelId: 'lbl:workout', ...hour });
+    expect(await db.labels.get('lbl:workout')).toMatchObject({ name: 'workout', color: '#123456' });
   });
 
-  it('refuses to turn off a task with focus recorded', async () => {
+  it('are kept on both parts of a task that runs past midnight', async () => {
+    await repos.days.saveTask({ date: PAST, labelId: SLEEP.id, startMin: 1380, endMin: 60 });
+    expect(await repos.days.listTasks('2020-01-02')).toMatchObject([{ labelId: SLEEP.id, startMin: 0, endMin: 60 }]);
+  });
+
+  it('can replace a label that was only ticked, but not one with other focus', async () => {
     const label = await repos.labels.create('lld', '#000000');
-    const task = await repos.days.saveTask({ date: '2026-12-13', labelId: label.id, startMin: 1080, endMin: 1170 });
-    await repos.focus.addManual(task.id, 10, '2026-12-13');
-    await expect(repos.days.saveTask({ ...task, tracked: false })).rejects.toThrow('focus time recorded');
+    const task = await repos.days.saveTask({ date: PAST, labelId: label.id, ...hour });
+    await repos.days.setDonePct(task.id, 100);
+    await repos.days.saveTask({ ...task, labelId: SLEEP.id });
+    expect(await doneSec(task)).toBe(0);
+
+    // Back again: it was done, so it still is.
+    await repos.days.saveTask({ ...task, labelId: label.id });
+    expect(await doneSec(task)).toBe(3600);
+    await repos.focus.addManual(task.id, 10, '2026-12-13', 'chapter 2');
+    await expect(repos.days.saveTask({ ...task, labelId: SLEEP.id })).rejects.toThrow('focus time recorded');
+    expect(await doneSec(task)).toBe(4200); // nothing was dropped on the way
   });
 });
 
-describe('ticking off untracked tasks (FR-2.8)', () => {
-  // Far enough away to stay in the past and the future.
-  const PAST = '2020-01-01';
-  const FUTURE = '2999-01-01';
-  const lunch = { startMin: 780, endMin: 840, tracked: false };
+describe('setting how much was done (FR-2.8)', () => {
+  async function newTask(date = PAST) {
+    await repos.labels.create('study', '#000000').catch(() => {});
+    return repos.days.saveTask({ date, labelId: 'lbl:study', ...hour });
+  }
+  const timed = (task: DayTask, focusSec: number) =>
+    repos.focus.add({ dayTaskId: task.id, date: task.date, labelId: task.labelId, startedAt: 0, endedAt: 1, focusSec });
 
-  it('ticks and unticks, and keeps the tick through an edit', async () => {
-    const label = await repos.labels.create('lunch', '#000000');
-    const task = await repos.days.saveTask({ date: FUTURE, labelId: label.id, ...lunch });
-    expect(task).not.toHaveProperty('done');
-    await db.pendingChanges.clear();
-
-    await repos.days.setDonePct(task.id, 100);
-    const ticked = await repos.days.getTask(task.id);
-    expect(ticked).toMatchObject({ done: true });
-    expect(await db.pendingChanges.get(['dayTask', task.id])).toMatchObject({ updatedAt: ticked!.updatedAt });
-
-    // The form saves only what it edits.
-    const edit = { id: task.id, date: FUTURE, labelId: label.id, ...lunch };
-    expect(await repos.days.saveTask({ ...edit, endMin: 850 })).toMatchObject({ done: true, endMin: 850 });
-
-    await repos.days.setDonePct(task.id, 0);
-    expect(await repos.days.getTask(task.id)).not.toHaveProperty('done');
-  });
-
-  it('is only for untracked tasks', async () => {
-    const label = await repos.labels.create('lld', '#000000');
-    const task = await repos.days.saveTask({ date: FUTURE, labelId: label.id, startMin: 540, endMin: 600 });
-    await repos.days.setDonePct(task.id, 100);
+  it('is focus added by hand, in one session however often it changes', async () => {
+    const task = await newTask();
+    expect(await doneSec(task)).toBe(0); // planned isn't done, even once its time is over
+    for (const pct of [100, 40, 65]) {
+      await repos.days.setDonePct(task.id, pct);
+      expect(await doneSec(task)).toBe(36 * pct);
+    }
+    expect(await repos.focus.listForTask(task.id)).toMatchObject([{ manual: true, labelId: 'lbl:study', date: PAST }]);
     expect(await repos.days.getTask(task.id)).toEqual(task);
-
-    // Turning tracking on drops the tick: the timer shows what was done.
-    await repos.days.saveTask({ ...task, tracked: false });
-    await repos.days.setDonePct(task.id, 100);
-    expect(await repos.days.saveTask({ ...task, tracked: true })).not.toHaveProperty('done');
+    await repos.days.setDonePct(task.id, 0);
+    expect(await repos.focus.listForTask(task.id)).toEqual([]);
   });
 
-  it('starts ticked when the time is already over, as when filling in unknown time (FR-13.4)', async () => {
-    const label = await repos.labels.create('Sleep', '#000000');
-    expect(await repos.days.saveTask({ date: PAST, labelId: label.id, ...lunch })).toMatchObject({ done: true });
-    const study = await repos.days.saveTask({ date: PAST, labelId: label.id, startMin: 540, endMin: 600 });
-    expect(study).not.toHaveProperty('done');
-
-    // Once unticked, an edit doesn't tick it again.
-    const [, task] = await repos.days.listTasks(PAST);
-    await repos.days.setDonePct(task.id, 0);
-    const edited = await repos.days.saveTask({ id: task.id, date: PAST, labelId: label.id, ...lunch, endMin: 850 });
-    expect(edited).not.toHaveProperty('done');
+  it('adds to what the timer recorded, and never takes from it', async () => {
+    const task = await newTask();
+    await timed(task, 1500);
+    await repos.days.setDonePct(task.id, 100);
+    expect(await doneSec(task)).toBe(3600);
+    for (const pct of [10, 0]) {
+      await repos.days.setDonePct(task.id, pct);
+      expect(await doneSec(task)).toBe(1500);
+    }
   });
 
-  it('keeps how much was done, through an edit too', async () => {
-    const label = await repos.labels.create('lunch', '#000000');
-    const task = await repos.days.saveTask({ date: FUTURE, labelId: label.id, ...lunch });
-    expect(donePct(task)).toBe(0);
-
-    // Partly done is still done, so its time counts in the day split (FR-9.11).
-    await repos.days.setDonePct(task.id, 60);
-    expect(await repos.days.getTask(task.id)).toMatchObject({ done: true, donePct: 60 });
-    const edited = await repos.days.saveTask({ id: task.id, date: FUTURE, labelId: label.id, ...lunch, endMin: 850 });
-    expect(donePct(edited)).toBe(60);
-
-    await repos.days.setDonePct(task.id, 100);
-    expect(donePct((await repos.days.getTask(task.id))!)).toBe(100);
-    expect(await repos.days.getTask(task.id)).not.toHaveProperty('donePct');
-    await repos.days.setDonePct(task.id, 5);
+  it('keeps time added by hand with a note', async () => {
+    const task = await newTask();
+    await repos.focus.addManual(task.id, 20, '2026-12-13', 'chapter 2');
+    await repos.focus.addManual(task.id, 10, '2026-12-13');
+    await repos.days.setDonePct(task.id, 50);
+    expect(await doneSec(task)).toBe(1800);
     await repos.days.setDonePct(task.id, 0);
-    const none = await repos.days.getTask(task.id);
-    expect(none).not.toHaveProperty('done');
-    expect(none).not.toHaveProperty('donePct');
+    expect(await repos.focus.listForTask(task.id)).toMatchObject([{ note: 'chapter 2', focusSec: 1200 }]);
+  });
 
+  it('rejects other values, and ignores a task that was deleted', async () => {
+    const task = await newTask();
     for (const bad of [-5, 101, 2.5, NaN]) await expect(repos.days.setDonePct(task.id, bad)).rejects.toThrow('0 to 100');
+    await expect(repos.days.setDonePct('gone', 100)).resolves.toBeUndefined();
+  });
+});
+
+describe('filling in unknown time (FR-13.4)', () => {
+  const fill = (date: string, labelId: string, slot = hour) => repos.days.saveTask({ date, labelId, ...slot }, { filled: true });
+
+  it('counts as done, with any label', async () => {
+    const study = await repos.labels.create('study', '#000000');
+    expect(await doneSec(await fill(PAST, study.id))).toBe(3600);
+    expect(await repos.focus.listForTask((await fill('2020-01-03', SLEEP.id)).id)).toEqual([]);
   });
 
-  it('ignores a task that was deleted', async () => {
-    await expect(repos.days.setDonePct('gone', 100)).resolves.toBeUndefined();
+  it('counts both parts past midnight, and nothing still to come', async () => {
+    const study = await repos.labels.create('study', '#000000');
+    await fill(PAST, study.id, { startMin: 1380, endMin: 60 });
+    const [next] = await repos.days.listTasks('2020-01-02');
+    expect(await doneSec(next)).toBe(3600);
+    expect(await doneSec(await fill(FUTURE, study.id))).toBe(0);
+  });
+});
+
+describe('tasks from when each had its own tracking setting (FR-2.7)', () => {
+  const old = (over: Partial<DayTask> = {}): DayTask => ({ id: 'old', date: PAST, labelId: 'lbl:lunch', ...hour, tracked: false, updatedAt: 1, ...over });
+
+  it('keep their tick and percentage, through an edit too', async () => {
+    await db.dayTasks.put(old());
+    await repos.days.setDonePct('old', 60);
+    const { id, date, labelId } = old();
+    const edited = await repos.days.saveTask({ id, date, labelId, startMin: 780, endMin: 850 });
+    expect(edited).toMatchObject({ tracked: false, done: true, donePct: 60, endMin: 850 });
+    expect(await repos.focus.listForTask('old')).toEqual([]);
+
+    await repos.days.setDonePct('old', 100);
+    expect(donePct((await repos.days.getTask('old'))!)).toBe(100);
+    await repos.days.setDonePct('old', 0);
+    expect(await repos.days.getTask('old')).not.toHaveProperty('done');
+  });
+
+  it('follow a new label: what was done of them stays done', async () => {
+    const study = await repos.labels.create('study', '#000000');
+    await db.dayTasks.put(old({ done: true, donePct: 50 }));
+    const task = await repos.days.saveTask({ id: 'old', date: PAST, labelId: study.id, ...hour });
+    expect(isTracked(task)).toBe(true);
+    expect(task).not.toHaveProperty('done');
+    expect(await doneSec(task)).toBe(1800);
   });
 });
 
 describe('adjusting time by hand (FR-7.3)', () => {
   const today = '2026-12-11';
 
-  async function taskOn(date: string, tracked = true) {
-    const label = await repos.labels.create(tracked ? 'study' : 'lunch', '#000000');
-    return repos.days.saveTask({ date, labelId: label.id, startMin: 540, endMin: 600, tracked });
+  async function taskOn(date: string) {
+    const label = await repos.labels.create('study', '#000000');
+    return repos.days.saveTask({ date, labelId: label.id, startMin: 540, endMin: 600 });
   }
 
   it('adds time to a past day, credited to that day and label', async () => {
@@ -273,12 +312,8 @@ describe('adjusting time by hand (FR-7.3)', () => {
     await expect(repos.focus.addManual(future.id, 10, today)).rejects.toThrow('future');
   });
 
-  it('rejects untracked tasks and bad minute values', async () => {
-    const lunch = await taskOn('2026-12-09', false);
-    await expect(repos.focus.addManual(lunch.id, 30, today)).rejects.toThrow('not tracked');
-    const task = await repos.days.saveTask({ date: '2026-12-10', labelId: 'lbl:lunch', startMin: 0, endMin: 60 });
-    await repos.labels.create('study', '#000000');
-    await repos.days.saveTask({ ...task, labelId: 'lbl:study' });
+  it('rejects bad minute values', async () => {
+    const task = await taskOn('2026-12-10');
     for (const bad of [0, -5, 1.5, 1441]) {
       await expect(repos.focus.addManual(task.id, bad, today)).rejects.toThrow('1 to 1440');
     }

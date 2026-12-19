@@ -10,3 +10,90 @@
 .pace.muted {
   color: var(--muted);
 }
+
+/* At the end of a goal's name. */
+.task-label > .mark {
+  margin-left: auto;
+}
+
+/* ---- Completing a goal or checklist: a ring closes around a tick, pulses and fades ---- */
+.finish {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  animation: finish-fade 1.5s ease-in both;
+}
+
+.finish svg {
+  width: 120px;
+  overflow: visible;
+}
+
+.finish :is(circle, path) {
+  fill: none;
+  stroke: var(--c, var(--accent));
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform-origin: center;
+}
+
+.finish .finish-back {
+  fill: var(--surface);
+  stroke: var(--surface-2);
+}
+
+.finish :is(.finish-ring, .finish-tick) {
+  stroke-dasharray: 1;
+  animation: finish-draw 0.4s ease-out both;
+}
+
+/* Drawn from the top. */
+.finish .finish-ring {
+  transform: rotate(-90deg);
+}
+
+.finish .finish-tick {
+  animation-delay: 0.3s;
+  animation-duration: 0.25s;
+}
+
+.finish .finish-wave {
+  animation: finish-wave 0.8s 0.4s ease-out both;
+}
+
+@keyframes finish-fade {
+  0%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes finish-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes finish-wave {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 0;
+    stroke-width: 1;
+    transform: scale(1.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finish {
+    display: none;
+  }
+}

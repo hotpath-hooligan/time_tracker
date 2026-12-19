@@ -4,16 +4,16 @@ import { useState, type CSSProperties } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { appStretches, gapPieces, type AppStretch } from '../../domain/appUse';
-import { labelIdFor } from '../../domain/ids';
 import type { SleepSuggestion } from '../../domain/sleep';
+import { CHILL, SLEEP } from '../../domain/systemLabels';
 import { formatDuration, formatHHmm } from '../../domain/time';
 import { dayElapsedMin, unknownTime, type Gap } from '../../domain/timeline';
 import { wasDone } from '../../domain/timeSpent';
-import { isTracked, type DayTask, type ISODate, type Label } from '../../domain/types';
+import { isTracked, type DayTask, type ISODate } from '../../domain/types';
 import { getPhoneUse } from '../../platform';
 import { phoneTrackingPref } from '../../platform/devicePrefs';
 import { BackLink } from '../../ui/BackLink';
-import { errorMessage, LABEL_COLORS, useLabels } from '../../ui/common';
+import { errorMessage, useLabels } from '../../ui/common';
 import type { TaskFormValue } from '../../ui/TaskForm';
 import { TaskRow, Timeline, UnknownRow } from '../../ui/TaskRow';
 import { useNowMin } from '../../ui/useNowMin';
@@ -23,20 +23,10 @@ import { DayTaskEditor } from '../today/DayTaskEditor';
 import { useAppSessions } from './useAppSessions';
 import { useSleepSuggestion, type SleepState } from './useSleepSuggestion';
 
-/** FR-13.5: the label sleep is saved under, made the first time. */
-const SLEEP = 'Sleep';
-const SLEEP_COLOR = '#7c3aed';
+type Editing = { date: ISODate; task?: DayTask; prefill?: TaskFormValue };
 
-type Editing = { date: ISODate; task?: DayTask; prefill?: TaskFormValue; title?: string; newLabel?: string };
-
-/** A time to add as an untracked task under a label of this name (FR-13.4). */
-interface Addition {
-  name: string;
-  color: string;
-  date: ISODate;
-  startMin: number;
-  endMin: number;
-}
+/** A suggested time to add: the night's sleep, or an app's stretch. */
+type Addition = TaskFormValue & { date: ISODate };
 
 /** FR-13.3: a day so far, with its unknown time to fill in, and on Android sleep and apps (FR-14). */
 export function UnknownScreen() {
@@ -73,41 +63,31 @@ export function UnknownScreen() {
   // FR-13.1: the time of a task that wasn't done is unknown too.
   const isDone = (t: DayTask) => wasDone(t, totals, timedTaskId);
   const unknownMin = unknownTime(tasks.filter(isDone), elapsedMin).reduce((sum, r) => sum + r.endMin - r.startMin, 0);
-  const labelNamed = (name: string) => labels.byId.get(labelIdFor(name));
   const appName = (app: string) => apps?.names[app] ?? app;
 
-  // FR-13.4: added time is an untracked task, under a label made the first time it's needed.
   async function add(a: Addition) {
     setError(null);
     try {
-      const labelId = labelNamed(a.name)?.id ?? (await repos.labels.create(a.name, a.color)).id;
-      await repos.days.saveTask({ date: a.date, labelId, startMin: a.startMin, endMin: a.endMin, tracked: false });
+      await repos.days.saveTask(a, { filled: true });
     } catch (err) {
       setError(errorMessage(err));
     }
   }
 
   // The task form, to change the times or label first.
-  const edit = (a: Addition) => {
-    const label = labelNamed(a.name);
-    setEditing({
-      date: a.date,
-      prefill: { labelId: label?.id ?? '', startMin: a.startMin, endMin: a.endMin, tracked: false },
-      newLabel: label ? undefined : a.name,
-    });
-  };
+  const edit = ({ date: day, ...prefill }: Addition) => setEditing({ date: day, prefill });
 
   const fill = (range: { startMin: number; endMin: number }) =>
-    setEditing({ date, prefill: { labelId: '', startMin: range.startMin, endMin: range.endMin, tracked: false } });
+    setEditing({ date, prefill: { labelId: '', startMin: range.startMin, endMin: range.endMin } });
 
-  const sleepAddition = (s: SleepSuggestion): Addition => ({ name: SLEEP, color: SLEEP_COLOR, ...s });
-  const appAddition = (s: AppStretch): Addition => ({
-    name: appName(s.app),
-    color: LABEL_COLORS[labels.list.length % LABEL_COLORS.length],
-    date,
-    startMin: s.startMin,
-    endMin: s.endMin,
+  const sleepAddition = ({ date: day, startMin, endMin }: SleepSuggestion): Addition => ({
+    date: day,
+    labelId: SLEEP.id,
+    startMin,
+    endMin,
   });
+  // FR-14.3: time on the phone is Chill, unless the user picks another label in the form.
+  const appAddition = ({ startMin, endMin }: AppStretch): Addition => ({ date, labelId: CHILL.id, startMin, endMin });
 
   // FR-14.3: unknown time that was mostly an app shows as that app, to add in one tap.
   const renderGap = (gap: Gap) => {
@@ -121,7 +101,6 @@ export function UnknownScreen() {
           key={p.stretch.startMin}
           stretch={p.stretch}
           name={appName(p.stretch.app)}
-          label={labelNamed(appName(p.stretch.app))}
           onAdd={() => void add(appAddition(p.stretch))}
           onEdit={() => edit(appAddition(p.stretch))}
         />
@@ -169,8 +148,6 @@ export function UnknownScreen() {
           date={editing.date}
           task={editing.task}
           prefill={editing.prefill}
-          title={editing.title}
-          newLabel={editing.newLabel}
           onClose={() => setEditing(null)}
         />
       )}
@@ -182,19 +159,17 @@ export function UnknownScreen() {
 function AppRow({
   stretch,
   name,
-  label,
   onAdd,
   onEdit,
 }: {
   stretch: AppStretch;
   name: string;
-  label: Label | undefined;
   onAdd: () => void;
   onEdit: () => void;
 }) {
   const times = `${formatHHmm(stretch.startMin)}–${formatHHmm(stretch.endMin)}`;
   return (
-    <li className="block-row unknown app" style={label ? ({ '--c': label.color } as CSSProperties) : undefined}>
+    <li className="block-row unknown app">
       <span className="block-time" aria-hidden>
         {formatHHmm(stretch.startMin)}
         <span>{formatHHmm(stretch.endMin)}</span>
@@ -231,7 +206,7 @@ function SleepCard({
 }) {
   if (state.status === 'needsAccess') {
     return (
-      <div className="sleep-card" style={{ '--c': SLEEP_COLOR } as CSSProperties}>
+      <div className="sleep-card" style={{ '--c': SLEEP.color } as CSSProperties}>
         <div className="sleep-main">
           <strong>Sleep</strong>
           <span>Needs Usage access.</span>
@@ -243,7 +218,7 @@ function SleepCard({
   if (state.status !== 'found' || !state.sleep) return null;
   const s = state.sleep;
   return (
-    <div className="sleep-card" style={{ '--c': SLEEP_COLOR } as CSSProperties}>
+    <div className="sleep-card" style={{ '--c': SLEEP.color } as CSSProperties}>
       <button type="button" className="sleep-main" onClick={() => onEdit(s)}>
         <strong>Sleep</strong>
         <span>

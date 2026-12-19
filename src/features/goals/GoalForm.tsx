@@ -83,7 +83,8 @@ export function GoalForm({ initial, onClose, onCreated, onDeleted }: Props) {
     );
   }
 
-  const choices = labels.list;
+  // Everyday labels take no goals (FR-2.6), but one from before they were built in can still be edited.
+  const choices = [...labels.list, ...labels.system.filter((l) => l.id === initial?.labelId)];
 
   return (
     <Modal title={initial ? 'Edit goal' : 'New goal'} onClose={onClose}>

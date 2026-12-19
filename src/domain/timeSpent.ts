@@ -2,19 +2,20 @@
 // label's, and the rest is unknown (FR-13.1), whatever apps were on screen in it. Apps only explain
 // unknown time; they're never a part of their own.
 import type { TimeRange } from './time';
-import { isTracked, type ISODate } from './types';
+import { isSystemLabel } from './systemLabels';
+import { isTracked, type DayTask, type ISODate } from './types';
 
 /**
- * Whether a task was done: if not, its time is unknown. A tracked task was if it has focus time, or
- * the timer is on it now (its first focus is saved only when it ends). An untracked one has no
- * timer, so it was if it's ticked off (FR-2.8). `totals` is focus seconds by task id.
+ * Whether a task was done: if not, its time is unknown. One with a system label always was (FR-2.6).
+ * Any other was if it has focus time, or the timer is on it now (its first focus is saved only when it
+ * ends), or, for an old untracked one, if it was ticked (FR-2.7). `totals` is focus seconds by task id.
  */
 export function wasDone(
-  task: { id: string; tracked?: boolean; done?: boolean },
+  task: Pick<DayTask, 'id' | 'labelId' | 'tracked' | 'done'>,
   totals: Record<string, number>,
   timedTaskId?: string,
 ): boolean {
-  if (!isTracked(task)) return task.done ?? false;
+  if (isSystemLabel(task.labelId) || (!isTracked(task) && task.done)) return true;
   return (totals[task.id] ?? 0) > 0 || task.id === timedTaskId;
 }
 

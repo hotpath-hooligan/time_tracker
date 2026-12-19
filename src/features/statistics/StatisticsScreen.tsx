@@ -1,4 +1,5 @@
 import { useLabels } from '../../ui/common';
+import { useLabelRecords } from '../../ui/useLabelRecords';
 import { useToday } from '../../ui/useToday';
 import { FocusSection } from './FocusSection';
 import { PeriodBar } from './PeriodBar';
@@ -13,19 +14,34 @@ export function StatisticsScreen() {
   const choice = usePeriod(today);
   const labels = useLabels();
   const stats = usePeriodStats(choice.period, today);
+  const records = useLabelRecords(today);
 
   return (
     <section>
       <PeriodBar choice={choice} today={today} since={stats?.since} heading="h1" />
       {stats === null && <p className="placeholder">Nothing yet.</p>}
-      {stats && labels && (
+      {stats && labels && records && (
         <>
           <div className="panel stats-panel">
             <TimeMap period={stats.period} columns={stats.columns} labels={labels} today={today} />
-            <TimeTable key={stats.period.from + stats.period.unit} stats={stats} labels={labels} search={choice.search} />
+            <TimeTable
+              key={stats.period.from + stats.period.unit}
+              stats={stats}
+              records={records}
+              labels={labels}
+              today={today}
+              search={choice.search}
+            />
           </div>
           {stats.focus && (
-            <FocusSection period={stats.period} focus={stats.focus} color="var(--accent)" today={today} labels={labels} />
+            <FocusSection
+              period={stats.period}
+              focus={stats.focus}
+              records={records}
+              color="var(--accent)"
+              today={today}
+              labels={labels}
+            />
           )}
         </>
       )}

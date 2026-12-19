@@ -148,7 +148,7 @@ button.block-button:active:not(:disabled) {
   color: color-mix(in srgb, var(--c) 60%, var(--fg));
 }
 
-/* Untracked (lunch, commute): there, but faded and only outlined. Its tick and slider (FR-2.8) aren't faded. */
+/* Everyday time (sleep, eat, FR-2.6): there, but faded and only outlined. */
 .block-row.dimmed :is(.block-time, .block-button),
 .block-row.dimmed .block-card::before {
   opacity: 0.6;
@@ -201,7 +201,7 @@ button.block-play {
   padding: 0 10px 5px 24px;
 }
 
-/* How much of an untracked block was done (FR-2.8): like a progress bar, with a thumb to move. */
+/* How much of a block was done (FR-2.8): like a progress bar, with a thumb to move. */
 input.done-slider {
   flex: 1;
   min-width: 40px;
@@ -259,7 +259,7 @@ input.done-slider:focus-visible {
   text-align: right;
 }
 
-/* Ticks off an untracked block, where a tracked one has its start button (FR-2.8). */
+/* Ticks off a block (FR-2.8). The one scheduled now has its start button here until it's done. */
 button.block-done {
   flex: none;
   width: 40px;

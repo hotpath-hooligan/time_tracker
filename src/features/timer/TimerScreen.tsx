@@ -75,7 +75,7 @@ export function TimerScreen() {
 
   if (!view || !labels || !allTasks || !totals || activeTask === undefined || !settings) return null;
 
-  // FR-2.6: untracked tasks (lunch, commute) can't be timed.
+  // FR-2.6: everyday time (sleep, eat) isn't timed.
   const tasks = allTasks.filter((x) => isTracked(x));
 
   const t = view.timer;

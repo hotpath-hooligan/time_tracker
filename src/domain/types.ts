@@ -1,4 +1,5 @@
 import { MAX_DATA_BYTES, type RecordKind } from '../../shared/protocol';
+import { isSystemLabel } from './systemLabels';
 
 // Data model from docs/requirements-hld.md section 6.3.
 // Times of day are minutes since midnight (0..1440).
@@ -18,10 +19,12 @@ export interface Label extends Synced {
 }
 
 /**
- * FR-2.6: whether a task's time is tracked. Untracked tasks (lunch, commute) get no timer and
- * are left out of every total. Absent means tracked.
+ * FR-2.6: whether a task is done by focus, from the timer or set by hand, and so counts towards goals
+ * and streaks. Not with a system label, such as Sleep, nor one whose own setting was off, from when
+ * each task had one (FR-2.7).
  */
-export const isTracked = (task: { tracked?: boolean }): boolean => task.tracked !== false;
+export const isTracked = (task: Pick<DayTask, 'labelId' | 'tracked'>): boolean =>
+  !isSystemLabel(task.labelId) && task.tracked !== false;
 
 export interface DayTask extends Synced {
   id: string; // UUID. Tasks copied from a routine before routines were removed: date + ":" + routine task id
@@ -29,15 +32,21 @@ export interface DayTask extends Synced {
   labelId: string;
   startMin: number;
   endMin: number;
-  /** FR-2.6: false for daily activities (lunch, commute) that aren't timed or counted. Absent: tracked. */
+  /**
+   * Read it with isTracked. Set to false with a system label, for app versions that go by this alone,
+   * and on tasks of other labels from when each task had its own setting (FR-2.7).
+   */
   tracked?: boolean;
-  /** FR-2.8: an untracked task that was done, wholly or partly, as it has no timer to show it. Absent: not done. */
+  /**
+   * FR-2.7: an old untracked task that was done, wholly or partly. Absent: not done. Always set with a
+   * system label, for app versions that go by it; they're done whatever it says.
+   */
   done?: boolean;
-  /** FR-2.8: how much of it was done, 1 to 99, when not all of it. Read it with donePct. */
+  /** How much of it was done, 1 to 99, when not all of it. Read it with donePct. */
   donePct?: number;
 }
 
-/** FR-2.8: how much of an untracked task was done, 0 to 100. */
+/** FR-2.7: how much of an old untracked task was done, 0 to 100. */
 export const donePct = (task: Pick<DayTask, 'done' | 'donePct'>): number => (task.done ? (task.donePct ?? 100) : 0);
 
 /** FR-7.4: the longest a session note can be. */

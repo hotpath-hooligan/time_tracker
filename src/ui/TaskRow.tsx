@@ -15,7 +15,7 @@ interface Props {
   /** Hold (or right-click) the row, e.g. to edit the task. */
   onLongPress?: () => void;
   highlight?: boolean;
-  /** Greyed out, e.g. a task whose time isn't tracked (FR-2.6). */
+  /** Greyed out, e.g. everyday time such as sleep (FR-2.6). */
   dimmed?: boolean;
   /** The line under the label: the task's length, or progress such as "41m of 45m". */
   meta: ReactNode;

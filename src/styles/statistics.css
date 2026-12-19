@@ -47,6 +47,32 @@
   transform: scale(0.99);
 }
 
+/* A card's first line, with a mark at its end. */
+.card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* A label's streak, or its best week: small and plain. */
+.mark {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mark .icon {
+  width: 13px;
+  height: 13px;
+  margin-right: 3px;
+  color: var(--warn);
+  vertical-align: -1.5px;
+}
+
 /* A raised panel around a table or list. */
 .panel {
   padding: 4px 16px;
@@ -324,6 +350,12 @@
   }
 }
 
+/* A streak: on its own line under the name, and in line with it. */
+.totals .mark {
+  display: block;
+  padding-left: 20px;
+}
+
 @media (max-width: 360px) {
   .totals {
     font-size: 0.8rem;
@@ -335,6 +367,11 @@
 
   .totals thead th {
     font-size: 0.65rem;
+  }
+
+  .totals .mark {
+    padding-left: 0;
+    font-size: 0.7rem;
   }
 }
 

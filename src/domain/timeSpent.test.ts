@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { splitRows, timeSpent, UNKNOWN_COLOR, wasDone } from './timeSpent';
+import { SYSTEM_LABELS } from './systemLabels';
 
 const DAY = '2026-12-18';
 const m = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3));
@@ -59,18 +60,22 @@ describe('timeSpent', () => {
 
 describe('wasDone', () => {
   it('is false for a tracked task with no focus time', () => {
-    expect(wasDone({ id: 'a' }, {})).toBe(false);
-    expect(wasDone({ id: 'a', tracked: true }, { a: 0, b: 1500 }, 'b')).toBe(false);
+    expect(wasDone({ id: 'a', labelId: 'l' }, {})).toBe(false);
+    expect(wasDone({ id: 'a', labelId: 'l' }, { a: 0, b: 1500 }, 'b')).toBe(false);
   });
 
   it('is true once the task has focus time, or while the timer is on it', () => {
-    expect(wasDone({ id: 'a' }, { a: 60 })).toBe(true);
-    expect(wasDone({ id: 'a' }, {}, 'a')).toBe(true);
+    expect(wasDone({ id: 'a', labelId: 'l' }, { a: 60 })).toBe(true);
+    expect(wasDone({ id: 'a', labelId: 'l' }, {}, 'a')).toBe(true);
   });
 
-  it('goes by the tick for an untracked task, which has no timer (FR-2.8)', () => {
-    expect(wasDone({ id: 'a', tracked: false, done: true }, {})).toBe(true);
-    expect(wasDone({ id: 'a', tracked: false }, {})).toBe(false);
+  it('goes by the tick for an old untracked task (FR-2.7)', () => {
+    expect(wasDone({ id: 'a', labelId: 'l', tracked: false, done: true }, {})).toBe(true);
+    expect(wasDone({ id: 'a', labelId: 'l', tracked: false }, {})).toBe(false);
+  });
+
+  it('is always true with an everyday label, ticked or not (FR-2.6)', () => {
+    for (const l of SYSTEM_LABELS) expect(wasDone({ id: 'a', labelId: l.id, tracked: false }, {})).toBe(true);
   });
 
   it('leaves the time of tasks not done unknown', () => {

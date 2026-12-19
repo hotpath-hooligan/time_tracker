@@ -5,6 +5,7 @@ import { repos } from '../../db/repositories';
 import { formatDuration, parseHours } from '../../domain/time';
 import { MAX_TODO_TEXT, type ISODate, type TodoItem } from '../../domain/types';
 import { completedText, errorMessage } from '../../ui/common';
+import { FinishMark } from '../../ui/FinishMark';
 import { NoteIcon } from '../../ui/icons';
 import { LazyBoundary } from '../../ui/LazyBoundary';
 import { Modal } from '../../ui/Modal';
@@ -21,13 +22,15 @@ interface Props {
   timed?: boolean;
   /** FR-12.7: the day the checklist was marked complete. Items are added again once it is reopened. */
   completedOn?: ISODate;
+  /** The color of a goal's label, for the mark on completing its checklist. */
+  color?: string;
 }
 
 /**
  * FR-12.2, FR-12.3, FR-12.6, FR-12.7: a list's items, to add (with a description), tick, open and
  * delete, and marking the whole list complete.
  */
-export function TodoItems({ listId, path, timed = false, completedOn }: Props) {
+export function TodoItems({ listId, path, timed = false, completedOn, color }: Props) {
   const items = useLiveQuery(() => repos.todos.listItems(listId), [listId]);
   const [text, setText] = useState('');
   const [hours, setHours] = useState('');
@@ -38,6 +41,7 @@ export function TodoItems({ listId, path, timed = false, completedOn }: Props) {
   const [error, setError] = useState<string | null>(null);
   /** Items waiting for a yes before they are deleted, because a description would go with them. */
   const [confirming, setConfirming] = useState<TodoItem[] | null>(null);
+  const [finishing, setFinishing] = useState(false);
   const addInput = useRef<HTMLInputElement>(null);
 
   if (!items) return null;
@@ -65,6 +69,10 @@ export function TodoItems({ listId, path, timed = false, completedOn }: Props) {
     }
     // Keep the keyboard up for the next item.
     addInput.current?.focus();
+  }
+
+  async function setCompleted(completed: boolean) {
+    if (await act(() => repos.todos.setCompleted(listId, completed))) setFinishing(completed);
   }
 
   const remove = (doomed: TodoItem[]) => act(() => repos.todos.deleteItems(doomed.map((i) => i.id)));
@@ -109,7 +117,7 @@ export function TodoItems({ listId, path, timed = false, completedOn }: Props) {
       {completedOn !== undefined && (
         <div className="todo-completed">
           <span>{completedText(completedOn)}</span>
-          <button onClick={() => void act(() => repos.todos.setCompleted(listId, false))}>Reopen checklist</button>
+          <button onClick={() => void setCompleted(false)}>Reopen checklist</button>
         </div>
       )}
 
@@ -157,7 +165,7 @@ export function TodoItems({ listId, path, timed = false, completedOn }: Props) {
       <ul className="todo-items">{open.map(row)}</ul>
 
       {completedOn === undefined && items.length > 0 && (
-        <button className="block" onClick={() => void act(() => repos.todos.setCompleted(listId, true))}>
+        <button className="block" onClick={() => void setCompleted(true)}>
           Complete checklist
         </button>
       )}
@@ -172,6 +180,8 @@ export function TodoItems({ listId, path, timed = false, completedOn }: Props) {
           <ul className="todo-items">{done.map(row)}</ul>
         </>
       )}
+
+      {finishing && <FinishMark color={color} onEnd={() => setFinishing(false)} />}
 
       {confirming && (
         <Modal title={confirming.length === 1 ? 'Delete item?' : 'Delete items?'} onClose={() => setConfirming(null)}>

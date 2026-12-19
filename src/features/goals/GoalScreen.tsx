@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { BackLink } from '../../ui/BackLink';
 import { errorMessage, useLabels } from '../../ui/common';
+import { FinishMark } from '../../ui/FinishMark';
 import { useToday } from '../../ui/useToday';
 import { GoalCard } from '../statistics/GoalCard';
 import { TodoItems } from '../todo/TodoItems';
@@ -19,6 +20,7 @@ export function GoalScreen() {
   const goal = useLiveQuery(async () => (await repos.goals.get(goalId)) ?? null, [goalId]);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [finishing, setFinishing] = useState(false);
 
   if (goal === undefined || !labels) return null;
 
@@ -40,6 +42,7 @@ export function GoalScreen() {
     setError(null);
     try {
       await repos.goals.setCompleted(goalId, !completed);
+      setFinishing(!completed);
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -72,7 +75,15 @@ export function GoalScreen() {
       </div>
 
       <h2>Checklist</h2>
-      <TodoItems listId={goal.id} path={`/goals/${goal.id}`} timed completedOn={goal.checklistCompletedOn} />
+      <TodoItems
+        listId={goal.id}
+        path={`/goals/${goal.id}`}
+        timed
+        completedOn={goal.checklistCompletedOn}
+        color={label?.color}
+      />
+
+      {finishing && <FinishMark color={label?.color} onEnd={() => setFinishing(false)} />}
 
       {editing && (
         <GoalForm

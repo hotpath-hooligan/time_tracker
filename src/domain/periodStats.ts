@@ -6,6 +6,7 @@ import { periodParts, shiftPeriod, type DateRange, type Period } from './period'
 import { MINUTES_PER_DAY, type TimeRange } from './time';
 import { dayElapsedMin } from './timeline';
 import { timeSpent, wasDone, type SpentDay } from './timeSpent';
+import { isSystemLabel } from './systemLabels';
 import { isTracked, type DayTask, type FocusSession, type ISODate } from './types';
 
 export interface PeriodInput {
@@ -145,7 +146,9 @@ export function periodStats({ period, today, nowMin, since, tasks, sessions, tim
   return { labels, unknown: figures(unknown), columns, focus: focusStats() };
 
   function focusStats(): FocusStats | null {
-    const focused = sessions.filter((s) => inRange(s.date, period));
+    // A label could have focus from before it was a system one (FR-2.6).
+    const counted = sessions.filter((s) => !isSystemLabel(s.labelId));
+    const focused = counted.filter((s) => inRange(s.date, period));
     const planned = tasks
       .filter((t) => isTracked(t) && inRange(t.date, period))
       .map((t) => upTo(t, dayElapsedMin(t.date, today, nowMin)))
@@ -153,7 +156,7 @@ export function periodStats({ period, today, nowMin, since, tasks, sessions, tim
     if (focused.length === 0 && planned.length === 0) return null;
 
     const perDay: Minutes = new Map();
-    for (const s of sessions) perDay.set(s.date, (perDay.get(s.date) ?? 0) + s.focusSec / 60);
+    for (const s of counted) perDay.set(s.date, (perDay.get(s.date) ?? 0) + s.focusSec / 60);
     return {
       ...figures(perDay),
       plannedMin: planned.reduce((sum, t) => sum + t.endMin - t.startMin, 0),

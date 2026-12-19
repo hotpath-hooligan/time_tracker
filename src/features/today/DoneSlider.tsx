@@ -4,15 +4,15 @@ import { useAutosave } from '../../ui/useAutosave';
 interface Props {
   /** For screen readers, such as "lunch done". */
   name: string;
-  /** 0 to 100. */
+  /** From 0; past 100 when more was done than planned. */
   pct: number;
   onSave: (pct: number) => void;
 }
 
-/** FR-2.8: how much of an untracked task was done. Moves freely, and saves on letting go. */
+/** FR-2.8: how much of a task was done. Moves freely, and saves on letting go. */
 export function DoneSlider({ name, pct, onSave }: Props) {
   const [value, setValue] = useState(pct);
-  // A change from elsewhere (the tick, another device) shows up here.
+  // A change from elsewhere (the tick, the timer, another device) shows up here.
   const [seen, setSeen] = useState(pct);
   if (pct !== seen) {
     setSeen(pct);

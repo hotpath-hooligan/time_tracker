@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { periodOf, type PeriodUnit } from './period';
 import { comparedDays, periodStats, type PeriodInput } from './periodStats';
+import { SLEEP } from './systemLabels';
 import type { DayTask, FocusSession } from './types';
 
 const today = '2026-12-16'; // a Wednesday
@@ -14,7 +15,7 @@ const task = (date: string, labelId: string, startMin: number, endMin: number, o
   updatedAt: 1,
   ...over,
 });
-/** Untracked time that was done. */
+/** Time done without focus, as of an old untracked task. */
 const done = (date: string, labelId: string, startMin: number, endMin: number) =>
   task(date, labelId, startMin, endMin, { tracked: false, done: true });
 const focus = (t: DayTask, min: number): FocusSession => {
@@ -139,6 +140,13 @@ describe('periodStats: focus', () => {
     expect(s.focus!.parts).toEqual([90, 0, 25, 0, 0, 0, 0]);
     expect(s.focus!.hours[9]).toBeCloseTo(60);
     expect(s.focus!.hours[10]).toBeCloseTo(30);
+  });
+
+  it('leaves everyday time out, which counts as time spent without a tick (FR-2.6)', () => {
+    const slept = task('2026-12-14', SLEEP.id, 0, 480);
+    const s = stats({ tasks: [slept], sessions: [focus(slept, 30)] }); // focus from before it was built in
+    expect(s.labels).toMatchObject([{ labelId: SLEEP.id, totalMin: 480 }]);
+    expect(s.focus).toBeNull();
   });
 
   it('has none when nothing was tracked', () => {

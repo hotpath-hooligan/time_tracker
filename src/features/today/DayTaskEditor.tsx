@@ -9,17 +9,15 @@ interface Props {
   date: ISODate;
   /** The task to edit; without one, a new task is added to `date`. */
   task?: DayTask;
-  /** A new task's starting values, e.g. the times of unknown time to fill in (FR-13.2). */
+  /** A new task's starting values, from the unknown time it fills in (FR-13.2, FR-13.4). */
   prefill?: TaskFormValue;
   /** What the form is called for screen readers, when it adds. Nothing names it on screen. */
   title?: string;
-  /** A new task's label, when it doesn't exist yet (Sleep, FR-13.5). */
-  newLabel?: string;
   onClose: () => void;
 }
 
 /** FR-4.1–4.4: add, edit or delete one task on one day. Changes apply to that day only. */
-export function DayTaskEditor({ date, task, prefill, title = 'Add', newLabel, onClose }: Props) {
+export function DayTaskEditor({ date, task, prefill, title = 'Add', onClose }: Props) {
   const [confirmDelete, setConfirmDelete] = useState<{ task: DayTask; focusMin: number } | null>(null);
   // The form closes itself after onDelete; when a confirmation follows, stay open for it.
   const confirming = useRef(false);
@@ -61,9 +59,8 @@ export function DayTaskEditor({ date, task, prefill, title = 'Add', newLabel, on
     <TaskForm
       title={task ? 'Edit' : title}
       initial={task ?? prefill}
-      newLabel={task ? undefined : newLabel}
       allowOvernight
-      onSave={(v) => repos.days.saveTask({ ...v, date, id: task?.id })}
+      onSave={(v) => repos.days.saveTask({ ...v, date, id: task?.id }, { filled: !task && prefill !== undefined })}
       onDelete={task ? () => requestDelete(task) : undefined}
       onClose={() => confirming.current || onClose()}
     />

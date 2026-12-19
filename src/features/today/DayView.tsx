@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { formatDuration, MINUTES_PER_DAY } from '../../domain/time';
 import type { Gap } from '../../domain/timeline';
+import { isSystemLabel } from '../../domain/systemLabels';
 import { splitRows, timeSpent, wasDone, type SplitRow } from '../../domain/timeSpent';
 import { donePct, isTracked, type DayTask, type ISODate } from '../../domain/types';
 import type { Labels } from '../../ui/common';
@@ -22,11 +23,11 @@ interface Props {
   /** The task the timer is running on: it counts as done, and needs no start button. */
   timedTaskId?: string;
   onTaskClick?: (task: DayTask) => void;
-  /** Any task, tracked or not. */
+  /** Any task, whatever its label. */
   onTaskLongPress?: (task: DayTask) => void;
   /** Starts focus at once on the task scheduled now (today only). */
   onStart?: (task: DayTask) => void;
-  /** FR-2.8: sets how much of an untracked task was done, 0 to 100. Not offered for a day still to come. */
+  /** FR-2.8: sets how much of a task was done, 0 to 100. Not offered for a day still to come. */
   onSetDone?: (task: DayTask, pct: number) => void;
   /** FR-13.2: fills in a gap that has passed. */
   onGapClick?: (gap: Gap) => void;
@@ -85,7 +86,7 @@ export function DayView({
   onGapClick,
   onOpenUnknown,
 }: Props) {
-  // FR-9.1: the day so far: what was done, tracked or not, and unknown time (FR-9.11).
+  // FR-9.1: the day so far: what was done, and unknown time (FR-9.11).
   const done = tasks.filter((t) => wasDone(t, totals, timedTaskId));
   const split = splitRows(timeSpent([{ date, elapsedMin, tasks: done }]), (id) => labels.byId.get(id));
   const daySplit = split.length > 0 && (
@@ -106,64 +107,57 @@ export function DayView({
           const now = isToday && elapsedMin >= t.startMin && elapsedMin < t.endMin;
           const lengthMin = t.endMin - t.startMin;
           const onLongPress = onTaskLongPress ? () => onTaskLongPress(t) : undefined;
-          if (!isTracked(t)) {
-            const pct = donePct(t);
-            const doneName = `${label?.name ?? 'This'} done`;
+          const row = { startMin: t.startMin, endMin: t.endMin, label, highlight: now, onLongPress };
+          const length = formatDuration(lengthMin);
+          // FR-2.6: everyday time is only there: nothing to start, tick or complete.
+          if (isSystemLabel(t.labelId)) return <TaskRow key={t.id} {...row} dimmed meta={length} />;
+
+          const tracked = isTracked(t);
+          const doneMin = (totals[t.id] ?? 0) / 60;
+          const pct = tracked ? Math.round((doneMin / lengthMin) * 100) : donePct(t);
+          const timed = timedTaskId === t.id;
+          const name = label?.name ?? 'This';
+          const canStart = tracked && now && onStart && !timed && pct < 100;
+          // FR-2.8: while the timer is on it, the timer says how much is done.
+          if (!onSetDone || timed) {
             return (
               <TaskRow
                 key={t.id}
-                startMin={t.startMin}
-                endMin={t.endMin}
-                label={label}
-                highlight={now}
-                dimmed
-                meta={formatDuration(lengthMin)}
-                onLongPress={onLongPress}
-                control={onSetDone && <DoneSlider name={doneName} pct={pct} onSave={(next) => onSetDone(t, next)} />}
-                action={
-                  onSetDone && (
-                    // All of it in one tap, or none.
-                    <button
-                      type="button"
-                      className="block-done"
-                      aria-label={doneName}
-                      aria-pressed={pct === 100}
-                      onClick={() => onSetDone(t, pct === 100 ? 0 : 100)}
-                    >
-                      <CheckIcon />
-                    </button>
-                  )
-                }
-              />
+                {...row}
+                // FR-7.2: past 100% the text says how far.
+                meta={doneMin > 0 ? `${formatDuration(doneMin)} of ${length}${pct > 100 ? ` (${pct}%)` : ''}` : length}
+                onClick={onTaskClick && tracked ? () => onTaskClick(t) : undefined}
+              >
+                {doneMin > 0 && <Progress pct={pct} />}
+              </TaskRow>
             );
           }
-          const doneMin = (totals[t.id] ?? 0) / 60;
-          const pct = Math.round((doneMin / lengthMin) * 100);
           return (
             <TaskRow
               key={t.id}
-              startMin={t.startMin}
-              endMin={t.endMin}
-              label={label}
-              highlight={now}
-              // FR-7.2: past 100% the text says how far.
-              meta={
-                doneMin > 0
-                  ? `${formatDuration(doneMin)} of ${formatDuration(lengthMin)}${pct > 100 ? ` (${pct}%)` : ''}`
-                  : formatDuration(lengthMin)
-              }
-              onClick={onTaskClick ? () => onTaskClick(t) : undefined}
-              onLongPress={onLongPress}
+              {...row}
+              meta={length}
+              onClick={onTaskClick && tracked ? () => onTaskClick(t) : undefined}
+              control={<DoneSlider name={`${name} done`} pct={pct} onSave={(next) => onSetDone(t, next)} />}
               action={
-                now && onStart && timedTaskId !== t.id ? (
-                  <button type="button" className="block-play" aria-label={`Start focus on ${label?.name ?? 'this task'}`} onClick={() => onStart(t)}>
+                canStart ? (
+                  <button type="button" className="block-play" aria-label={`Start focus on ${name}`} onClick={() => onStart(t)}>
                     <PlayIcon />
                   </button>
-                ) : undefined
+                ) : (
+                  // All of it in one tap, or only what the timer recorded.
+                  <button
+                    type="button"
+                    className="block-done"
+                    aria-label={`${name} done`}
+                    aria-pressed={pct >= 100}
+                    onClick={() => onSetDone(t, pct >= 100 ? 0 : 100)}
+                  >
+                    <CheckIcon />
+                  </button>
+                )
               }
-            >
-              {doneMin > 0 && <Progress pct={pct} />}
-            </TaskRow>
+            />
           );
         }}
       />

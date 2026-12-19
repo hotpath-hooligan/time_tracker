@@ -96,6 +96,17 @@ export const CheckIcon = () => (
   </Icon>
 );
 
+/** A streak. */
+export const FlameIcon = () => (
+  <Icon>
+    <path
+      d="M12.4 2.5c.4 3 2 4.7 3.8 6.4 1.9 1.8 3 3.7 3 5.9a7.2 7.2 0 0 1-14.4 0c0-2.2.9-3.9 2.2-5.2.1 2 .9 3.4 2.2 3.7 1.6.4 2.5-1 2-2.8-.9-3-.9-5.6 1.2-8z"
+      fill="currentColor"
+      stroke="none"
+    />
+  </Icon>
+);
+
 export const PlusIcon = () => (
   <Icon>
     <path d="M12 5v14M5 12h14" />

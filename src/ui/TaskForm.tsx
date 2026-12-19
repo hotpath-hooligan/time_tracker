@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { repos } from '../db/repositories';
 import { formatHHmm, parseHHmm } from '../domain/time';
-import { isTracked } from '../domain/types';
 import { errorMessage, LABEL_COLORS, useLabels } from './common';
 import { TimeField } from './ClockPicker';
 import { Modal } from './Modal';
@@ -10,8 +9,6 @@ export interface TaskFormValue {
   labelId: string;
   startMin: number;
   endMin: number;
-  /** FR-2.6: absent means tracked. */
-  tracked?: boolean;
 }
 
 interface Props {
@@ -24,20 +21,17 @@ interface Props {
   onClose: () => void;
   /** FR-4.4: day tasks may end after midnight; onSave then gets an end before the start. */
   allowOvernight?: boolean;
-  /** Starts on a new label of this name, for a label that doesn't exist yet (Sleep, FR-13.5). */
-  newLabel?: string;
 }
 
 const NEW_LABEL = '__new__';
 
-export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvernight = false, newLabel }: Props) {
+export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvernight = false }: Props) {
   const labels = useLabels();
   const [start, setStart] = useState(initial ? formatHHmm(initial.startMin) : '09:00');
   // The clock has no 24:00: show 23:59 and save it as end of day.
   const [end, setEnd] = useState(initial ? formatHHmm(Math.min(initial.endMin, 1439)) : '10:00');
-  const [labelId, setLabelId] = useState(initial?.labelId || (newLabel ? NEW_LABEL : ''));
-  const [newLabelName, setNewLabelName] = useState(newLabel ?? '');
-  const [tracked, setTracked] = useState(initial ? isTracked(initial) : true);
+  const [labelId, setLabelId] = useState(initial?.labelId ?? '');
+  const [newLabelName, setNewLabelName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -45,7 +39,8 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvern
   const endsAtMidnight = end === '00:00' || end === '23:59';
   const overnight = allowOvernight && !endsAtMidnight && end < start;
 
-  const creatingLabel = labelId === NEW_LABEL || (labels !== undefined && labels.list.length === 0);
+  // With none of their own yet, the user starts on a new one.
+  const creatingLabel = labelId === NEW_LABEL || (labelId === '' && labels?.list.length === 0);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -60,7 +55,7 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvern
       }
       if (!id) throw new Error('No label selected');
       const endMin = endsAtMidnight ? 1440 : parseHHmm(end);
-      await onSave({ labelId: id, startMin: parseHHmm(start), endMin, tracked });
+      await onSave({ labelId: id, startMin: parseHHmm(start), endMin });
       onClose();
     } catch (err) {
       setError(errorMessage(err));
@@ -94,10 +89,10 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvern
           </p>
         )}
 
-        {labels && labels.list.length > 0 && (
+        {labels && (
           <label>
             Label
-            <select required value={labelId} onChange={(e) => setLabelId(e.target.value)}>
+            <select required value={creatingLabel ? NEW_LABEL : labelId} onChange={(e) => setLabelId(e.target.value)}>
               <option value="" disabled>
                 Choose a label
               </option>
@@ -106,6 +101,14 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvern
                   {l.name}
                 </option>
               ))}
+              {/* FR-2.6: time with one of these only counts as spent. */}
+              <optgroup label="Everyday">
+                {labels.system.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </optgroup>
               <option value={NEW_LABEL}>+ New label…</option>
             </select>
           </label>
@@ -123,11 +126,6 @@ export function TaskForm({ title, initial, onSave, onDelete, onClose, allowOvern
             />
           </label>
         )}
-        <label className="checkbox">
-          <input type="checkbox" checked={tracked} onChange={(e) => setTracked(e.target.checked)} />
-          Track time
-          <span className="muted small">Turn off for daily activities like lunch or commute.</span>
-        </label>
 
         {error && (
           <p className="error" role="alert">

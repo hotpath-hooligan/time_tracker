@@ -52,9 +52,9 @@ export function TodayScreen() {
     navigate(`/timer?task=${task.id}`, { state: { start: true } });
   };
 
-  // FR-13.2: unknown time is filled in as an untracked task with its times (FR-13.4).
+  // FR-13.2: unknown time is filled in with its times, and counts as done (FR-13.4).
   const fillGap = (gap: Gap) =>
-    setEditing({ prefill: { labelId: '', startMin: gap.startMin, endMin: gap.endMin, tracked: false } });
+    setEditing({ prefill: { labelId: '', startMin: gap.startMin, endMin: gap.endMin } });
 
   const show = (next: ISODate) => setParams(next === today ? {} : { date: next });
   const pager = useDayPager({
@@ -140,7 +140,7 @@ export function TodayScreen() {
                 // FR-4.1: hold any task to edit it.
                 onTaskLongPress={(task) => setEditing({ task })}
                 onStart={day === today ? startNow : undefined}
-                // FR-2.8: untracked tasks are marked done, or partly done, instead of timed.
+                // FR-2.8: how much was done can be set by hand, as well as timed.
                 onSetDone={day <= today ? (t, pct) => void repos.days.setDonePct(t.id, pct) : undefined}
                 onAddTask={() => setEditing({})}
                 onGapClick={fillGap}

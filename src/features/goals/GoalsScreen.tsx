@@ -5,7 +5,9 @@ import { repos } from '../../db/repositories';
 import type { Goal, ISODate, Label } from '../../domain/types';
 import { useLabels } from '../../ui/common';
 import { Progress } from '../../ui/Progress';
+import { Streak } from '../../ui/Streak';
 import { formatDateRange, goalProgress, goalTiming, paceText, useGoalStats, type GoalTiming } from '../../ui/useGoalStats';
+import { useLabelRecords } from '../../ui/useLabelRecords';
 import { useToday } from '../../ui/useToday';
 import { GoalForm } from './GoalForm';
 
@@ -80,13 +82,17 @@ function GoalRow({ goal, label, today, items }: RowProps) {
   const stats = useGoalStats(goal, today);
   const progress = stats && goalProgress(stats);
   const pace = stats ? paceText(goal, stats, today) : null;
+  const streakDays = useLabelRecords(today, goal.labelId)?.get(goal.labelId)?.streakDays;
 
   return (
     <li className="task-row" style={{ '--c': label?.color ?? '#9ca3af' } as CSSProperties}>
       <Link className="task-button" to={`/goals/${goal.id}`}>
         <span className="swatch" style={{ background: label?.color ?? '#9ca3af' }} aria-hidden />
         <span className="task-main">
-          <span className="task-label">{label?.name ?? 'Unknown label'}</span>
+          <span className="task-label">
+            {label?.name ?? 'Unknown label'}
+            {goalTiming(goal, today) === 'active' && <Streak days={streakDays} />}
+          </span>
           <span className="task-time">
             {formatDateRange(goal)}
             {goal.checklistCompletedOn !== undefined

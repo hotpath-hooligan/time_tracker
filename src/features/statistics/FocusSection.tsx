@@ -1,5 +1,6 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { busiestHours } from '../../domain/focusHistory';
+import type { LabelRecord } from '../../domain/labelRecords';
 import { periodParts, type Period } from '../../domain/period';
 import type { FocusStats } from '../../domain/periodStats';
 import { formatDuration, formatHHmm } from '../../domain/time';
@@ -34,6 +35,7 @@ export function PartBars({ period, parts, color, today }: { period: Period; part
 interface Props {
   period: Period;
   focus: FocusStats;
+  records: Map<string, LabelRecord>;
   color: string;
   today: ISODate;
   /** Lists focus by label. Off on a label's own page. */
@@ -41,15 +43,26 @@ interface Props {
 }
 
 /** FR-9.9: focus against what was planned, over the period, by label, and by time of day. */
-export function FocusSection({ period, focus, color, today, labels }: Props) {
+export function FocusSection({ period, focus, records, color, today, labels }: Props) {
   const busiest = busiestHours(focus.hours);
+  // FR-9.14
+  const bestWeek = (labelId?: string) =>
+    period.unit === 'week' && labelId !== undefined && records.get(labelId)?.bestWeek === period.from ? (
+      <span className="mark">Best week</span>
+    ) : null;
   return (
     <>
       <h2>Focus</h2>
       <div className="panel stats-panel">
-        <Headline figures={focus} unit={period.unit} plannedMin={focus.plannedMin} />
+        <Headline
+          figures={focus}
+          unit={period.unit}
+          plannedMin={focus.plannedMin}
+          // On a label's own page, its figures are the whole of these.
+          mark={labels ? undefined : bestWeek(focus.labels.at(0)?.labelId)}
+        />
         {focus.totalMin > 0 && <PartBars period={period} parts={focus.parts} color={color} today={today} />}
-        {labels && <FocusByLabel focus={focus} labels={labels} />}
+        {labels && <FocusByLabel focus={focus} labels={labels} mark={bestWeek} />}
       </div>
 
       {busiest && (
@@ -74,7 +87,14 @@ export function FocusSection({ period, focus, color, today, labels }: Props) {
   );
 }
 
-function FocusByLabel({ focus, labels }: { focus: FocusStats; labels: Labels }) {
+interface ByLabelProps {
+  focus: FocusStats;
+  labels: Labels;
+  /** Shown after a label's name. */
+  mark: (labelId: string) => ReactNode;
+}
+
+function FocusByLabel({ focus, labels, mark }: ByLabelProps) {
   // Every bar is on one scale, so labels compare: focused over a track as long as what was planned.
   const scale = Math.max(1, ...focus.labels.map((t) => Math.max(t.focusMin, t.scheduledMin)));
   const width = (min: number) => `${(min / scale) * 100}%`;
@@ -84,7 +104,9 @@ function FocusByLabel({ focus, labels }: { focus: FocusStats; labels: Labels }) 
         const label = labels.byId.get(t.labelId);
         return (
           <li key={t.labelId} style={{ '--c': label?.color ?? OTHER_COLOR } as CSSProperties}>
-            <span>{label?.name ?? 'Unknown label'}</span>
+            <span>
+              {label?.name ?? 'Unknown label'} {mark(t.labelId)}
+            </span>
             <span className="focus-of">
               <strong>{formatDuration(t.focusMin)}</strong> of {formatDuration(t.scheduledMin)}
             </span>
