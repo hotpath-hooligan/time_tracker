@@ -39,4 +39,11 @@ export function useLabels(): Labels | undefined {
   }, [list]);
 }
 
-export const LABEL_COLORS = ['#4f46e5', '#0891b2', '#16a34a', '#ca8a04', '#ea580c', '#dc2626', '#db2777', '#7c3aed'];
+const LABEL_COLORS = ['#4f46e5', '#0891b2', '#16a34a', '#ca8a04', '#ea580c', '#dc2626', '#db2777', '#7c3aed'];
+
+/** The label list's choice to create one there (FR-2.4). */
+export const NEW_LABEL = '__new__';
+
+/** Creates a label in the next color. `own` is the user's labels so far. */
+export const createLabel = (name: string, own: Label[]): Promise<Label> =>
+  repos.labels.create(name, LABEL_COLORS[own.length % LABEL_COLORS.length]);
