@@ -19,6 +19,7 @@ interface PullResult {
   changes: Change[];
   rev: number;
   hasMore: boolean;
+  clearedRev: number;
 }
 
 const label = (name: string, updatedAt: number): Change => ({
@@ -29,8 +30,8 @@ const label = (name: string, updatedAt: number): Change => ({
   data: { id: `lbl:${name}`, name, color: '#000000', updatedAt },
 });
 
-async function push(token: string, changes: Change[]) {
-  const res = await call('POST', '/sync/push', { token, body: { changes } });
+async function push(token: string, changes: Change[], clearedRev?: number) {
+  const res = await call('POST', '/sync/push', { token, body: { changes, clearedRev } });
   expect(res.status).toBe(200);
   return (await res.json()) as PushResult;
 }
@@ -171,6 +172,71 @@ describe('validation', () => {
     const token = await signIn();
     expect((await call('GET', '/sync/pull?since=-1', { token })).status).toBe(400);
     expect((await call('GET', '/sync/pull?limit=501', { token })).status).toBe(400);
+  });
+});
+
+describe('POST /sync/clear (FR-10.9)', () => {
+  const clear = async (token: string) => expect((await call('POST', '/sync/clear', { token })).status).toBe(204);
+  const settings = (updatedAt: number): Change => ({
+    kind: 'settings',
+    id: 'timer',
+    updatedAt,
+    deleted: false,
+    data: { id: 'timer', focusMin: 50 },
+  });
+
+  it('removes every record without tombstones, and keeps the settings', async () => {
+    const token = await signIn();
+    const t = now();
+    await push(token, [label('french', t), settings(t), label('work', t)]);
+    expect((await pull(token)).clearedRev).toBe(0);
+
+    await clear(token);
+
+    const p = await pull(token);
+    expect(p.changes.map((c) => c.kind)).toEqual(['settings']);
+    expect(p.clearedRev).toBe(4);
+    // A device that was up to date sees the clear too.
+    expect(await pull(token, 3)).toMatchObject({ changes: [], rev: 3, clearedRev: 4 });
+  });
+
+  it('refuses a push from a device that has not seen the clear, and stores nothing', async () => {
+    const token = await signIn();
+    const t = now();
+    await push(token, [label('french', t)]);
+    await clear(token);
+
+    // An app from before clearing existed sends no clearedRev.
+    for (const clearedRev of [undefined, 0, 1]) {
+      const body = { changes: [label('french', t + 1000), label('new', t + 1000)], clearedRev };
+      expect((await call('POST', '/sync/push', { token, body })).status).toBe(409);
+    }
+    expect((await pull(token)).changes).toEqual([]);
+
+    // Once it has, the same label can be used again, and rev carries on from the clear.
+    const r = await push(token, [label('french', t)], 2);
+    expect(r.results[0].applied).toBe(true);
+    expect(r.rev).toBe(3);
+    expect((await pull(token, 2)).changes.map((c) => c.id)).toEqual(['lbl:french']);
+  });
+
+  it("leaves other users' data alone, and needs a session", async () => {
+    const ana = await signIn('sub-ana', 'ana@example.com');
+    const ben = await signIn('sub-ben', 'ben@example.com');
+    await push(ana, [label('french', now())]);
+    await push(ben, [label('work', now())]);
+
+    await clear(ana);
+
+    expect(await pull(ben)).toMatchObject({ changes: [{ id: 'lbl:work' }], clearedRev: 0 });
+    expect((await call('POST', '/sync/clear')).status).toBe(401);
+  });
+
+  it('rejects a bad clearedRev', async () => {
+    const token = await signIn();
+    for (const clearedRev of [-1, 1.5, '1']) {
+      expect((await call('POST', '/sync/push', { token, body: { changes: [], clearedRev } })).status).toBe(400);
+    }
   });
 });
 

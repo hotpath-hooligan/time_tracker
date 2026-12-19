@@ -2,7 +2,7 @@ import { RECORD_KINDS, type PendingChange, type RecordKind, type SyncState } fro
 import { moveTrackingToTasks } from '../db/moveTrackingToTasks';
 import { SINGLETON_KEY, type TimeTrackerDB } from '../db/schema';
 import { syncedTable } from '../db/tracking';
-import { MAX_PUSH, MAX_PUSH_BYTES, PULL_LIMIT, type RemoteChange, type SyncApi } from './protocol';
+import { ClearedError, KEPT_ON_CLEAR, MAX_PUSH, MAX_PUSH_BYTES, PULL_LIMIT, type RemoteChange, type SyncApi } from './protocol';
 
 // HLD 6.11 "Client sync loop". One run pushes every pending change, then pulls everything new.
 // The caller (service.ts) makes sure only one run happens at a time.
@@ -41,34 +41,49 @@ function syncTables(db: TimeTrackerDB) {
     db.pendingChanges,
     db.tombstones,
     db.activeTimer,
+    db.timerCycle,
     db.syncState,
   ];
 }
 
 const emptyResult = (): SyncResult => ({ pushed: 0, pulled: 0, applied: 0 });
 
-export async function syncOnce(db: TimeTrackerDB, api: SyncApi): Promise<SyncResult> {
+/** `onCleared` is called when this device drops its data because the account's was cleared (FR-10.9). */
+export async function syncOnce(db: TimeTrackerDB, api: SyncApi, onCleared?: () => void): Promise<SyncResult> {
   const result = emptyResult();
-  await pushPending(db, api, result);
-  await pullRemote(db, api, result);
+  // A push must name the account's last clear, so a device that doesn't know it pulls first.
+  const pushed = (await getSyncState(db)).clearedRev !== undefined && (await pushUnlessCleared(db, api, result));
+  await pullRemote(db, api, result, onCleared);
+  if (!pushed) await pushPending(db, api, result);
   // What it changes is pushed on the next run, which the new pending changes start.
   await moveTrackingToTasks(db);
   await patchSyncState(db, { lastSyncedAt: Date.now(), lastError: null });
   return result;
 }
 
+/** False if the data was cleared since this device last pulled. The next pull drops its copy. */
+async function pushUnlessCleared(db: TimeTrackerDB, api: SyncApi, result: SyncResult): Promise<boolean> {
+  try {
+    await pushPending(db, api, result);
+    return true;
+  } catch (err) {
+    if (err instanceof ClearedError) return false;
+    throw err;
+  }
+}
+
 /** Push step only. Exported for tests; the app calls syncOnce. */
 export async function pushPending(db: TimeTrackerDB, api: SyncApi, result: SyncResult = emptyResult()) {
   for (let round = 0; round < MAX_PUSH_ROUNDS; round++) {
     // Read pending changes and their current values together, so they're consistent.
-    const { changes, orphans } = await db.transaction('r', syncTables(db), async () => {
+    const { changes, orphans, clearedRev } = await db.transaction('r', syncTables(db), async () => {
       const pending = await db.pendingChanges.limit(MAX_PUSH).toArray();
-      return buildChanges(db, pending);
+      return { ...(await buildChanges(db, pending)), clearedRev: (await getSyncState(db)).clearedRev ?? 0 };
     });
     if (orphans.length) await db.pendingChanges.bulkDelete(orphans);
     if (changes.length === 0) return;
 
-    const response = await api.push(changes);
+    const response = await api.push(changes, clearedRev);
 
     await db.transaction('rw', syncTables(db), async () => {
       for (const [i, r] of response.results.entries()) {
@@ -110,10 +125,20 @@ async function buildChanges(db: TimeTrackerDB, pending: PendingChange[]) {
 }
 
 /** Pull step only. Exported for tests; the app calls syncOnce. */
-export async function pullRemote(db: TimeTrackerDB, api: SyncApi, result: SyncResult = emptyResult()) {
+export async function pullRemote(
+  db: TimeTrackerDB,
+  api: SyncApi,
+  result: SyncResult = emptyResult(),
+  onCleared?: () => void,
+) {
   let since = (await getSyncState(db)).lastRev;
   for (;;) {
     const page = await api.pull(since, PULL_LIMIT);
+    if (page.clearedRev !== undefined && (await applyClear(db, page.clearedRev))) {
+      onCleared?.();
+      since = 0; // everything stored since the clear, and the settings
+      continue;
+    }
     await db.transaction('rw', syncTables(db), async () => {
       for (const change of page.changes) if (await applyRemote(db, change)) result.applied++;
       // Saved with the changes, so a crash mid-pull resumes from the last applied page.
@@ -123,6 +148,31 @@ export async function pullRemote(db: TimeTrackerDB, api: SyncApi, result: SyncRe
     if (!page.hasMore || page.rev <= since) return;
     since = page.rev;
   }
+}
+
+/**
+ * HLD 6.11 "Clearing all data". If the account was cleared since this device last pulled, drops
+ * all of its data in one go, changes not yet pushed included, and returns true: the caller pulls
+ * again from the start. Nothing is recorded as deleted, so there's nothing to push.
+ */
+async function applyClear(db: TimeTrackerDB, clearedRev: number): Promise<boolean> {
+  return db.transaction('rw', syncTables(db), async () => {
+    const state = await getSyncState(db);
+    if (state.clearedRev === clearedRev) return false;
+    await patchSyncState(db, { clearedRev });
+    // With nothing pulled yet, what's here was added on this device since signing in, so it stays.
+    const known = state.clearedRev ?? (state.lastRev === 0 ? clearedRev : 0);
+    if (known === clearedRev) return false;
+
+    const cleared = RECORD_KINDS.filter((k) => k !== KEPT_ON_CLEAR);
+    for (const kind of cleared) await syncedTable(db, kind).clear();
+    await db.pendingChanges.filter((c) => c.kind !== KEPT_ON_CLEAR).delete();
+    await db.tombstones.filter((t) => t.kind !== KEPT_ON_CLEAR).delete();
+    await db.activeTimer.clear();
+    await db.timerCycle.clear();
+    await patchSyncState(db, { lastRev: 0 });
+    return true;
+  });
 }
 
 /**

@@ -87,18 +87,35 @@ export async function signOut(): Promise<void> {
 export async function deleteAccount(): Promise<void> {
   const state = useAuth.getState();
   if (state.status !== 'signedIn') return;
-  if (state.session.expired) throw new AuthError('Your session ended. Sign in again, then delete your account.');
+  await onServer(state.session, api.deleteAccount, 'delete your account');
+  await leave(state.session.user.id);
+}
+
+/**
+ * FR-10.9: clears the account's data on every device. Needs a connection and a live session. This
+ * device drops its copy the way the others do, in the sync that follows (HLD 6.11).
+ */
+export async function clearData(): Promise<void> {
+  const state = useAuth.getState();
+  if (state.status !== 'signedIn') return;
+  await onServer(state.session, api.clearData, 'clear your data');
+  await syncNow();
+}
+
+/** Makes a request that can't wait for a later sync. `what` completes the messages if it fails. */
+async function onServer(session: StoredSession, send: (token: string) => Promise<void>, what: string): Promise<void> {
+  const ended = `Your session ended. Sign in again, then ${what}.`;
+  if (session.expired) throw new AuthError(ended);
   try {
-    await api.deleteAccount(state.session.token);
+    await send(session.token);
   } catch (err) {
     if (err instanceof AuthExpiredError) {
       stopSync();
       await expire();
-      throw new AuthError('Your session ended. Sign in again, then delete your account.');
+      throw new AuthError(ended);
     }
-    throw toAuthError(err, 'Could not delete your account');
+    throw toAuthError(err, `Could not ${what}`);
   }
-  await leave(state.session.user.id);
 }
 
 async function leave(userId: string): Promise<void> {

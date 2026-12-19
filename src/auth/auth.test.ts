@@ -8,6 +8,7 @@ const apiMock = vi.hoisted(() => ({
   signIn: vi.fn(),
   signOut: vi.fn(),
   me: vi.fn(),
+  clearData: vi.fn(),
   deleteAccount: vi.fn(),
 }));
 vi.mock('../sync/api', async (importOriginal) => ({
@@ -24,7 +25,7 @@ vi.mock('./google', async (importOriginal) => ({
   signOutOfGoogle: vi.fn(async () => {}),
 }));
 
-const { AuthError, bootAuth, deleteAccount, signIn, signOut, unsyncedChanges, useAuth } = await import('./auth');
+const { AuthError, bootAuth, clearData, deleteAccount, signIn, signOut, unsyncedChanges, useAuth } = await import('./auth');
 const { currentDb, hasCurrentDb } = await import('../db/current');
 const { repos } = await import('../db/repositories');
 const { loadSession } = await import('./session');
@@ -180,6 +181,41 @@ describe('auth', () => {
 
       expect(currentDb().name).toBe(userDbName(bo.id));
       expect(await repos.labels.list()).toEqual([]);
+    });
+  });
+
+  describe('clear data (FR-10.9)', () => {
+    it('clears on the server, then syncs so this device drops its copy', async () => {
+      await signIn();
+      apiMock.clearData.mockResolvedValue(undefined);
+
+      await clearData();
+
+      expect(apiMock.clearData).toHaveBeenCalledWith('token-ana');
+      expect(syncMock.syncNow).toHaveBeenCalledTimes(1);
+      expect(signedInSession().user).toEqual(ana);
+    });
+
+    it('keeps everything when the server cannot be reached', async () => {
+      await signIn();
+      await repos.labels.create('learn_french', '#4f46e5');
+      apiMock.clearData.mockRejectedValue(new NetworkError('offline'));
+
+      await expect(clearData()).rejects.toThrow("Can't reach the server");
+
+      expect(syncMock.syncNow).not.toHaveBeenCalled();
+      expect((await repos.labels.list()).map((l) => l.name)).toEqual(['learn_french']);
+    });
+
+    it('asks to sign in again when the session has ended', async () => {
+      await signIn();
+      apiMock.clearData.mockRejectedValue(new AuthExpiredError('Session ended'));
+      await expect(clearData()).rejects.toThrow('Sign in again, then clear your data.');
+      expect(signedInSession().expired).toBe(true);
+
+      apiMock.clearData.mockClear();
+      await expect(clearData()).rejects.toThrow(/Sign in again/);
+      expect(apiMock.clearData).not.toHaveBeenCalled();
     });
   });
 

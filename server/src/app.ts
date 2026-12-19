@@ -2,7 +2,7 @@ import type { JWTVerifyGetKey } from 'jose';
 import { authenticate, createSession, deleteSession, upsertUser, verifyGoogleIdToken } from './auth';
 import { list, type Env } from './env';
 import { HttpError, json, readJson } from './http';
-import { deleteAccount, parseChanges, parsePullQuery, pull, push } from './sync';
+import { clearData, deleteAccount, parseChanges, parseClearedRev, parsePullQuery, pull, push } from './sync';
 
 export interface Deps {
   /** Google's signing keys. Injected so tests can use a local key set. */
@@ -38,6 +38,15 @@ export function createHandler(deps: Deps) {
   };
 }
 
+const SESSION_ROUTES = [
+  'POST /auth/logout',
+  'GET /me',
+  'POST /sync/push',
+  'GET /sync/pull',
+  'POST /sync/clear',
+  'DELETE /account',
+];
+
 async function route(request: Request, env: Env, deps: Deps, now: number): Promise<Response> {
   const url = new URL(request.url);
   const key = `${request.method} ${url.pathname}`;
@@ -52,7 +61,7 @@ async function route(request: Request, env: Env, deps: Deps, now: number): Promi
   }
 
   // Everything below needs a session.
-  if (!['POST /auth/logout', 'GET /me', 'POST /sync/push', 'GET /sync/pull', 'DELETE /account'].includes(key)) {
+  if (!SESSION_ROUTES.includes(key)) {
     throw new HttpError(404, 'Not found');
   }
   const { user, tokenHash } = await authenticate(request, env, now);
@@ -63,12 +72,17 @@ async function route(request: Request, env: Env, deps: Deps, now: number): Promi
       return new Response(null, { status: 204 });
     case 'GET /me':
       return json({ user });
-    case 'POST /sync/push':
-      return json(await push(env, user.id, parseChanges(await readJson(request)), now));
+    case 'POST /sync/push': {
+      const body = await readJson(request);
+      return json(await push(env, user.id, parseChanges(body), parseClearedRev(body), now));
+    }
     case 'GET /sync/pull': {
       const { since, limit } = parsePullQuery(url);
       return json(await pull(env, user.id, since, limit));
     }
+    case 'POST /sync/clear':
+      await clearData(env, user.id);
+      return new Response(null, { status: 204 });
     case 'DELETE /account':
       await deleteAccount(env, user.id);
       return new Response(null, { status: 204 });

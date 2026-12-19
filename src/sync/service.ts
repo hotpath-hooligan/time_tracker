@@ -1,5 +1,6 @@
 import { App as CapacitorApp } from '@capacitor/app';
 import { liveQuery, type Subscription } from 'dexie';
+import { timer as focusTimer } from '../app/timerService';
 import type { TimeTrackerDB } from '../db/schema';
 import { isNative } from '../platform';
 import { AuthExpiredError, NetworkError, syncApi } from './api';
@@ -66,7 +67,8 @@ export function startSync({ db, token, onAuthExpired }: Options): () => void {
     running = (async () => {
       setStatus('syncing');
       try {
-        await syncOnce(db, api);
+        // Clearing removes the timer, so this cancels the alerts it had set.
+        await syncOnce(db, api, () => void focusTimer.reconcile());
         backoff = BACKOFF_START_MS;
         setStatus('idle');
         schedule(PERIODIC_MS);

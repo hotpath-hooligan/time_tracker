@@ -6,17 +6,24 @@ import { TimeTrackerDB } from '../db/schema';
 import { startFocus } from '../domain/timer';
 import { DEFAULT_TIMER_SETTINGS } from '../domain/types';
 import { getSyncState, pullRemote, pushPending, syncOnce } from './engine';
-import type { PullResponse, PushResponse, RemoteChange, SyncApi } from './protocol';
+import { ClearedError, KEPT_ON_CLEAR, type PullResponse, type PushResponse, type RemoteChange, type SyncApi } from './protocol';
 
-/** In-memory server with the same rules as server/src/sync.ts: per-user rev, last write wins. */
+/** In-memory server with the same rules as server/src/sync.ts: per-user rev, last write wins, clearing. */
 class FakeServer implements SyncApi {
   rev = 0;
+  clearedRev = 0;
   records = new Map<string, Required<RemoteChange>>();
   pageSize = Infinity;
   onPush?: () => Promise<void>;
 
-  async push(changes: RemoteChange[]): Promise<PushResponse> {
+  clear() {
+    this.clearedRev = ++this.rev;
+    for (const [key, r] of this.records) if (r.kind !== KEPT_ON_CLEAR) this.records.delete(key);
+  }
+
+  async push(changes: RemoteChange[], clearedRev = 0): Promise<PushResponse> {
     await this.onPush?.();
+    if (clearedRev !== this.clearedRev) throw new ClearedError();
     const results = changes.map((c) => {
       const key = `${c.kind}/${c.id}`;
       const stored = this.records.get(key);
@@ -34,7 +41,8 @@ class FakeServer implements SyncApi {
     const all = [...this.records.values()].filter((r) => r.rev > since).sort((a, b) => a.rev - b.rev);
     const n = Math.min(limit, this.pageSize);
     const page = all.slice(0, n);
-    return { changes: structuredClone(page), rev: page.at(-1)?.rev ?? since, hasMore: all.length > n };
+    const { clearedRev } = this;
+    return { changes: structuredClone(page), rev: page.at(-1)?.rev ?? since, hasMore: all.length > n, clearedRev };
   }
 }
 
@@ -251,5 +259,143 @@ describe('sync engine', () => {
     await syncOnce(b.db, server);
     expect(server.records.get('dayTask/d1')?.data).toMatchObject({ tracked: false });
     expect(server.records.get('label/lbl:lunch')?.data).not.toHaveProperty('tracked');
+  });
+});
+
+describe('clearing all data (FR-10.9)', () => {
+  /** A device with a label, a task with a focus session, a goal, a checklist and its own timer lengths. */
+  async function filledDevice() {
+    const d = device();
+    const label = await d.repos.labels.create('fr', '#000000');
+    const task = await d.repos.days.saveTask({ date: '2026-12-11', labelId: label.id, startMin: 0, endMin: 60 });
+    await d.repos.activeTimer.commit(null, [{ dayTaskId: task.id, startedAt: 1, endedAt: 60_001, focusSec: 60 }]);
+    await d.repos.goals.save({ labelId: label.id, startDate: '2026-12-01', endDate: '2026-12-31' });
+    const list = await d.repos.todos.createList('Groceries');
+    await d.repos.todos.addItem(list.id, 'milk');
+    await d.repos.settings.setTimer({ ...DEFAULT_TIMER_SETTINGS, focusMin: 50 });
+    return { ...d, label, task };
+  }
+  const dataTables = (db: TimeTrackerDB) => [db.labels, db.dayTasks, db.focusSessions, db.goals, db.todoLists, db.todoItems];
+  const counts = (db: TimeTrackerDB) => Promise.all(dataTables(db).map((t) => t.count()));
+  const EMPTY = [0, 0, 0, 0, 0, 0];
+
+  it('empties every device with no change records, and keeps the timer lengths', async () => {
+    const a = await filledDevice();
+    const b = device();
+    await syncOnce(a.db, server);
+    await syncOnce(b.db, server);
+    expect(await counts(b.db)).toEqual([1, 1, 1, 1, 1, 1]);
+
+    server.clear();
+    const push = vi.spyOn(server, 'push');
+    for (const d of [a, b]) {
+      await syncOnce(d.db, server);
+      expect(await counts(d.db)).toEqual(EMPTY);
+      expect(await d.db.pendingChanges.count()).toBe(0);
+      expect(await d.db.tombstones.count()).toBe(0);
+      expect((await d.repos.settings.getTimer()).focusMin).toBe(50);
+    }
+    expect(push).not.toHaveBeenCalled();
+    expect([...server.records.keys()]).toEqual(['settings/timer']);
+  });
+
+  it('does not bring data back from a device that was offline, but keeps its timer lengths', async () => {
+    const a = await filledDevice();
+    const b = device();
+    await syncOnce(a.db, server);
+    await syncOnce(b.db, server);
+    at(clock + 1000);
+    await b.repos.days.saveTask({ ...a.task, endMin: 90 });
+    await b.repos.labels.create('work', '#000000');
+    await b.repos.settings.setTimer({ ...DEFAULT_TIMER_SETTINGS, focusMin: 40 });
+
+    server.clear();
+    await syncOnce(b.db, server);
+
+    expect(await counts(b.db)).toEqual(EMPTY);
+    expect([...server.records.keys()]).toEqual(['settings/timer']);
+    expect(server.records.get('settings/timer')?.data).toMatchObject({ focusMin: 40 });
+    expect(await b.db.pendingChanges.count()).toBe(0);
+  });
+
+  it('syncs what is added after a clear, and can be cleared again', async () => {
+    const a = await filledDevice();
+    const b = device();
+    await syncOnce(a.db, server);
+    await syncOnce(b.db, server);
+    for (let i = 0; i < 2; i++) {
+      server.clear();
+      await syncOnce(a.db, server);
+      await a.repos.labels.create('fr', '#ffffff'); // the same id as before the clear
+      await syncOnce(a.db, server);
+      await syncOnce(b.db, server);
+      expect((await b.repos.labels.list()).map((l) => l.color)).toEqual(['#ffffff']);
+      expect(await b.db.dayTasks.count()).toBe(0);
+    }
+  });
+
+  it('keeps what was added on a new device before its first sync', async () => {
+    const a = await filledDevice();
+    await syncOnce(a.db, server);
+    server.clear();
+
+    const b = device();
+    await b.repos.labels.create('work', '#000000');
+    const onCleared = vi.fn();
+    await syncOnce(b.db, server, onCleared);
+
+    expect(onCleared).not.toHaveBeenCalled();
+    expect((await b.repos.labels.list()).map((l) => l.name)).toEqual(['work']);
+    expect(server.records.has('label/lbl:work')).toBe(true);
+  });
+
+  it('clears a device that last synced before clearing existed', async () => {
+    const a = await filledDevice();
+    await syncOnce(a.db, server);
+    await syncOnce(a.db, server); // such an app pushed first, so it has pulled its own changes
+    await a.db.syncState.toCollection().modify((s) => void delete s.clearedRev);
+
+    server.clear();
+    await syncOnce(a.db, server);
+    expect(await counts(a.db)).toEqual(EMPTY);
+  });
+
+  it('drops what it already pulled when the clear comes between two pages', async () => {
+    const a = await filledDevice();
+    await syncOnce(a.db, server);
+    const b = device();
+    server.pageSize = 2;
+    const pull = server.pull.bind(server);
+    let pages = 0;
+    server.pull = async (since, limit) => {
+      if (++pages === 2) server.clear();
+      return pull(since, limit);
+    };
+    await syncOnce(b.db, server);
+    expect(await counts(b.db)).toEqual(EMPTY);
+    expect((await b.repos.settings.getTimer()).focusMin).toBe(50);
+  });
+
+  it('removes a running timer and says so, once', async () => {
+    const a = await filledDevice();
+    await syncOnce(a.db, server);
+    await a.repos.activeTimer.commit(startFocus(a.task.id, DEFAULT_TIMER_SETTINGS, clock), []);
+
+    server.clear();
+    const onCleared = vi.fn();
+    await syncOnce(a.db, server, onCleared);
+    expect(await a.repos.activeTimer.get()).toBeNull();
+    await syncOnce(a.db, server, onCleared);
+    expect(onCleared).toHaveBeenCalledTimes(1);
+  });
+
+  it('works with a server that cannot clear yet', async () => {
+    const a = await filledDevice();
+    const pull = server.pull.bind(server);
+    server.pull = async (since, limit) => ({ ...(await pull(since, limit)), clearedRev: undefined });
+    await syncOnce(a.db, server);
+    await syncOnce(a.db, server);
+    expect(await counts(a.db)).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(await a.db.pendingChanges.count()).toBe(0);
   });
 });

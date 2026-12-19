@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useId, useState } from 'react';
-import { AuthError, deleteAccount, signOut, unsyncedChanges, useAuth } from '../../auth/auth';
+import { AuthError, clearData, deleteAccount, signOut, unsyncedChanges, useAuth } from '../../auth/auth';
 import type { StoredSession } from '../../auth/session';
 import { repos } from '../../db/repositories';
 import { getTimerAlerts, isNative } from '../../platform';
@@ -38,6 +38,8 @@ export function SettingsScreen() {
         <>
           <h2>Sync</h2>
           <SyncSection expired={auth.session.expired} />
+          <h2>Data</h2>
+          <DataSection />
           <h2>Account</h2>
           <AccountSection session={auth.session} />
         </>
@@ -130,6 +132,64 @@ function formatWhen(t: number): string {
   const sameDay = d.toDateString() === new Date().toDateString();
   const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   return sameDay ? `at ${time}` : `on ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} at ${time}`;
+}
+
+/** FR-10.9: clear everything, on every device. */
+function DataSection() {
+  const [step, setStep] = useState<'idle' | 'confirm' | 'clearing' | 'done'>('idle');
+  const [error, setError] = useState<string | null>(null);
+
+  async function clear() {
+    setStep('clearing');
+    setError(null);
+    try {
+      await clearData();
+      setStep('done');
+    } catch (err) {
+      setError(err instanceof AuthError ? err.message : errorMessage(err));
+      setStep('confirm');
+    }
+  }
+  const close = () => {
+    if (step === 'clearing') return;
+    setError(null);
+    setStep('idle');
+  };
+
+  return (
+    <div className="form">
+      {step === 'done' && (
+        <p className="muted" role="status">
+          Cleared
+        </p>
+      )}
+      <div className="actions">
+        <button className="danger" onClick={() => setStep('confirm')}>
+          Clear data
+        </button>
+      </div>
+
+      {(step === 'confirm' || step === 'clearing') && (
+        <Modal title="Clear all data?" onClose={close}>
+          <p>Removes everything from all your devices. This can’t be undone.</p>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="actions">
+            <button onClick={close} disabled={step === 'clearing'}>
+              Cancel
+            </button>
+            <span className="spacer" />
+            <button className="danger" onClick={() => void clear()} disabled={step === 'clearing'}>
+              {step === 'clearing' ? 'Clearing…' : 'Clear data'}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
 }
 
 type Confirm = { kind: 'signOut'; unsynced: number } | { kind: 'delete' };

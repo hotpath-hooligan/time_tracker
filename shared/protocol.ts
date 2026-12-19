@@ -9,6 +9,9 @@ export type RecordKind = (typeof RECORD_KINDS)[number];
 export const isRecordKind = (kind: unknown): kind is RecordKind =>
   typeof kind === 'string' && (RECORD_KINDS as readonly string[]).includes(kind);
 
+/** The one kind that clearing all data leaves alone: preferences, not data (FR-10.9). */
+export const KEPT_ON_CLEAR: RecordKind = 'settings';
+
 /** Most changes in one push. */
 export const MAX_PUSH = 200;
 /** Most changes in one pull page. */

@@ -1,5 +1,5 @@
 import type { AuthUser } from '../auth/session';
-import type { PullResponse, PushResponse, RemoteChange, SyncApi } from './protocol';
+import { ClearedError, type PullResponse, type PushResponse, type RemoteChange, type SyncApi } from './protocol';
 
 /** The Worker's base URL, set at build time (HLD 6.10). */
 export const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ?? 'http://localhost:8787';
@@ -51,13 +51,20 @@ export const api = {
   signIn: (idToken: string) => request<{ token: string; user: AuthUser }>('POST', '/auth/google', null, { idToken }),
   signOut: (token: string) => request<void>('POST', '/auth/logout', token),
   me: (token: string) => request<{ user: AuthUser }>('GET', '/me', token),
+  clearData: (token: string) => request<void>('POST', '/sync/clear', token),
   deleteAccount: (token: string) => request<void>('DELETE', '/account', token),
 };
 
 /** SyncApi bound to a session token. */
 export function syncApi(token: string): SyncApi {
   return {
-    push: (changes: RemoteChange[]) => request<PushResponse>('POST', '/sync/push', token, { changes }),
+    push: async (changes: RemoteChange[], clearedRev: number) => {
+      try {
+        return await request<PushResponse>('POST', '/sync/push', token, { changes, clearedRev });
+      } catch (err) {
+        throw err instanceof ApiError && err.status === 409 ? new ClearedError(err.message) : err;
+      }
+    },
     pull: (since: number, limit: number) => request<PullResponse>('GET', `/sync/pull?since=${since}&limit=${limit}`, token),
   };
 }

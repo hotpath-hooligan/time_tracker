@@ -174,6 +174,8 @@ export interface SyncState {
   lastRev: number;
   lastSyncedAt: number | null;
   lastError: string | null;
+  /** The last clear of all data this device has applied (FR-10.9). Missing until the server says. */
+  clearedRev?: number;
 }
 
 export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
