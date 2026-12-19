@@ -3,7 +3,7 @@
 // unknown time; they're never a part of their own.
 import type { TimeRange } from './time';
 import { isSystemLabel } from './systemLabels';
-import { isTracked, type DayTask, type ISODate } from './types';
+import { donePct, isTracked, type DayTask, type ISODate } from './types';
 
 /**
  * Whether a task was done: if not, its time is unknown. One with a system label always was (FR-2.6).
@@ -17,6 +17,15 @@ export function wasDone(
 ): boolean {
   if (isSystemLabel(task.labelId) || (!isTracked(task) && task.done)) return true;
   return (totals[task.id] ?? 0) > 0 || task.id === timedTaskId;
+}
+
+/** FR-2.8: how much of a task was done, in percent of its length; past 100 when it was more. `totals` is as in wasDone. */
+export function pctDone(
+  task: Pick<DayTask, 'id' | 'labelId' | 'tracked' | 'done' | 'donePct' | 'startMin' | 'endMin'>,
+  totals: Record<string, number>,
+): number {
+  if (!isTracked(task)) return donePct(task);
+  return Math.round(((totals[task.id] ?? 0) / 60 / (task.endMin - task.startMin)) * 100);
 }
 
 export interface SpentDay {

@@ -201,29 +201,19 @@ button.block-play {
   margin-left: 2px; /* a triangle looks centered a little right of center */
 }
 
-/* A row with a control on its meta line: the button is only what's above the line. */
-.block-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.block-main .block-button {
-  width: 100%;
-  min-height: 36px;
-  padding-bottom: 0;
-}
-
-.block-main > .block-sub {
-  padding: 0 10px 5px 24px;
-}
-
 /* How much of a block was done (FR-2.8): like a progress bar, with a thumb to move. */
+.done-sheet {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 12px 0 20px;
+}
+
 input.done-slider {
   flex: 1;
   min-width: 40px;
-  max-width: 220px;
-  height: 28px;
-  min-height: 28px;
+  height: 44px;
+  min-height: 44px;
   margin: 0;
   padding: 0;
   border: none;
@@ -240,21 +230,21 @@ input.done-slider:focus-visible {
 }
 
 .done-slider::-webkit-slider-runnable-track {
-  height: 5px;
+  height: 8px;
   border-radius: 999px;
   background: var(--track);
 }
 
 .done-slider::-moz-range-track {
-  height: 5px;
+  height: 8px;
   border-radius: 999px;
   background: var(--track);
 }
 
 .done-slider::-webkit-slider-thumb {
-  width: 16px;
-  height: 16px;
-  margin-top: -5.5px;
+  width: 24px;
+  height: 24px;
+  margin-top: -8px;
   border: none;
   border-radius: 50%;
   background: var(--c);
@@ -262,16 +252,19 @@ input.done-slider:focus-visible {
 }
 
 .done-slider::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
   border: none;
   border-radius: 50%;
   background: var(--c);
 }
 
 /* Wide enough for 100%, so the slider doesn't change length as it moves. */
-.block-sub > .done-pct {
+.done-sheet > .done-pct {
   width: 2.7em;
+  font-size: 1.35rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 

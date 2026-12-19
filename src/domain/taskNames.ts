@@ -1,5 +1,5 @@
 // What a task is called, and what earlier ones with the same name say about a new one (FR-4.5).
-import type { DayTask, Label } from './types';
+import { isTimeOff, type DayTask, type Label } from './types';
 
 /** FR-2.1: a task's own name, or its label's. undefined if it has neither, as its label is gone. */
 export const taskName = (
@@ -12,20 +12,23 @@ export interface PastTask {
   name: string;
   labelId: string;
   goalId?: string;
+  /** FR-2.7: Track time was off. */
+  noTimer?: boolean;
 }
 
 const keyOf = (name: string) => name.replace(/\s+/g, ' ').trim().toLowerCase();
 
-/** Each name that was used, with the label and goal of its latest task, in the order of `tasks`: latest first. */
+/** Each name that was used, with the label, goal and Track time of its latest task, in the order of `tasks`: latest first. */
 export function pastTasks(
-  tasks: readonly Pick<DayTask, 'name' | 'labelId' | 'goalId'>[],
+  tasks: readonly Pick<DayTask, 'name' | 'labelId' | 'goalId' | 'tracked' | 'noTimer'>[],
   labelOf: (labelId: string) => Pick<Label, 'name'> | undefined,
 ): PastTask[] {
   const byKey = new Map<string, PastTask>();
-  for (const { name: own, labelId, goalId } of tasks) {
-    const name = taskName({ name: own }, labelOf(labelId));
+  for (const task of tasks) {
+    const { labelId, goalId } = task;
+    const name = taskName(task, labelOf(labelId));
     if (name === undefined || byKey.has(keyOf(name))) continue;
-    byKey.set(keyOf(name), { name, labelId, goalId });
+    byKey.set(keyOf(name), { name, labelId, goalId, ...(isTimeOff(task) && { noTimer: true }) });
   }
   return [...byKey.values()];
 }

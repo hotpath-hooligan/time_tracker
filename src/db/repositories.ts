@@ -18,6 +18,7 @@ import { dayElapsedMin } from '../domain/timeline';
 import {
   DEFAULT_TIMER_SETTINGS,
   donePct,
+  isTimed,
   isTracked,
   MAX_GOAL_NAME,
   MAX_ITEM_HOURS,
@@ -55,7 +56,7 @@ function assertRange(r: TimeRange) {
 type Input<T> = Omit<T, 'updatedAt'>;
 
 /** What the user sets on a task. The rest follows from its label (FR-2.6) and what was done. */
-type TaskInput = Pick<DayTask, 'date' | 'name' | 'labelId' | 'goalId' | 'startMin' | 'endMin'> & { id?: string };
+type TaskInput = Pick<DayTask, 'date' | 'name' | 'labelId' | 'goalId' | 'noTimer' | 'startMin' | 'endMin'> & { id?: string };
 
 /** Past this many tasks, reading every session once is quicker than looking up each task's. */
 const MANY_TASKS = 1000;
@@ -138,8 +139,8 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
         const task = await putDayTask(db, thisDay, filled, (clash) => `Overlaps ${clash} on this day`);
         if (split?.nextDay) {
           const nextDate = shiftDate(input.date, 1);
-          const { name, labelId, goalId } = input;
-          const nextPart = { date: nextDate, name, labelId, goalId, ...split.nextDay };
+          const { name, labelId, goalId, noTimer } = input;
+          const nextPart = { date: nextDate, name, labelId, goalId, noTimer, ...split.nextDay };
           await putDayTask(
             db,
             nextPart,
@@ -153,19 +154,23 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
 
     /**
      * FR-2.8: sets how much of a task was done, 0 to 100, as focus added by hand on top of what it has
-     * from the timer, which is the least it can be. Does nothing if it was deleted, or has a system
-     * label by now.
+     * from the timer, which is the least it can be. Returns what it then is. Does nothing if it was
+     * deleted, or has a system label by now.
      */
-    async setDonePct(id: string, pct: number): Promise<void> {
+    async setDonePct(id: string, pct: number): Promise<number | undefined> {
       if (!Number.isInteger(pct) || pct < 0 || pct > 100) throw new ValidationError('Must be 0 to 100%');
       const db = getDb();
       return db.transaction('rw', tracked(db, db.dayTasks, db.focusSessions), async () => {
         const task = await db.dayTasks.get(id);
         if (!task || isSystemLabel(task.labelId)) return;
-        if (isTracked(task)) return setFocusSec(db, task, Math.round(((task.endMin - task.startMin) * 60 * pct) / 100));
-        if (donePct(task) === pct) return;
+        if (isTracked(task)) {
+          const lengthSec = (task.endMin - task.startMin) * 60;
+          return Math.round(((await setFocusSec(db, task, Math.round((lengthSec * pct) / 100))) / lengthSec) * 100);
+        }
+        if (donePct(task) === pct) return pct;
         const { done: _done, donePct: _pct, ...rest } = task;
         await putTracked<DayTask>(db, 'dayTask', [{ ...rest, ...doneFields(pct) }]);
+        return pct;
       });
     },
 
@@ -212,8 +217,9 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
   /**
    * FR-2.8: makes a task's focus `focusSec` in all, with one session added by hand for what the rest
    * don't cover. It replaces any others added by hand, unless they have a note: those say something.
+   * Returns its focus then, which is more if the rest already come to more.
    */
-  async function setFocusSec(db: TimeTrackerDB, task: DayTask, focusSec: number) {
+  async function setFocusSec(db: TimeTrackerDB, task: DayTask, focusSec: number): Promise<number> {
     const sessions = await db.focusSessions.where('dayTaskId').equals(task.id).toArray();
     const isPlain = (s: FocusSession) => s.manual === true && !s.note;
     const [plain, ...extra] = sessions.filter(isPlain);
@@ -223,6 +229,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       await putTracked<FocusSession>(db, 'focusSession', [session]);
     } else if (plain) extra.push(plain);
     await deleteTracked(db, 'focusSession', extra.map((s) => s.id));
+    return focusSec + Math.max(0, -restSec);
   }
 
   /** FR-2.1: '' when it has none of its own. Its label's name isn't one: it goes by that anyway. */
@@ -234,7 +241,7 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
 
   async function putDayTask(
     db: TimeTrackerDB,
-    { id, date, name, labelId, goalId, startMin, endMin }: TaskInput,
+    { id, date, name, labelId, goalId, noTimer, startMin, endMin }: TaskInput,
     filled: boolean,
     /** Gets the clashing task as "LLD 00:00–02:00", so the user knows what to move. */
     overlapMessage: (clash: string) => string,
@@ -248,8 +255,9 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     }
     const existing = id ? await db.dayTasks.get(id) : undefined;
     const system = SYSTEM_LABELS.find((l) => l.id === labelId);
-    // FR-2.7: an old untracked task stays as it was until its label changes.
-    const oldUntracked = !system && existing?.tracked === false && existing.labelId === labelId;
+    // FR-2.7: an old untracked task stays as it was until its label changes or Track time is turned on.
+    const oldUntracked = !system && noTimer && existing?.tracked === false && existing.labelId === labelId;
+    if (noTimer && existing && isTimed(existing)) await assertNoTimer(db, existing);
     if (system) {
       if (existing && isTracked(existing)) await dropFocus(db, existing);
       // Stored, and so synced, once a task has it.
@@ -259,7 +267,9 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       ? { tracked: false, done: true }
       : oldUntracked
         ? { tracked: false, ...doneFields(donePct(existing)) }
-        : {};
+        : noTimer
+          ? { noTimer }
+          : {};
     const ownName = checkTaskName(name, labelId);
     const details = { ...(ownName && { name: ownName }), ...(goalId && !system && { goalId }) };
     const [task] = await putTracked<DayTask>(db, 'dayTask', [{ ...slot, ...details, id: id ?? newId(), ...untracked }]);
@@ -282,11 +292,15 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
    * if there's more: time from the timer, or with a note, isn't dropped without asking.
    */
   async function dropFocus(db: TimeTrackerDB, task: DayTask) {
-    if ((await db.activeTimer.get(SINGLETON_KEY))?.dayTaskId === task.id) throw new ValidationError('Stop the timer first');
+    await assertNoTimer(db, task);
     await setFocusSec(db, task, 0);
     if ((await db.focusSessions.where('dayTaskId').equals(task.id).count()) > 0) {
       throw new ValidationError('This has focus time recorded. Remove it in the time log first');
     }
+  }
+
+  async function assertNoTimer(db: TimeTrackerDB, task: DayTask) {
+    if ((await db.activeTimer.get(SINGLETON_KEY))?.dayTaskId === task.id) throw new ValidationError('Stop the timer first');
   }
 
   /** A running timer on a deleted task would ring for nothing, so remove it too. */

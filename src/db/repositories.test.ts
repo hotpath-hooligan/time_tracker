@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startFocus } from '../domain/timer';
 import { SLEEP } from '../domain/systemLabels';
-import { DEFAULT_TIMER_SETTINGS, donePct, isTracked, MAX_DESCRIPTION_LENGTH, type DayTask } from '../domain/types';
+import { DEFAULT_TIMER_SETTINGS, donePct, isTimed, isTracked, MAX_DESCRIPTION_LENGTH, type DayTask } from '../domain/types';
 import { createRepositories, ValidationError } from './repositories';
 import { TimeTrackerDB } from './schema';
 
@@ -338,6 +338,52 @@ describe('filling in unknown time (FR-13.4)', () => {
   });
 });
 
+describe('Track time (FR-2.7)', () => {
+  const newTask = async (noTimer: boolean, slot = hour) => {
+    const { id } = await repos.labels.create('study', '#000000');
+    return repos.days.saveTask({ date: PAST, labelId: id, noTimer, ...slot });
+  };
+
+  it('is on unless turned off, on both parts of a task that runs past midnight', async () => {
+    const on = await newTask(false);
+    expect(isTimed(on)).toBe(true);
+    expect(on).not.toHaveProperty('noTimer');
+    const off = await repos.days.saveTask({ ...on, noTimer: true, startMin: 1380, endMin: 60 });
+    const [next] = await repos.days.listTasks('2020-01-02');
+    for (const part of [off, next]) expect([isTimed(part), isTracked(part)]).toEqual([false, true]);
+  });
+
+  it('off, what was done is still focus, so it counts towards goals', async () => {
+    const task = await newTask(true);
+    await repos.days.saveTask({ ...task, goalId: 'g' });
+    expect(await repos.days.setDonePct(task.id, 40)).toBe(40);
+    expect(await doneSec(task)).toBe(1440);
+    expect(await repos.goals.listDayTasks('g', PAST, PAST)).toHaveLength(1);
+  });
+
+  it('keeps what was done when it is turned off or on, and timer time is the least it can be', async () => {
+    const task = await newTask(false);
+    await repos.focus.add({ dayTaskId: task.id, date: PAST, labelId: task.labelId, startedAt: 0, endedAt: 1, focusSec: 1800 });
+    await repos.days.saveTask({ ...task, noTimer: true });
+    expect(await repos.days.setDonePct(task.id, 20)).toBe(50);
+    expect(await repos.days.setDonePct(task.id, 75)).toBe(75);
+    await repos.days.saveTask({ ...task, noTimer: false });
+    expect(await doneSec(task)).toBe(2700);
+  });
+
+  it("can't be turned off while the timer is on the task", async () => {
+    const task = await newTask(false);
+    await repos.activeTimer.commit(startFocus(task.id, DEFAULT_TIMER_SETTINGS, 0), []);
+    await expect(repos.days.saveTask({ ...task, noTimer: true })).rejects.toThrow('Stop the timer first');
+    expect(isTimed((await repos.days.getTask(task.id))!)).toBe(true);
+  });
+
+  it("isn't kept with an everyday label", async () => {
+    const task = await repos.days.saveTask({ date: PAST, labelId: SLEEP.id, noTimer: true, ...hour });
+    expect(task).not.toHaveProperty('noTimer');
+  });
+});
+
 describe('tasks from when each had its own tracking setting (FR-2.7)', () => {
   const old = (over: Partial<DayTask> = {}): DayTask => ({ id: 'old', date: PAST, labelId: 'lbl:lunch', ...hour, tracked: false, updatedAt: 1, ...over });
 
@@ -345,7 +391,7 @@ describe('tasks from when each had its own tracking setting (FR-2.7)', () => {
     await db.dayTasks.put(old());
     await repos.days.setDonePct('old', 60);
     const { id, date, labelId } = old();
-    const edited = await repos.days.saveTask({ id, date, labelId, startMin: 780, endMin: 850 });
+    const edited = await repos.days.saveTask({ id, date, labelId, noTimer: true, startMin: 780, endMin: 850 });
     expect(edited).toMatchObject({ tracked: false, done: true, donePct: 60, endMin: 850 });
     expect(await repos.focus.listForTask('old')).toEqual([]);
 
@@ -353,6 +399,13 @@ describe('tasks from when each had its own tracking setting (FR-2.7)', () => {
     expect(donePct((await repos.days.getTask('old'))!)).toBe(100);
     await repos.days.setDonePct('old', 0);
     expect(await repos.days.getTask('old')).not.toHaveProperty('done');
+  });
+
+  it('are like any other once Track time is turned on: what was done of them stays done', async () => {
+    await db.dayTasks.put(old({ done: true, donePct: 50 }));
+    const task = await repos.days.saveTask({ id: 'old', date: PAST, labelId: 'lbl:lunch', noTimer: false, ...hour });
+    expect(isTimed(task)).toBe(true);
+    expect(await doneSec(task)).toBe(1800);
   });
 
   it('follow a new label: what was done of them stays done', async () => {

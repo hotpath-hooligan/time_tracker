@@ -3,14 +3,13 @@ import { formatDuration, MINUTES_PER_DAY } from '../../domain/time';
 import type { Gap } from '../../domain/timeline';
 import { isSystemLabel } from '../../domain/systemLabels';
 import { taskName } from '../../domain/taskNames';
-import { splitRows, timeSpent, wasDone, type SplitRow } from '../../domain/timeSpent';
-import { donePct, isTracked, type DayTask, type ISODate } from '../../domain/types';
+import { pctDone, splitRows, timeSpent, wasDone, type SplitRow } from '../../domain/timeSpent';
+import { isTimed, type DayTask, type ISODate } from '../../domain/types';
 import type { Labels } from '../../ui/common';
 import { CheckIcon, ChevronRightIcon, PlayIcon } from '../../ui/icons';
 import { Progress } from '../../ui/Progress';
 import { SplitBar } from '../../ui/SplitBar';
 import { GapRow, TaskRow, Timeline } from '../../ui/TaskRow';
-import { DoneSlider } from './DoneSlider';
 
 interface Props {
   date: ISODate;
@@ -113,35 +112,23 @@ export function DayView({
           // FR-2.6: everyday time is only there: nothing to start, tick or complete.
           if (isSystemLabel(t.labelId)) return <TaskRow key={t.id} {...row} dimmed meta={length} />;
 
-          const tracked = isTracked(t);
+          const canTime = isTimed(t);
           const doneMin = (totals[t.id] ?? 0) / 60;
-          const pct = tracked ? Math.round((doneMin / lengthMin) * 100) : donePct(t);
+          const pct = pctDone(t, totals);
           const timed = timedTaskId === t.id;
           const name = taskName(t, label) ?? 'This';
-          const canStart = tracked && now && onStart && !timed && pct < 100;
-          // FR-2.8: while the timer is on it, the timer says how much is done.
-          if (!onSetDone || timed) {
-            return (
-              <TaskRow
-                key={t.id}
-                {...row}
-                // FR-7.2: past 100% the text says how far.
-                meta={doneMin > 0 ? `${formatDuration(doneMin)} of ${length}${pct > 100 ? ` (${pct}%)` : ''}` : length}
-                onClick={onTaskClick && tracked ? () => onTaskClick(t) : undefined}
-              >
-                {doneMin > 0 && <Progress pct={pct} />}
-              </TaskRow>
-            );
-          }
+          const canStart = canTime && now && onStart && !timed && pct < 100;
+          // FR-7.2: time for a task with the timer, past 100% with how far; a percentage for one without (FR-2.8).
+          const timeDone = canTime && doneMin > 0;
           return (
             <TaskRow
               key={t.id}
               {...row}
-              meta={length}
-              onClick={onTaskClick && tracked ? () => onTaskClick(t) : undefined}
-              control={<DoneSlider name={`${name} done`} pct={pct} onSave={(next) => onSetDone(t, next)} />}
+              meta={timeDone ? `${formatDuration(doneMin)} of ${length}${pct > 100 ? ` (${pct}%)` : ''}` : length}
+              onClick={onTaskClick && (() => onTaskClick(t))}
               action={
-                canStart ? (
+                // FR-2.8: while the timer is on it, the timer says how much is done.
+                !onSetDone || timed ? undefined : canStart ? (
                   <button type="button" className="block-play" aria-label={`Start focus on ${name}`} onClick={() => onStart(t)}>
                     <PlayIcon />
                   </button>
@@ -158,7 +145,10 @@ export function DayView({
                   </button>
                 )
               }
-            />
+            >
+              {pct > 0 && <Progress pct={pct} />}
+              {pct > 0 && !canTime && <span className="done-pct">{pct}%</span>}
+            </TaskRow>
           );
         }}
       />

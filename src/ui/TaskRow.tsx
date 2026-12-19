@@ -24,8 +24,6 @@ interface Props {
   meta: ReactNode;
   /** After the meta text on its line, e.g. a progress bar. */
   children?: ReactNode;
-  /** A control of its own on the meta line, e.g. a slider. The line is then no part of the row's button. */
-  control?: ReactNode;
   /** A button of its own at the end of the row, e.g. to start focus. */
   action?: ReactNode;
 }
@@ -42,15 +40,9 @@ export function TaskRow({
   dimmed,
   meta,
   children,
-  control,
   action,
 }: Props) {
   const longPress = useLongPress(onLongPress);
-  const times = (
-    <span className="sr-only">
-      {formatHHmm(startMin)}–{formatHHmm(endMin)},{' '}
-    </span>
-  );
   const content = (
     <>
       <span className="block-head">
@@ -58,15 +50,13 @@ export function TaskRow({
         {name !== undefined && label && <span className="block-tag">{label.name}</span>}
         {highlight && <span className="badge">Now</span>}
       </span>
-      {control ? (
-        times
-      ) : (
-        <span className="block-sub">
-          {times}
-          <span>{meta}</span>
-          {children}
+      <span className="block-sub">
+        <span className="sr-only">
+          {formatHHmm(startMin)}–{formatHHmm(endMin)},{' '}
         </span>
-      )}
+        <span>{meta}</span>
+        {children}
+      </span>
     </>
   );
   const button =
@@ -88,17 +78,7 @@ export function TaskRow({
         <span>{formatHHmm(endMin)}</span>
       </span>
       <div className="block-card">
-        {control ? (
-          <div className="block-main">
-            {button}
-            <div className="block-sub">
-              <span>{meta}</span>
-              {control}
-            </div>
-          </div>
-        ) : (
-          button
-        )}
+        {button}
         {action}
       </div>
     </li>

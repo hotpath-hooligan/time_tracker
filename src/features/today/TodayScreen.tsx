@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { toISODate } from '../../domain/time';
 import type { Gap } from '../../domain/timeline';
-import type { DayTask, ISODate } from '../../domain/types';
+import { isTimed, type DayTask, type ISODate } from '../../domain/types';
 import { getTimerAlerts } from '../../platform';
 import { useLabels } from '../../ui/common';
 import type { TaskFormValue } from '../../ui/TaskForm';
@@ -16,6 +16,7 @@ import { useToday } from '../../ui/useToday';
 import { DayCalendar } from './DayCalendar';
 import { DayPage, type PageRole } from './DayPage';
 import { DayTaskEditor } from './DayTaskEditor';
+import { DoneSheet } from './DoneSheet';
 import { PAGE_GAP_PX, useDayPager } from './useDayPager';
 
 const dayAfter = (date: ISODate, days: number) => toISODate(addDays(parseISO(date), days));
@@ -28,6 +29,7 @@ export function TodayScreen() {
   const isToday = date === today;
   const labels = useLabels();
   const [logFor, setLogFor] = useState<DayTask | null>(null);
+  const [doneFor, setDoneFor] = useState<DayTask | null>(null);
   // {} adds a task; { task } edits one; { prefill } fills in unknown time (FR-13.2).
   const [editing, setEditing] = useState<{ task?: DayTask; prefill?: TaskFormValue } | null>(null);
   // A jump to a day further away (the date picker, Today) fades that day in from its side.
@@ -52,6 +54,14 @@ export function TodayScreen() {
     navigate(`/timer?task=${task.id}`, { state: { start: true } });
   };
 
+  // FR-5.3: today's tasks open the timer. FR-7.3: past days open the time log to fix missed time.
+  // FR-2.8: with Track time off, either opens how much was done.
+  const openTask = (task: DayTask) => {
+    if (!isTimed(task)) setDoneFor(task);
+    else if (task.date === today) navigate(`/timer?task=${task.id}`);
+    else setLogFor(task);
+  };
+
   // FR-13.2: unknown time is filled in with its times, and counts as done (FR-13.4).
   const fillGap = (gap: Gap) =>
     setEditing({ prefill: { labelId: '', startMin: gap.startMin, endMin: gap.endMin } });
@@ -59,7 +69,7 @@ export function TodayScreen() {
   const show = (next: ISODate) => setParams(next === today ? {} : { date: next });
   const pager = useDayPager({
     date,
-    disabled: !!(shown || logFor || picking),
+    disabled: !!(shown || logFor || doneFor || picking),
     onSlid: (dir) => {
       setJump(null);
       show(dayAfter(date, dir));
@@ -135,12 +145,11 @@ export function TodayScreen() {
                 labels={labels}
                 enter={role === 'cur' && jump?.date === day ? jump.from : undefined}
                 timedTaskId={timedTaskId}
-                // FR-5.3: today's tasks open the timer. FR-7.3: past days open the time log to fix missed time.
-                onTaskClick={day === today ? (t) => navigate(`/timer?task=${t.id}`) : day < today ? setLogFor : undefined}
+                onTaskClick={day <= today ? openTask : undefined}
                 // FR-4.1: hold any task to edit it.
                 onTaskLongPress={(task) => setEditing({ task })}
                 onStart={day === today ? startNow : undefined}
-                // FR-2.8: how much was done can be set by hand, as well as timed.
+                // FR-2.8: the tick: all of it was done.
                 onSetDone={day <= today ? (t, pct) => void repos.days.setDonePct(t.id, pct) : undefined}
                 onAddTask={() => setEditing({})}
                 onGapClick={fillGap}
@@ -153,6 +162,8 @@ export function TodayScreen() {
       {logFor && (
         <TimeLog task={logFor} label={labels?.byId.get(logFor.labelId)} today={today} onClose={() => setLogFor(null)} />
       )}
+
+      {doneFor && <DoneSheet task={doneFor} label={labels?.byId.get(doneFor.labelId)} onClose={() => setDoneFor(null)} />}
 
       {shown && (
         <DayTaskEditor

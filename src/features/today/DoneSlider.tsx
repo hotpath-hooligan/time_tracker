@@ -6,7 +6,8 @@ interface Props {
   name: string;
   /** From 0; past 100 when more was done than planned. */
   pct: number;
-  onSave: (pct: number) => void;
+  /** Returns what it then is, which is more than asked if the timer recorded more. */
+  onSave: (pct: number) => Promise<number | undefined>;
 }
 
 /** FR-2.8: how much of a task was done. Moves freely, and saves on letting go. */
@@ -18,7 +19,10 @@ export function DoneSlider({ name, pct, onSave }: Props) {
     setSeen(pct);
     setValue(pct);
   }
-  const autosave = useAutosave(async (next: number) => onSave(next));
+  const autosave = useAutosave(async (next: number) => {
+    const saved = await onSave(next);
+    if (saved !== undefined) setValue(saved);
+  });
 
   return (
     <>

@@ -6,7 +6,7 @@ import { repos } from '../../db/repositories';
 import { taskName } from '../../domain/taskNames';
 import { slotEndAt, slotLeftSec } from '../../domain/timer';
 import { formatDuration, formatHHmm } from '../../domain/time';
-import { isTracked, type DayTask } from '../../domain/types';
+import { isTimed, type DayTask } from '../../domain/types';
 import { getTimerAlerts, isNative } from '../../platform';
 import { webNoticeSeenPref } from '../../platform/devicePrefs';
 import { errorMessage, useLabels } from '../../ui/common';
@@ -76,8 +76,8 @@ export function TimerScreen() {
 
   if (!view || !labels || !allTasks || !totals || activeTask === undefined || !settings) return null;
 
-  // FR-2.6: everyday time (sleep, eat) isn't timed.
-  const tasks = allTasks.filter((x) => isTracked(x));
+  // Not everyday time (FR-2.6), nor with Track time off (FR-2.7).
+  const tasks = allTasks.filter((x) => isTimed(x));
 
   const t = view.timer;
   // FR-5.4: selected task = ?task param, else the active timer's task, else the task scheduled now.

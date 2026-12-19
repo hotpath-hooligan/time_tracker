@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { repos } from '../../db/repositories';
 import { formatDuration } from '../../domain/time';
-import type { DayTask, ISODate } from '../../domain/types';
+import { isTimeOff, type DayTask, type ISODate } from '../../domain/types';
 import { Modal } from '../../ui/Modal';
 import { TaskForm, type TaskFormValue } from '../../ui/TaskForm';
 
@@ -59,7 +59,7 @@ export function DayTaskEditor({ date, task, prefill, title = 'Add', onClose }: P
     <TaskForm
       title={task ? 'Edit' : title}
       date={date}
-      initial={task ?? prefill}
+      initial={task ? { ...task, noTimer: isTimeOff(task) } : prefill}
       allowOvernight
       onSave={(v) => repos.days.saveTask({ ...v, date, id: task?.id }, { filled: !task && prefill !== undefined })}
       onDelete={task ? () => requestDelete(task) : undefined}

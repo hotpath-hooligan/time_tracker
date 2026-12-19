@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SLEEP } from './systemLabels';
 import { matchingTasks, pastTasks, sameNamedTask, taskName } from './taskNames';
 
 const labelOf = (id: string) => ({ fr: { name: 'French' }, read: { name: 'Reading' } })[id];
@@ -31,6 +32,15 @@ describe('earlier names (FR-4.5)', () => {
       { name: 'French film', labelId: 'fr', goalId: undefined },
       { name: 'French', labelId: 'fr', goalId: 'b1' },
     ]);
+  });
+  it('have its Track time, which an everyday label never turns off', () => {
+    const tasks = [
+      { name: 'Walk', labelId: 'fr', noTimer: true },
+      { name: 'Walk', labelId: 'fr' },
+      { name: 'Lunch', labelId: 'read', tracked: false },
+      { name: 'Nap', labelId: SLEEP.id, tracked: false },
+    ];
+    expect(pastTasks(tasks, labelOf).map((p) => p.noTimer ?? false)).toEqual([true, true, false]);
   });
   it('match anywhere in the name, those that start with the text first', () => {
     expect(names('R')).toEqual(['Reading', 'Chapter 3', 'French film', 'French']);

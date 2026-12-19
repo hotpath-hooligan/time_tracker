@@ -26,6 +26,14 @@ export interface Label extends Synced {
 export const isTracked = (task: Pick<DayTask, 'labelId' | 'tracked'>): boolean =>
   !isSystemLabel(task.labelId) && task.tracked !== false;
 
+/** FR-2.7: Track time is off: it has no timer, and how much was done is set by hand. Never with a system label. */
+export const isTimeOff = (task: Pick<DayTask, 'labelId' | 'tracked' | 'noTimer'>): boolean =>
+  !isSystemLabel(task.labelId) && (task.noTimer === true || task.tracked === false);
+
+/** FR-2.7: Track time is on, so it can have the timer. */
+export const isTimed = (task: Pick<DayTask, 'labelId' | 'tracked' | 'noTimer'>): boolean =>
+  isTracked(task) && !task.noTimer;
+
 export interface DayTask extends Synced {
   id: string; // UUID. Tasks copied from a routine before routines were removed: date + ":" + routine task id
   date: ISODate;
@@ -36,6 +44,11 @@ export interface DayTask extends Synced {
   goalId?: string;
   startMin: number;
   endMin: number;
+  /**
+   * FR-2.7: Track time was turned off. What was done of it is still focus, set by hand, so it counts
+   * like any other. Read it with isTimed. Absent while on, and with a system label.
+   */
+  noTimer?: boolean;
   /**
    * Read it with isTracked. Set to false with a system label, for app versions that go by this alone,
    * and on tasks of other labels from when each task had its own setting (FR-2.7).

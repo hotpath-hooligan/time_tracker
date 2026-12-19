@@ -15,6 +15,8 @@ export interface TaskFormValue {
   name?: string;
   labelId: string;
   goalId?: string;
+  /** FR-2.7: Track time is off. */
+  noTimer?: boolean;
   startMin: number;
   endMin: number;
 }
@@ -46,7 +48,8 @@ export function TaskForm({ title, date, initial, onSave, onDelete, onClose, allo
   const [end, setEnd] = useState(initial ? formatHHmm(Math.min(initial.endMin, 1439)) : '10:00');
   const [labelId, setLabelId] = useState(initial?.labelId ?? '');
   const [goalId, setGoalId] = useState(initial?.goalId ?? '');
-  /** The label or goal was chosen, so typing a name used before leaves them alone. */
+  const [trackTime, setTrackTime] = useState(!initial?.noTimer);
+  /** The label, goal or Track time was chosen, so typing a name used before leaves them alone. */
   const [chosen, setChosen] = useState(!!initial?.labelId);
   const [newLabelName, setNewLabelName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -67,13 +70,14 @@ export function TaskForm({ title, date, initial, onSave, onDelete, onClose, allo
     .map((g) => ({ id: g.id, name: goalName(g, labels.byId.get(g.labelId)) }))
     .sort((a, b) => a.name.localeCompare(b.name));
   const goal = goals.find((g) => g.id === goalId);
-  // Time with an everyday label counts towards no goal (FR-2.6).
-  const takesGoal = !isSystemLabel(labelId);
+  // Everyday time counts towards no goal, and is never timed (FR-2.6).
+  const everyday = isSystemLabel(labelId);
 
-  /** FR-4.5: the same label and goal as last time. */
+  /** FR-4.5: the same label, goal and Track time as last time. */
   function fillFrom(task: PastTask) {
     setLabelId(task.labelId);
     setGoalId(task.goalId ?? '');
+    setTrackTime(!task.noTimer);
   }
 
   function typeName(text: string) {
@@ -94,7 +98,14 @@ export function TaskForm({ title, date, initial, onSave, onDelete, onClose, allo
       }
       if (!id) throw new Error('No label selected');
       const endMin = endsAtMidnight ? 1440 : parseHHmm(end);
-      await onSave({ name, labelId: id, goalId: takesGoal ? goal?.id : undefined, startMin: parseHHmm(start), endMin });
+      await onSave({
+        name,
+        labelId: id,
+        goalId: everyday ? undefined : goal?.id,
+        noTimer: !everyday && !trackTime,
+        startMin: parseHHmm(start),
+        endMin,
+      });
       onClose();
     } catch (err) {
       setError(errorMessage(err));
@@ -184,7 +195,7 @@ export function TaskForm({ title, date, initial, onSave, onDelete, onClose, allo
           </label>
         )}
 
-        {takesGoal && goals.length > 0 && (
+        {!everyday && goals.length > 0 && (
           <label>
             Goal
             <select
@@ -201,6 +212,20 @@ export function TaskForm({ title, date, initial, onSave, onDelete, onClose, allo
                 </option>
               ))}
             </select>
+          </label>
+        )}
+
+        {!everyday && (
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={trackTime}
+              onChange={(e) => {
+                setTrackTime(e.target.checked);
+                setChosen(true);
+              }}
+            />
+            Track time
           </label>
         )}
 
