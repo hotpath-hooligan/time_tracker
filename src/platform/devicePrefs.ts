@@ -32,6 +32,17 @@ export const soundPref = devicePref(
   (on) => (on ? 'on' : 'off'),
 );
 
+/** FR-15.1: the accent colors to choose from. Their values are in styles/tokens.css. */
+export const ACCENTS = ['indigo', 'blue', 'teal', 'green', 'orange', 'pink', 'graphite'] as const;
+export type Accent = (typeof ACCENTS)[number];
+
+export const accentPref = devicePref<Accent>(
+  'accent-color',
+  'indigo',
+  (raw) => ACCENTS.find((a) => a === raw) ?? 'indigo',
+  (accent) => accent,
+);
+
 /** FR-14.2: what the phone tracks. Everything is off until the user turns it on. */
 export interface PhoneTracking {
   /** FR-13.5: suggest the night's sleep. */

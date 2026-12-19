@@ -8,7 +8,6 @@
   --muted: #64748b;
   --border: #e3e6ee;
 
-  --accent: #5b5bd6;
   --accent-fg: #ffffff;
   --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
   --success: #15803d;
@@ -45,7 +44,6 @@
     --muted: #8e97a9;
     --border: #262c38;
 
-    --accent: #8282f5;
     --accent-fg: #0b0d12;
     --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
     --success: #4ade80;
@@ -56,6 +54,69 @@
 
     --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset;
     --shadow-lg: 0 10px 40px rgb(0 0 0 / 0.6);
+  }
+}
+
+/* ==== Accent color (FR-15.1) ====
+   Set on <html> for the whole app, and on each choice in Settings to show its own color. Every
+   one is readable as text on the page and behind --accent-fg. */
+:root,
+[data-accent='indigo'] {
+  --accent: #5b5bd6;
+}
+
+[data-accent='blue'] {
+  --accent: #1d58d8;
+}
+
+[data-accent='teal'] {
+  --accent: #0f766e;
+}
+
+[data-accent='green'] {
+  --accent: #15753a;
+}
+
+[data-accent='orange'] {
+  --accent: #b93c0b;
+}
+
+[data-accent='pink'] {
+  --accent: #be185d;
+}
+
+[data-accent='graphite'] {
+  --accent: #475569;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root,
+  [data-accent='indigo'] {
+    --accent: #8282f5;
+  }
+
+  [data-accent='blue'] {
+    --accent: #60a5fa;
+  }
+
+  [data-accent='teal'] {
+    --accent: #2dd4bf;
+  }
+
+  [data-accent='green'] {
+    --accent: #4ade80;
+  }
+
+  [data-accent='orange'] {
+    --accent: #fb923c;
+  }
+
+  [data-accent='pink'] {
+    --accent: #f472b6;
+  }
+
+  [data-accent='graphite'] {
+    --accent: #a3adbd;
   }
 }
 

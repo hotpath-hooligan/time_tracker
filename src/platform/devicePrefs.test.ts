@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { phoneTrackingPref, soundPref, trackedApps, webNoticeSeenPref } from './devicePrefs';
+import { accentPref, phoneTrackingPref, soundPref, trackedApps, webNoticeSeenPref } from './devicePrefs';
 
 describe('device preferences', () => {
   let store: Map<string, string>;
@@ -19,6 +19,14 @@ describe('device preferences', () => {
     expect(store.get('timer-sound')).toBe('off');
     soundPref.set(true);
     expect(soundPref.get()).toBe(true);
+  });
+
+  it('accent is indigo by default, remembers the choice, and ignores an unknown color (FR-15.1)', () => {
+    expect(accentPref.get()).toBe('indigo');
+    accentPref.set('teal');
+    expect(accentPref.get()).toBe('teal');
+    store.set('accent-color', 'mauve');
+    expect(accentPref.get()).toBe('indigo');
   });
 
   it('falls back to the default when storage is unavailable', () => {

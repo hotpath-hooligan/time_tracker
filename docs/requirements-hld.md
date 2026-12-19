@@ -214,6 +214,10 @@ When apps were on screen, such as Reddit or YouTube, to explain unknown time. Ap
 - FR-14.3 **Unknown time screen.** Unknown time that was mostly one tracked app shows as that app: its uses joined across gaps under 5 minutes, rounded to 5 minutes, at least 15 minutes long, the longer kept where two overlap. The rest stays unknown. **Add** saves it at once as an untracked task with the app's name as its label (created the first time); tapping the card opens it in the task form first.
 - FR-14.4 (Removed: Unknown on Stats → Day opening to the day's app stretches. The day split moved to Today, and the Unknown time screen already shows them, FR-14.3.) Nothing about apps is kept by the app: it's read from Android, which keeps about a week, so older days have none.
 
+### FR-15 Appearance
+
+- FR-15.1 **Accent color** in Settings: indigo (the default), blue, teal, green, orange, pink or graphite, picked from a row of dots and applied at once. Each has a light and a dark shade, following the device's theme. It colors buttons, the active tab, switches and anything without a label; labels keep their own colors. The choice is per device, not synced.
+
 ## 4. Non-functional requirements
 
 - NFR-1 **Offline:** after the first sign-in, every feature except sign-in, clearing all data and account deletion works with no network. Changes sync when the network returns.
@@ -522,7 +526,7 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 | **Label** | One label: its goal card, and for a week, month or year its time, its map, and its focus (FR-9.10). |
 | **Sign in** | Shown until the user signs in. App name and a **Sign in with Google** button. |
 | **Checklist** | Named todo lists with done counts; one list's items to add, tick, open and delete, and **Complete checklist** (FR-12.7); one item's text and description (FR-12). Renaming and deleting a list, and deleting an item, are in a ⋯ menu. |
-| **Settings** | Opened from the gear on the Today screen. Timer durations (− and + buttons, saved as they change), the end-of-phase sound (a switch), on Android what the phone tracks (FR-14.2), account (email, sign out, delete account), **Clear data** (FR-10.9), sync status and **Sync now**. |
+| **Settings** | Opened from the gear on the Today screen. Timer durations (− and + buttons, saved as they change), the end-of-phase sound (a switch), the accent color (FR-15.1), on Android what the phone tracks (FR-14.2), account (email, sign out, delete account), **Clear data** (FR-10.9), sync status and **Sync now**. |
 
 ### 6.9 Project structure
 

@@ -148,6 +148,49 @@ input[type='checkbox'].switch:checked::before {
   transform: translateX(18px);
 }
 
+/* FR-15.1: a row of color dots, one picked. Each is a radio button in its own accent color. */
+.accent-choice {
+  display: flex;
+  margin: -6px;
+}
+
+.accent-choice input {
+  flex: 0 1 44px;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.accent-choice input::before {
+  content: '';
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.accent-choice input:checked::before {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--accent);
+}
+
+.accent-choice input:focus {
+  box-shadow: none;
+}
+
+.accent-choice input:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: -2px;
+}
+
 .modal {
   width: min(92vw, 440px);
   max-height: 88vh;

@@ -4,9 +4,10 @@ import { AuthError, clearData, deleteAccount, signOut, unsyncedChanges, useAuth 
 import type { StoredSession } from '../../auth/session';
 import { repos } from '../../db/repositories';
 import { getTimerAlerts, isNative } from '../../platform';
-import { soundPref } from '../../platform/devicePrefs';
+import { ACCENTS, accentPref, soundPref, type Accent } from '../../platform/devicePrefs';
 import { DEFAULT_TIMER_SETTINGS, TIMER_SETTING_LIMITS, type TimerSettings } from '../../domain/types';
 import { syncNow } from '../../sync/service';
+import { applyAccent } from '../../ui/accent';
 import { BackLink } from '../../ui/BackLink';
 import { errorMessage } from '../../ui/common';
 import { Modal } from '../../ui/Modal';
@@ -33,6 +34,8 @@ export function SettingsScreen() {
       {saved && <TimerSettingsForm saved={saved} />}
       <h2>Sound</h2>
       <SoundSection />
+      <h2 id="accent-heading">Accent color</h2>
+      <AccentSection />
       <PhoneSettings />
       {auth.status === 'signedIn' && (
         <>
@@ -93,6 +96,34 @@ function SoundSection() {
         <button type="button" onClick={() => void test()}>
           Test sound
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** FR-15.1: the app's accent color, on this device. */
+function AccentSection() {
+  const [accent, setAccent] = useState(accentPref.get);
+  const choose = (next: Accent) => {
+    accentPref.set(next);
+    applyAccent(next);
+    setAccent(next);
+  };
+  return (
+    <div className="form">
+      <div className="accent-choice" role="radiogroup" aria-labelledby="accent-heading">
+        {ACCENTS.map((a) => (
+          <input
+            key={a}
+            type="radio"
+            name="accent"
+            data-accent={a}
+            aria-label={a}
+            title={a[0].toUpperCase() + a.slice(1)}
+            checked={a === accent}
+            onChange={() => choose(a)}
+          />
+        ))}
       </div>
     </div>
   );
