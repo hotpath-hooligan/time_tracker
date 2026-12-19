@@ -1,11 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { repos } from '../../db/repositories';
-import { formatDuration } from '../../domain/time';
 import type { Goal, ISODate, Label } from '../../domain/types';
 import { useLabels } from '../../ui/common';
-import { formatDateRange, goalTiming, paceText, useGoalStats, type GoalTiming } from '../../ui/useGoalStats';
+import { Progress } from '../../ui/Progress';
+import { formatDateRange, goalProgress, goalTiming, paceText, useGoalStats, type GoalTiming } from '../../ui/useGoalStats';
 import { useToday } from '../../ui/useToday';
 import { GoalForm } from './GoalForm';
 
@@ -13,13 +13,21 @@ const SECTIONS: { timing: GoalTiming; title: string }[] = [
   { timing: 'active', title: 'Active' },
   { timing: 'upcoming', title: 'Upcoming' },
   { timing: 'ended', title: 'Ended' },
+  { timing: 'completed', title: 'Completed' },
 ];
+
+/** Those still to do by what ends first; those over with by the most recent. */
+function byDate(a: Goal, b: Goal, timing: GoalTiming): number {
+  if (timing === 'completed') return (b.completedOn ?? '').localeCompare(a.completedOn ?? '') || b.updatedAt - a.updatedAt;
+  return timing === 'ended' ? b.endDate.localeCompare(a.endDate) : a.endDate.localeCompare(b.endDate);
+}
 
 export function GoalsScreen() {
   const goals = useLiveQuery(() => repos.goals.list(), []);
   const labels = useLabels();
   const counts = useLiveQuery(() => repos.todos.counts(), []);
   const today = useToday();
+  const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
 
   if (!goals || !labels || !counts) return null;
@@ -34,13 +42,11 @@ export function GoalsScreen() {
       </header>
 
       {goals.length === 0 && (
-        <p className="placeholder">No goals yet. Set a target, for example 10 hours of learn_french this month.</p>
+        <p className="placeholder">No goals yet. Add one, and list what to get done.</p>
       )}
 
       {SECTIONS.map(({ timing, title }) => {
-        const inSection = goals
-          .filter((g) => goalTiming(g, today) === timing)
-          .sort((a, b) => (timing === 'ended' ? b.endDate.localeCompare(a.endDate) : a.endDate.localeCompare(b.endDate)));
+        const inSection = goals.filter((g) => goalTiming(g, today) === timing).sort((a, b) => byDate(a, b, timing));
         if (inSection.length === 0) return null;
         return (
           <div key={timing}>
@@ -54,7 +60,10 @@ export function GoalsScreen() {
         );
       })}
 
-      {creating && <GoalForm onClose={() => setCreating(false)} />}
+      {creating && (
+        // The goal has no hours until it has a checklist, so its page opens next.
+        <GoalForm onClose={() => setCreating(false)} onCreated={(goal) => navigate(`/goals/${goal.id}`)} />
+      )}
     </section>
   );
 }
@@ -69,7 +78,7 @@ interface RowProps {
 
 function GoalRow({ goal, label, today, items }: RowProps) {
   const stats = useGoalStats(goal, today);
-  const pct = stats ? Math.round((stats.doneMin / goal.targetMin) * 100) : 0;
+  const progress = stats && goalProgress(stats);
   const pace = stats ? paceText(goal, stats, today) : null;
 
   return (
@@ -80,17 +89,17 @@ function GoalRow({ goal, label, today, items }: RowProps) {
           <span className="task-label">{label?.name ?? 'Unknown label'}</span>
           <span className="task-time">
             {formatDateRange(goal)}
-            {items && ` · ${items.done} of ${items.total} done`}
+            {goal.checklistCompletedOn !== undefined
+              ? ' · checklist done'
+              : items && ` · ${items.done} of ${items.total} done`}
           </span>
-          {stats && (
+          {progress && (
             <>
               <span className="progress-text">
-                {formatDuration(stats.doneMin)} of {formatDuration(goal.targetMin)} ({pct}%)
+                {progress.text}
                 {pace && <span className={`pace ${pace.tone}`}> · {pace.text}</span>}
               </span>
-              <span className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(pct, 100)}>
-                <span style={{ width: `${Math.min(pct, 100)}%`, background: label?.color }} />
-              </span>
+              <Progress pct={progress.pct} />
             </>
           )}
         </span>

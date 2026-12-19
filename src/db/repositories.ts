@@ -2,10 +2,20 @@ import { format, parseISO } from 'date-fns';
 import { labelIdFor, MAX_LABEL_LENGTH } from '../domain/ids';
 import type { NewFocusSession } from '../domain/timer';
 import { shiftDate } from '../domain/focusHistory';
-import { findOverlap, formatHHmm, isValidRange, MINUTES_PER_DAY, splitAtMidnight, type TimeRange } from '../domain/time';
+import {
+  findOverlap,
+  formatHHmm,
+  isValidRange,
+  MINUTES_PER_DAY,
+  splitAtMidnight,
+  toISODate,
+  type TimeRange,
+} from '../domain/time';
 import {
   DEFAULT_TIMER_SETTINGS,
+  donePct,
   isTracked,
+  MAX_ITEM_HOURS,
   MAX_NOTE_LENGTH,
   MAX_TODO_ITEM_BYTES,
   MAX_TODO_LIST_NAME,
@@ -106,6 +116,21 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       });
     },
 
+    /**
+     * FR-2.8: how much of an untracked task was done, 0 to 100. Does nothing if it was deleted or
+     * is tracked by now.
+     */
+    async setDonePct(id: string, pct: number): Promise<void> {
+      if (!Number.isInteger(pct) || pct < 0 || pct > 100) throw new ValidationError('Must be 0 to 100%');
+      const db = getDb();
+      return db.transaction('rw', tracked(db, db.dayTasks), async () => {
+        const task = await db.dayTasks.get(id);
+        if (!task || isTracked(task) || donePct(task) === pct) return;
+        const { done: _done, donePct: _pct, ...rest } = task;
+        await putTracked<DayTask>(db, 'dayTask', [{ ...rest, ...doneFields(pct) }]);
+      });
+    },
+
     /** FR-4.2: deletes the task and its focus sessions. Caller confirms first. */
     deleteTask(id: string) {
       const db = getDb();
@@ -118,6 +143,16 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       });
     },
   };
+
+  /** FR-2.8 as stored: nothing at 0%, and no percentage at 100%. */
+  const doneFields = (pct: number): Pick<DayTask, 'done' | 'donePct'> =>
+    pct === 0 ? {} : pct === 100 ? { done: true } : { done: true, donePct: pct };
+
+  function hasEnded({ date, endMin }: Pick<DayTask, 'date' | 'endMin'>): boolean {
+    const now = new Date();
+    const today = toISODate(now);
+    return date < today || (date === today && endMin <= now.getHours() * 60 + now.getMinutes());
+  }
 
   async function putDayTask(
     db: TimeTrackerDB,
@@ -133,7 +168,10 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     }
     const existing = input.id ? await db.dayTasks.get(input.id) : undefined;
     if (existing && isTracked(existing) && !isTracked(input)) await assertCanUntrack(db, existing.id);
-    const [task] = await putTracked<DayTask>(db, 'dayTask', [{ ...input, id: input.id ?? newId() }]);
+    // FR-2.8: an edit keeps how much was done. Untracked time added once it is over (FR-13.4) is already done.
+    const pct = isTracked(input) ? 0 : existing ? donePct(existing) : hasEnded(input) ? 100 : 0;
+    const { done: _done, donePct: _pct, ...rest } = input;
+    const [task] = await putTracked<DayTask>(db, 'dayTask', [{ ...rest, id: input.id ?? newId(), ...doneFields(pct) }]);
     if (existing && existing.labelId !== task.labelId) {
       const sessions = await db.focusSessions.where('dayTaskId').equals(task.id).toArray();
       await putTracked<FocusSession>(db, 'focusSession', sessions.map((s) => ({ ...s, labelId: task.labelId })));
@@ -252,22 +290,47 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
   };
 
   // ---- Goals (FR-8) ----
+  /** FR-8.3. A completed goal doesn't count, so the label can have its next one right away (FR-8.6). */
+  async function assertNoGoalOverlap(db: TimeTrackerDB, goal: Omit<Goal, 'updatedAt'>) {
+    if (goal.completedOn !== undefined) return;
+    const clash = (await db.goals.where('labelId').equals(goal.labelId).toArray()).find(
+      (g) =>
+        g.id !== goal.id && g.completedOn === undefined && g.startDate <= goal.endDate && goal.startDate <= g.endDate,
+    );
+    if (clash) throw new ValidationError('This label already has a goal for overlapping dates');
+  }
+
   const goals = {
     list: () => getDb().goals.toArray(),
 
     get: (id: string) => getDb().goals.get(id),
 
-    async save(input: Omit<Input<Goal>, 'id'> & { id?: string }) {
-      if (!(input.targetMin > 0)) throw new ValidationError('Target must be more than 0');
-      if (input.startDate > input.endDate) throw new ValidationError('Start date must be on or before end date');
+    /** The target isn't set here: it comes from the checklist (FR-8.2). */
+    async save(input: Pick<Goal, 'labelId' | 'startDate' | 'endDate'> & { id?: string }): Promise<Goal> {
+      const { labelId, startDate, endDate } = input;
+      if (startDate > endDate) throw new ValidationError('Start date must be on or before end date');
       const db = getDb();
       return db.transaction('rw', tracked(db, db.goals), async () => {
-        const clash = (await db.goals.where('labelId').equals(input.labelId).toArray()).find(
-          (g) => g.id !== input.id && g.startDate <= input.endDate && input.startDate <= g.endDate,
-        );
-        if (clash) throw new ValidationError('This label already has a goal for overlapping dates');
-        const [goal] = await putTracked<Goal>(db, 'goal', [{ ...input, id: input.id ?? newId() }]);
+        const previous = input.id === undefined ? undefined : await db.goals.get(input.id);
+        const next = { ...previous, id: input.id ?? newId(), labelId, startDate, endDate };
+        await assertNoGoalOverlap(db, next);
+        const [goal] = await putTracked<Goal>(db, 'goal', [next]);
         return goal;
+      });
+    },
+
+    /** FR-8.6: marks the goal complete as of today, or opens it again. */
+    async setCompleted(id: string, completed: boolean): Promise<Goal> {
+      const db = getDb();
+      return db.transaction('rw', tracked(db, db.goals), async () => {
+        const goal = await db.goals.get(id);
+        if (!goal) throw new ValidationError('This goal no longer exists');
+        if ((goal.completedOn !== undefined) === completed) return goal;
+        const { completedOn: _old, ...open } = goal;
+        const next = completed ? { ...open, completedOn: toISODate(new Date()) } : open;
+        await assertNoGoalOverlap(db, next);
+        const [saved] = await putTracked<Goal>(db, 'goal', [next]);
+        return saved;
       });
     },
 
@@ -367,6 +430,14 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     return clean;
   }
 
+  function checkDuration(durationMin: number | undefined): number {
+    if (durationMin === undefined || !Number.isInteger(durationMin) || durationMin < 1) {
+      throw new ValidationError('Enter the hours');
+    }
+    if (durationMin > MAX_ITEM_HOURS * 60) throw new ValidationError(`Keep the hours to ${MAX_ITEM_HOURS}`);
+    return durationMin;
+  }
+
   /**
    * Now, or just after the latest of `taken` if that is later, so two records made in the same
    * millisecond still keep the order they were made in.
@@ -442,6 +513,29 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       });
     },
 
+    /**
+     * FR-12.7: marks a todo list, or a goal's checklist, complete as of today, or opens it again.
+     * Its items stay as they are.
+     */
+    async setCompleted(listId: string, completed: boolean): Promise<void> {
+      const db = getDb();
+      return db.transaction('rw', tracked(db, db.todoLists, db.goals), async () => {
+        const today = toISODate(new Date());
+        const list = await db.todoLists.get(listId);
+        if (list) {
+          const { completedOn, ...open } = list;
+          if ((completedOn !== undefined) === completed) return;
+          await putTracked<TodoList>(db, 'todoList', [completed ? { ...open, completedOn: today } : open]);
+          return;
+        }
+        const goal = await db.goals.get(listId);
+        if (!goal) throw new ValidationError('This list no longer exists');
+        const { checklistCompletedOn, ...open } = goal;
+        if ((checklistCompletedOn !== undefined) === completed) return;
+        await putTracked<Goal>(db, 'goal', [completed ? { ...open, checklistCompletedOn: today } : open]);
+      });
+    },
+
     /** Deletes the list and every item in it. */
     deleteList(id: string) {
       const db = getDb();
@@ -452,17 +546,25 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       });
     },
 
-    /** `description` is the editor's HTML (FR-12.6); null or '' adds the item without one. */
-    async addItem(listId: string, text: string, description: string | null = null): Promise<TodoItem> {
+    /**
+     * `description` is the editor's HTML (FR-12.6); null or '' adds the item without one.
+     * `durationMin` is required for a goal's checklist (FR-8.2), and not kept for a todo list.
+     */
+    async addItem(
+      listId: string,
+      text: string,
+      description: string | null = null,
+      durationMin?: number,
+    ): Promise<TodoItem> {
       const clean = checkText(text, 'the item', MAX_TODO_TEXT);
       const db = getDb();
       return db.transaction('rw', tracked(db, db.todoLists, db.goals, db.todoItems), async () => {
-        if (!(await db.todoLists.get(listId)) && !(await db.goals.get(listId))) {
-          throw new ValidationError('This list no longer exists');
-        }
+        const goal = await db.goals.get(listId);
+        if (!goal && !(await db.todoLists.get(listId))) throw new ValidationError('This list no longer exists');
+        const duration = goal ? { durationMin: checkDuration(durationMin) } : {};
         const siblings = await db.todoItems.where('listId').equals(listId).toArray();
         const createdAt = nextStamp(siblings.map((i) => i.createdAt));
-        const item = { id: newId(), listId, text: clean, done: false, createdAt, doneAt: null };
+        const item = { id: newId(), listId, text: clean, ...duration, done: false, createdAt, doneAt: null };
         return putItem(db, description ? { ...item, description } : item);
       });
     },
@@ -473,6 +575,16 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       return db.transaction('rw', tracked(db, db.todoItems), async () =>
         putItem(db, { ...(await getItem(db, id)), text: clean }),
       );
+    },
+
+    /** FR-8.2: how long an item of a goal's checklist should take. */
+    async setDuration(id: string, durationMin: number): Promise<TodoItem> {
+      checkDuration(durationMin);
+      const db = getDb();
+      return db.transaction('rw', tracked(db, db.todoItems), async () => {
+        const item = await getItem(db, id);
+        return item.durationMin === durationMin ? item : putItem(db, { ...item, durationMin });
+      });
     },
 
     /** FR-12.6: saves the description as the editor's HTML. null (or '') removes it. */

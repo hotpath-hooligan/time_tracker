@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startFocus } from '../domain/timer';
-import { DEFAULT_TIMER_SETTINGS, isTracked, MAX_DESCRIPTION_LENGTH } from '../domain/types';
+import { DEFAULT_TIMER_SETTINGS, donePct, isTracked, MAX_DESCRIPTION_LENGTH } from '../domain/types';
 import { createRepositories, ValidationError } from './repositories';
 import { TimeTrackerDB } from './schema';
 
@@ -86,12 +86,12 @@ describe('repositories', () => {
 
   it('rejects overlapping goals for the same label (FR-8.3)', async () => {
     const label = await repos.labels.create('fr', '#000000');
-    await repos.goals.save({ labelId: label.id, targetMin: 600, startDate: '2026-12-01', endDate: '2026-12-10' });
+    await repos.goals.save({ labelId: label.id, startDate: '2026-12-01', endDate: '2026-12-10' });
     await expect(
-      repos.goals.save({ labelId: label.id, targetMin: 60, startDate: '2026-12-10', endDate: '2026-12-20' }),
+      repos.goals.save({ labelId: label.id, startDate: '2026-12-10', endDate: '2026-12-20' }),
     ).rejects.toBeInstanceOf(ValidationError);
     await expect(
-      repos.goals.save({ labelId: label.id, targetMin: 60, startDate: '2026-12-11', endDate: '2026-12-20' }),
+      repos.goals.save({ labelId: label.id, startDate: '2026-12-11', endDate: '2026-12-20' }),
     ).resolves.toBeDefined();
   });
 });
@@ -170,6 +170,84 @@ describe('task time tracking (FR-2.6)', () => {
     const task = await repos.days.saveTask({ date: '2026-12-13', labelId: label.id, startMin: 1080, endMin: 1170 });
     await repos.focus.addManual(task.id, 10, '2026-12-13');
     await expect(repos.days.saveTask({ ...task, tracked: false })).rejects.toThrow('focus time recorded');
+  });
+});
+
+describe('ticking off untracked tasks (FR-2.8)', () => {
+  // Far enough away to stay in the past and the future.
+  const PAST = '2020-01-01';
+  const FUTURE = '2999-01-01';
+  const lunch = { startMin: 780, endMin: 840, tracked: false };
+
+  it('ticks and unticks, and keeps the tick through an edit', async () => {
+    const label = await repos.labels.create('lunch', '#000000');
+    const task = await repos.days.saveTask({ date: FUTURE, labelId: label.id, ...lunch });
+    expect(task).not.toHaveProperty('done');
+    await db.pendingChanges.clear();
+
+    await repos.days.setDonePct(task.id, 100);
+    const ticked = await repos.days.getTask(task.id);
+    expect(ticked).toMatchObject({ done: true });
+    expect(await db.pendingChanges.get(['dayTask', task.id])).toMatchObject({ updatedAt: ticked!.updatedAt });
+
+    // The form saves only what it edits.
+    const edit = { id: task.id, date: FUTURE, labelId: label.id, ...lunch };
+    expect(await repos.days.saveTask({ ...edit, endMin: 850 })).toMatchObject({ done: true, endMin: 850 });
+
+    await repos.days.setDonePct(task.id, 0);
+    expect(await repos.days.getTask(task.id)).not.toHaveProperty('done');
+  });
+
+  it('is only for untracked tasks', async () => {
+    const label = await repos.labels.create('lld', '#000000');
+    const task = await repos.days.saveTask({ date: FUTURE, labelId: label.id, startMin: 540, endMin: 600 });
+    await repos.days.setDonePct(task.id, 100);
+    expect(await repos.days.getTask(task.id)).toEqual(task);
+
+    // Turning tracking on drops the tick: the timer shows what was done.
+    await repos.days.saveTask({ ...task, tracked: false });
+    await repos.days.setDonePct(task.id, 100);
+    expect(await repos.days.saveTask({ ...task, tracked: true })).not.toHaveProperty('done');
+  });
+
+  it('starts ticked when the time is already over, as when filling in unknown time (FR-13.4)', async () => {
+    const label = await repos.labels.create('Sleep', '#000000');
+    expect(await repos.days.saveTask({ date: PAST, labelId: label.id, ...lunch })).toMatchObject({ done: true });
+    const study = await repos.days.saveTask({ date: PAST, labelId: label.id, startMin: 540, endMin: 600 });
+    expect(study).not.toHaveProperty('done');
+
+    // Once unticked, an edit doesn't tick it again.
+    const [, task] = await repos.days.listTasks(PAST);
+    await repos.days.setDonePct(task.id, 0);
+    const edited = await repos.days.saveTask({ id: task.id, date: PAST, labelId: label.id, ...lunch, endMin: 850 });
+    expect(edited).not.toHaveProperty('done');
+  });
+
+  it('keeps how much was done, through an edit too', async () => {
+    const label = await repos.labels.create('lunch', '#000000');
+    const task = await repos.days.saveTask({ date: FUTURE, labelId: label.id, ...lunch });
+    expect(donePct(task)).toBe(0);
+
+    // Partly done is still done, so its time counts in the day split (FR-9.11).
+    await repos.days.setDonePct(task.id, 60);
+    expect(await repos.days.getTask(task.id)).toMatchObject({ done: true, donePct: 60 });
+    const edited = await repos.days.saveTask({ id: task.id, date: FUTURE, labelId: label.id, ...lunch, endMin: 850 });
+    expect(donePct(edited)).toBe(60);
+
+    await repos.days.setDonePct(task.id, 100);
+    expect(donePct((await repos.days.getTask(task.id))!)).toBe(100);
+    expect(await repos.days.getTask(task.id)).not.toHaveProperty('donePct');
+    await repos.days.setDonePct(task.id, 5);
+    await repos.days.setDonePct(task.id, 0);
+    const none = await repos.days.getTask(task.id);
+    expect(none).not.toHaveProperty('done');
+    expect(none).not.toHaveProperty('donePct');
+
+    for (const bad of [-5, 101, 2.5, NaN]) await expect(repos.days.setDonePct(task.id, bad)).rejects.toThrow('0 to 100');
+  });
+
+  it('ignores a task that was deleted', async () => {
+    await expect(repos.days.setDonePct('gone', 100)).resolves.toBeUndefined();
   });
 });
 
@@ -373,15 +451,15 @@ describe('todo lists (FR-12)', () => {
 describe('goal checklists (FR-8.4)', () => {
   const newGoal = async (name: string) => {
     const label = await repos.labels.create(name, '#000000');
-    return repos.goals.save({ labelId: label.id, targetMin: 300, startDate: '2026-12-18', endDate: '2026-12-23' });
+    return repos.goals.save({ labelId: label.id, startDate: '2026-12-18', endDate: '2026-12-23' });
   };
 
   it("keeps a goal's items under the goal, out of the todo lists", async () => {
     const dsa = await newGoal('dsa');
     const lld = await newGoal('lld');
-    const graphs = await repos.todos.addItem(dsa.id, 'graphs');
-    await repos.todos.addItem(dsa.id, 'heaps');
-    await repos.todos.addItem(lld.id, 'parking lot');
+    const graphs = await repos.todos.addItem(dsa.id, 'graphs', null, 120);
+    await repos.todos.addItem(dsa.id, 'heaps', null, 60);
+    await repos.todos.addItem(lld.id, 'parking lot', null, 60);
     await repos.todos.setDone(graphs.id, true);
 
     expect((await repos.todos.listItems(dsa.id)).map((i) => i.text)).toEqual(['heaps', 'graphs']);
@@ -392,9 +470,9 @@ describe('goal checklists (FR-8.4)', () => {
   it('keeps the checklist when the goal is edited, and deletes it with the goal', async () => {
     const dsa = await newGoal('dsa');
     const lld = await newGoal('lld');
-    const graphs = await repos.todos.addItem(dsa.id, 'graphs');
-    const parking = await repos.todos.addItem(lld.id, 'parking lot');
-    await repos.goals.save({ ...dsa, targetMin: 600 });
+    const graphs = await repos.todos.addItem(dsa.id, 'graphs', null, 120);
+    const parking = await repos.todos.addItem(lld.id, 'parking lot', null, 60);
+    await repos.goals.save({ ...dsa, endDate: '2026-12-30' });
     expect(await repos.todos.listItems(dsa.id)).toHaveLength(1);
 
     await repos.goals.delete(dsa.id);
@@ -402,6 +480,116 @@ describe('goal checklists (FR-8.4)', () => {
     expect(await db.pendingChanges.get(['todoItem', graphs.id])).toMatchObject({ deleted: true });
     expect(await repos.todos.getItem(graphs.id)).toBeUndefined();
     expect(await repos.todos.getItem(parking.id)).toBeDefined();
-    await expect(repos.todos.addItem(dsa.id, 'late')).rejects.toThrow('no longer exists');
+    await expect(repos.todos.addItem(dsa.id, 'late', null, 60)).rejects.toThrow('no longer exists');
+  });
+
+  it('needs hours on every item, kept through other edits (FR-8.2)', async () => {
+    const dsa = await newGoal('dsa');
+    await expect(repos.todos.addItem(dsa.id, 'graphs')).rejects.toThrow('Enter the hours');
+    await expect(repos.todos.addItem(dsa.id, 'graphs', null, 0)).rejects.toThrow('Enter the hours');
+    await expect(repos.todos.addItem(dsa.id, 'graphs', null, 60_001)).rejects.toThrow('Keep the hours to 1000');
+    expect(await repos.todos.listItems(dsa.id)).toEqual([]);
+
+    const graphs = await repos.todos.addItem(dsa.id, 'graphs', null, 90);
+    await repos.todos.editItem(graphs.id, 'graphs and trees');
+    await repos.todos.setDone(graphs.id, true);
+    await repos.todos.setDescription(graphs.id, '<p>BFS</p>');
+    expect((await repos.todos.getItem(graphs.id))?.durationMin).toBe(90);
+
+    await repos.todos.setDuration(graphs.id, 150);
+    expect((await repos.todos.getItem(graphs.id))?.durationMin).toBe(150);
+    await expect(repos.todos.setDuration(graphs.id, 0)).rejects.toThrow('Enter the hours');
+  });
+
+  it("doesn't ask for hours on a todo list", async () => {
+    const list = await repos.todos.createList('Shopping');
+    expect(await repos.todos.addItem(list.id, 'milk')).not.toHaveProperty('durationMin');
+  });
+});
+
+describe('completing goals (FR-8.6)', () => {
+  const dates = { startDate: '2026-12-01', endDate: '2026-12-31' };
+
+  it('marks a goal complete and opens it again', async () => {
+    const label = await repos.labels.create('fr', '#000000');
+    const goal = await repos.goals.save({ labelId: label.id, ...dates });
+    await db.pendingChanges.clear();
+
+    const completed = await repos.goals.setCompleted(goal.id, true);
+    expect(completed.completedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(await db.pendingChanges.get(['goal', goal.id])).toMatchObject({ updatedAt: completed.updatedAt, deleted: false });
+    // Completing it twice changes nothing.
+    expect(await repos.goals.setCompleted(goal.id, true)).toEqual(completed);
+
+    expect(await repos.goals.setCompleted(goal.id, false)).not.toHaveProperty('completedOn');
+    expect(await repos.goals.get(goal.id)).not.toHaveProperty('completedOn');
+  });
+
+  it("stays complete, and keeps an older goal's target, when it is edited", async () => {
+    const label = await repos.labels.create('fr', '#000000');
+    const goal = await repos.goals.save({ labelId: label.id, ...dates });
+    await db.goals.update(goal.id, { targetMin: 600 });
+    const { completedOn } = await repos.goals.setCompleted(goal.id, true);
+    await repos.goals.save({ id: goal.id, labelId: label.id, startDate: '2026-12-02', endDate: '2026-12-20' });
+    expect(await repos.goals.get(goal.id)).toMatchObject({ completedOn, targetMin: 600, endDate: '2026-12-20' });
+  });
+
+  it('lets the label have its next goal, and then not be opened again over it (FR-8.3)', async () => {
+    const label = await repos.labels.create('fr', '#000000');
+    const first = await repos.goals.save({ labelId: label.id, ...dates });
+    await repos.goals.setCompleted(first.id, true);
+    const second = await repos.goals.save({ labelId: label.id, ...dates });
+    await expect(repos.goals.setCompleted(first.id, false)).rejects.toThrow('overlapping dates');
+
+    await repos.goals.delete(second.id);
+    await expect(repos.goals.setCompleted(first.id, false)).resolves.toBeDefined();
+  });
+
+  it('refuses a goal that was deleted', async () => {
+    await expect(repos.goals.setCompleted('gone', true)).rejects.toThrow('no longer exists');
+  });
+});
+
+describe('completing checklists (FR-12.7)', () => {
+  const today = expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/);
+
+  it('marks a todo list complete and opens it again, leaving its items alone', async () => {
+    const list = await repos.todos.createList('Trip');
+    const tent = await repos.todos.addItem(list.id, 'tent');
+    await db.pendingChanges.clear();
+
+    await repos.todos.setCompleted(list.id, true);
+    const completed = await repos.todos.getList(list.id);
+    expect(completed).toMatchObject({ completedOn: today });
+    expect(await repos.todos.getItem(tent.id)).toEqual(tent);
+    expect((await db.pendingChanges.toArray()).map((c) => [c.kind, c.id])).toEqual([['todoList', list.id]]);
+
+    // Completing it twice changes nothing, and renaming keeps it complete.
+    await repos.todos.setCompleted(list.id, true);
+    expect(await repos.todos.getList(list.id)).toEqual(completed);
+    expect(await repos.todos.renameList(list.id, 'Camping')).toMatchObject({ completedOn: today });
+
+    await repos.todos.setCompleted(list.id, false);
+    expect(await repos.todos.getList(list.id)).not.toHaveProperty('completedOn');
+  });
+
+  it("marks a goal's checklist complete apart from the goal itself", async () => {
+    const label = await repos.labels.create('dsa', '#000000');
+    const goal = await repos.goals.save({ labelId: label.id, startDate: '2026-12-18', endDate: '2026-12-23' });
+    await repos.todos.setCompleted(goal.id, true);
+    expect(await repos.goals.get(goal.id)).toMatchObject({ checklistCompletedOn: today });
+    expect(await repos.goals.get(goal.id)).not.toHaveProperty('completedOn');
+
+    // Editing, completing and reopening the goal leave its checklist as it was.
+    await repos.goals.save({ id: goal.id, labelId: label.id, startDate: '2026-12-18', endDate: '2026-12-30' });
+    await repos.goals.setCompleted(goal.id, true);
+    expect(await repos.goals.setCompleted(goal.id, false)).toMatchObject({ checklistCompletedOn: today });
+
+    await repos.todos.setCompleted(goal.id, false);
+    expect(await repos.goals.get(goal.id)).not.toHaveProperty('checklistCompletedOn');
+  });
+
+  it('refuses a list that was deleted', async () => {
+    await expect(repos.todos.setCompleted('gone', true)).rejects.toThrow('no longer exists');
   });
 });

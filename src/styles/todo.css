@@ -35,6 +35,58 @@
   min-width: 0;
 }
 
+/* In place of the add form on a completed checklist (FR-12.7). */
+.todo-completed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.todo-completed > span {
+  color: var(--success);
+}
+
+/* Hours on an item of a goal's checklist (FR-8.2). */
+.todo-add .hours-input,
+.todo-item-hours .hours-input {
+  flex: none;
+  width: 5em;
+  appearance: textfield;
+}
+
+.hours-input::-webkit-inner-spin-button,
+.hours-input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.todo-hours {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.todo-hours.missing {
+  color: var(--accent);
+}
+
+.todo-item-hours {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px 32px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.todo-item-hours .hours-input {
+  color: var(--fg);
+}
+
 .todo-items {
   list-style: none;
   margin: 0;

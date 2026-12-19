@@ -13,15 +13,15 @@ import { useToday } from '../../ui/useToday';
 interface Props {
   initial?: Goal;
   onClose: () => void;
+  onCreated?: (goal: Goal) => void;
   onDeleted?: () => void;
 }
 
-export function GoalForm({ initial, onClose, onDeleted }: Props) {
+/** A goal's label and dates. Its hours come from its checklist (FR-8.2). */
+export function GoalForm({ initial, onClose, onCreated, onDeleted }: Props) {
   const labels = useLabels();
   const today = useToday();
   const [labelId, setLabelId] = useState(initial?.labelId ?? '');
-  const [hours, setHours] = useState(initial ? String(Math.floor(initial.targetMin / 60)) : '10');
-  const [minutes, setMinutes] = useState(initial ? String(initial.targetMin % 60) : '0');
   const [startDate, setStartDate] = useState(initial?.startDate ?? today);
   const [endDate, setEndDate] = useState(initial?.endDate ?? toISODate(addDays(parseISO(today), 29)));
   const [error, setError] = useState<string | null>(null);
@@ -32,15 +32,11 @@ export function GoalForm({ initial, onClose, onDeleted }: Props) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    const h = Number(hours);
-    const m = Number(minutes);
-    if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || m < 0 || m > 59) {
-      return setError('Enter whole hours, and minutes from 0 to 59');
-    }
     setBusy(true);
     try {
-      await repos.goals.save({ id: initial?.id, labelId, targetMin: h * 60 + m, startDate, endDate });
+      const goal = await repos.goals.save({ id: initial?.id, labelId, startDate, endDate });
       onClose();
+      if (!initial) onCreated?.(goal);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -116,26 +112,6 @@ export function GoalForm({ initial, onClose, onDeleted }: Props) {
               ))}
             </select>
           </label>
-
-          <div className="row">
-            <label>
-              Target hours
-              <input type="number" inputMode="numeric" min={0} step={1} required value={hours} onChange={(e) => setHours(e.target.value)} />
-            </label>
-            <label>
-              Minutes
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={59}
-                step={1}
-                required
-                value={minutes}
-                onChange={(e) => setMinutes(e.target.value)}
-              />
-            </label>
-          </div>
 
           <div className="row">
             <DateField

@@ -8,6 +8,7 @@ import { labelIdFor } from '../../domain/ids';
 import type { SleepSuggestion } from '../../domain/sleep';
 import { formatDuration, formatHHmm } from '../../domain/time';
 import { dayElapsedMin, unknownTime, type Gap } from '../../domain/timeline';
+import { wasDone } from '../../domain/timeSpent';
 import { isTracked, type DayTask, type ISODate, type Label } from '../../domain/types';
 import { getPhoneUse } from '../../platform';
 import { phoneTrackingPref } from '../../platform/devicePrefs';
@@ -16,6 +17,7 @@ import { errorMessage, LABEL_COLORS, useLabels } from '../../ui/common';
 import type { TaskFormValue } from '../../ui/TaskForm';
 import { TaskRow, Timeline, UnknownRow } from '../../ui/TaskRow';
 import { useNowMin } from '../../ui/useNowMin';
+import { useTimedTaskId } from '../../ui/useTimedTaskId';
 import { useToday } from '../../ui/useToday';
 import { DayTaskEditor } from '../today/DayTaskEditor';
 import { useAppSessions } from './useAppSessions';
@@ -45,6 +47,8 @@ export function UnknownScreen() {
   const nowMin = useNowMin(isToday);
   const labels = useLabels();
   const tasks = useLiveQuery(() => repos.days.listTasks(date), [date]);
+  const totals = useLiveQuery(() => repos.focus.totalsForDate(date), [date]);
+  const timedTaskId = useTimedTaskId();
   // FR-14.2: read when the screen opens; Settings is a screen of its own.
   const [tracking] = useState(phoneTrackingPref.get);
   const sleep = useSleepSuggestion(date, tracking.sleep);
@@ -63,10 +67,12 @@ export function UnknownScreen() {
       <h1>Unknown time</h1>
     </>
   );
-  if (!tasks || !labels) return <section>{header}</section>;
+  if (!tasks || !totals || !labels) return <section>{header}</section>;
 
   const elapsedMin = dayElapsedMin(date, today, nowMin);
-  const unknownMin = unknownTime(tasks, elapsedMin).reduce((sum, r) => sum + r.endMin - r.startMin, 0);
+  // FR-13.1: the time of a task that wasn't done is unknown too.
+  const isDone = (t: DayTask) => wasDone(t, totals, timedTaskId);
+  const unknownMin = unknownTime(tasks.filter(isDone), elapsedMin).reduce((sum, r) => sum + r.endMin - r.startMin, 0);
   const labelNamed = (name: string) => labels.byId.get(labelIdFor(name));
   const appName = (app: string) => apps?.names[app] ?? app;
 
@@ -151,7 +157,7 @@ export function UnknownScreen() {
             endMin={t.endMin}
             label={labels.byId.get(t.labelId)}
             dimmed={!isTracked(t)}
-            meta={formatDuration(t.endMin - t.startMin)}
+            meta={`${isDone(t) ? '' : '0m of '}${formatDuration(t.endMin - t.startMin)}`}
             onClick={() => setEditing({ date: t.date, task: t })}
           />
         )}

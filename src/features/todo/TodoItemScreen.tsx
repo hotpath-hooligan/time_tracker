@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { lazy, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
+import { hoursValue, parseHours } from '../../domain/time';
 import { MAX_TODO_TEXT, type TodoItem } from '../../domain/types';
 import { BackLink } from '../../ui/BackLink';
 import { errorMessage, useLabels } from '../../ui/common';
@@ -48,10 +49,17 @@ export function TodoItemScreen() {
     );
   }
   // Keyed by item, so one item's unsaved text can never end up in another.
-  return <ItemPage key={item.id} item={item} parent={parent} />;
+  return <ItemPage key={item.id} item={item} parent={parent} timed={goal !== undefined} />;
 }
 
-function ItemPage({ item, parent }: { item: TodoItem; parent: { path: string; name: string } }) {
+interface ItemPageProps {
+  item: TodoItem;
+  parent: { path: string; name: string };
+  /** An item of a goal's checklist, which has hours (FR-8.2). */
+  timed: boolean;
+}
+
+function ItemPage({ item, parent, timed }: ItemPageProps) {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -83,6 +91,7 @@ function ItemPage({ item, parent }: { item: TodoItem; parent: { path: string; na
         />
         <TitleField item={item} onError={setError} />
       </div>
+      {timed && <HoursField item={item} onError={setError} />}
 
       {error && (
         <p className="error" role="alert">
@@ -180,5 +189,60 @@ function TitleField({ item, onError }: { item: TodoItem; onError: (message: stri
         if (!draft.trim()) setDraft(item.text);
       }}
     />
+  );
+}
+
+/** FR-8.2: how long the item should take, saved as it is typed. Leaving it empty puts the old hours back. */
+function HoursField({ item, onError }: { item: TodoItem; onError: (message: string | null) => void }) {
+  const stored = item.durationMin === undefined ? '' : hoursValue(item.durationMin);
+  const [draft, setDraft] = useState(stored);
+  const [focused, setFocused] = useState(false);
+  // An edit from another device shows up here, unless the user is typing.
+  const [seen, setSeen] = useState(stored);
+  if (stored !== seen) {
+    setSeen(stored);
+    if (!focused) setDraft(stored);
+  }
+
+  const save = useCallback(
+    async (durationMin: number | null) => {
+      if (durationMin === null) return;
+      try {
+        await repos.todos.setDuration(item.id, durationMin);
+        onError(null);
+      } catch (err) {
+        onError(errorMessage(err));
+      }
+    },
+    [item.id, onError],
+  );
+  const autosave = useAutosave(save);
+
+  return (
+    <label className="todo-item-hours">
+      Hours
+      <input
+        className="hours-input"
+        type="number"
+        inputMode="decimal"
+        min={0}
+        step="any"
+        enterKeyHint="done"
+        value={draft}
+        onFocus={() => setFocused(true)}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          autosave.change(parseHours(e.target.value));
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+        onBlur={() => {
+          setFocused(false);
+          autosave.flush();
+          if (parseHours(draft) === null) setDraft(stored);
+        }}
+      />
+    </label>
   );
 }

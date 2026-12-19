@@ -2,12 +2,27 @@
 // label's, and the rest is unknown (FR-13.1), whatever apps were on screen in it. Apps only explain
 // unknown time; they're never a part of their own.
 import type { TimeRange } from './time';
-import type { ISODate } from './types';
+import { isTracked, type ISODate } from './types';
+
+/**
+ * Whether a task was done: if not, its time is unknown. A tracked task was if it has focus time, or
+ * the timer is on it now (its first focus is saved only when it ends). An untracked one has no
+ * timer, so it was if it's ticked off (FR-2.8). `totals` is focus seconds by task id.
+ */
+export function wasDone(
+  task: { id: string; tracked?: boolean; done?: boolean },
+  totals: Record<string, number>,
+  timedTaskId?: string,
+): boolean {
+  if (!isTracked(task)) return task.done ?? false;
+  return (totals[task.id] ?? 0) > 0 || task.id === timedTaskId;
+}
 
 export interface SpentDay {
   date: ISODate;
   /** How much of the day has gone (dayElapsedMin): 1440 for a past day. */
   elapsedMin: number;
+  /** Only the tasks that were done (wasDone). */
   tasks: readonly (TimeRange & { labelId: string })[];
 }
 

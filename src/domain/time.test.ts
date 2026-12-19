@@ -3,13 +3,24 @@ import {
   findOverlap,
   formatDuration,
   formatHHmm,
+  hoursValue,
   isValidRange,
   parseHHmm,
+  parseHours,
   rangesOverlap,
   splitAtMidnight,
 } from './time';
 
 describe('time helpers', () => {
+  it('reads hours as typed, and writes them back', () => {
+    expect(parseHours('2')).toBe(120);
+    expect(parseHours('1.5')).toBe(90);
+    expect(parseHours('.25')).toBe(15);
+    for (const bad of ['', ' ', '0', '-1', 'two', '0.001', 'Infinity']) expect(parseHours(bad)).toBeNull();
+    expect(hoursValue(90)).toBe('1.5');
+    for (let min = 1; min <= 600; min++) expect(parseHours(hoursValue(min))).toBe(min);
+  });
+
   it('parses and formats HH:mm', () => {
     expect(parseHHmm('07:30')).toBe(450);
     expect(formatHHmm(450)).toBe('07:30');

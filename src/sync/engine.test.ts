@@ -98,18 +98,18 @@ describe('sync engine', () => {
     const a = device();
     const b = device();
     const label = await a.repos.labels.create('fr', '#000000');
-    const goal = await a.repos.goals.save({ labelId: label.id, targetMin: 600, startDate: '2026-12-01', endDate: '2026-12-31' });
+    const goal = await a.repos.goals.save({ labelId: label.id, startDate: '2026-12-01', endDate: '2026-12-31' });
     await syncOnce(a.db, server);
     await syncOnce(b.db, server);
 
     at(3_000_000);
-    await a.repos.goals.save({ ...goal, targetMin: 900 });
+    await a.repos.goals.save({ ...goal, endDate: '2027-01-09' });
     at(3_000_100);
-    await b.repos.goals.save({ ...goal, targetMin: 1200 }); // later
+    await b.repos.goals.save({ ...goal, endDate: '2027-01-12' }); // later
 
     await syncOnce(b.db, server);
     await syncOnce(a.db, server); // A's older edit is rejected and replaced by B's
-    for (const d of [a, b]) expect((await d.repos.goals.list())[0].targetMin).toBe(1200);
+    for (const d of [a, b]) expect((await d.repos.goals.list())[0].endDate).toBe('2027-01-12');
     expect(await a.db.pendingChanges.count()).toBe(0);
   });
 
@@ -117,12 +117,12 @@ describe('sync engine', () => {
     const a = device();
     const b = device();
     const label = await a.repos.labels.create('fr', '#000000');
-    const goal = await a.repos.goals.save({ labelId: label.id, targetMin: 600, startDate: '2026-12-01', endDate: '2026-12-31' });
+    const goal = await a.repos.goals.save({ labelId: label.id, startDate: '2026-12-01', endDate: '2026-12-31' });
     await syncOnce(a.db, server);
     await syncOnce(b.db, server);
 
     at(3_000_000);
-    await b.repos.goals.save({ ...goal, targetMin: 900 }); // older
+    await b.repos.goals.save({ ...goal, endDate: '2027-01-09' }); // older
     at(3_000_100);
     await a.repos.goals.delete(goal.id); // newer
 
@@ -136,19 +136,19 @@ describe('sync engine', () => {
     const a = device();
     const b = device();
     const label = await a.repos.labels.create('fr', '#000000');
-    const goal = await a.repos.goals.save({ labelId: label.id, targetMin: 600, startDate: '2026-12-01', endDate: '2026-12-31' });
+    const goal = await a.repos.goals.save({ labelId: label.id, startDate: '2026-12-01', endDate: '2026-12-31' });
     await syncOnce(a.db, server);
     await syncOnce(b.db, server);
 
     at(3_000_000);
-    await a.repos.goals.save({ ...goal, targetMin: 900 });
+    await a.repos.goals.save({ ...goal, endDate: '2027-01-09' });
     await syncOnce(a.db, server);
     at(3_000_100);
-    await b.repos.goals.save({ ...goal, targetMin: 1200 }); // newer, not yet pushed
+    await b.repos.goals.save({ ...goal, endDate: '2027-01-12' }); // newer, not yet pushed
 
     // Pull only, as if the push failed: B's newer pending edit survives.
     await pullRemote(b.db, server);
-    expect((await b.repos.goals.list())[0].targetMin).toBe(1200);
+    expect((await b.repos.goals.list())[0].endDate).toBe('2027-01-12');
     expect(await b.db.pendingChanges.count()).toBe(1);
   });
 
@@ -205,18 +205,18 @@ describe('sync engine', () => {
     const a = device();
     const b = device();
     const label = await a.repos.labels.create('fr', '#000000');
-    const goal = await a.repos.goals.save({ labelId: label.id, targetMin: 600, startDate: '2026-12-01', endDate: '2026-12-31' });
+    const goal = await a.repos.goals.save({ labelId: label.id, startDate: '2026-12-01', endDate: '2026-12-31' });
     await syncOnce(a.db, server);
     await syncOnce(b.db, server);
 
     at(5_000_000);
-    await a.repos.goals.save({ ...goal, targetMin: 900 });
+    await a.repos.goals.save({ ...goal, endDate: '2027-01-09' });
     await syncOnce(a.db, server);
     at(4_000_000); // B's clock is behind
-    await b.repos.goals.save({ ...goal, targetMin: 300 });
+    await b.repos.goals.save({ ...goal, endDate: '2027-01-03' });
 
     await pushPending(b.db, server);
-    expect((await b.repos.goals.list())[0].targetMin).toBe(900);
+    expect((await b.repos.goals.list())[0].endDate).toBe('2027-01-09');
   });
 
   it('stops a local timer when its task is deleted on another device', async () => {

@@ -12,6 +12,7 @@ import { DatePickerSheet } from '../../ui/DatePicker';
 import type { TaskFormValue } from '../../ui/TaskForm';
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, SettingsIcon } from '../../ui/icons';
 import { TimeLog } from '../../ui/TimeLog';
+import { useTimedTaskId } from '../../ui/useTimedTaskId';
 import { useToday } from '../../ui/useToday';
 import { DayPage, type PageRole } from './DayPage';
 import { DayTaskEditor } from './DayTaskEditor';
@@ -42,11 +43,7 @@ export function TodayScreen() {
     if (editId) setParams(isToday ? {} : { date }, { replace: true });
   };
 
-  // The task a focus or break is running on: its row needs no start button.
-  const timedTaskId = useLiveQuery(async () => {
-    const t = await repos.activeTimer.get();
-    return t && t.phase !== 'ready' ? t.dayTaskId : undefined;
-  }, []);
+  const timedTaskId = useTimedTaskId();
   // The start button on the task scheduled now: straight into focus on the Timer screen.
   const startNow = (task: DayTask) => {
     // Browsers play sound, and some ask for notifications, only from a tap: do both in this one (FR-6.3, FR-6.4).
@@ -142,6 +139,8 @@ export function TodayScreen() {
                 // FR-4.1: hold any task to edit it.
                 onTaskLongPress={(task) => setEditing({ task })}
                 onStart={day === today ? startNow : undefined}
+                // FR-2.8: untracked tasks are marked done, or partly done, instead of timed.
+                onSetDone={day <= today ? (t, pct) => void repos.days.setDonePct(t.id, pct) : undefined}
                 onAddTask={() => setEditing({})}
                 onGapClick={fillGap}
                 onOpenUnknown={() => navigate(`/unknown?date=${day}`)}

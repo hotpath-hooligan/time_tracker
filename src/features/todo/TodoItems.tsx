@@ -2,8 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { lazy, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { repos } from '../../db/repositories';
-import { MAX_TODO_TEXT, type TodoItem } from '../../domain/types';
-import { errorMessage } from '../../ui/common';
+import { formatDuration, parseHours } from '../../domain/time';
+import { MAX_TODO_TEXT, type ISODate, type TodoItem } from '../../domain/types';
+import { completedText, errorMessage } from '../../ui/common';
 import { NoteIcon } from '../../ui/icons';
 import { LazyBoundary } from '../../ui/LazyBoundary';
 import { Modal } from '../../ui/Modal';
@@ -16,12 +17,20 @@ interface Props {
   listId: string;
   /** The list's or goal's own path. An item opens at `${path}/${item.id}`. */
   path: string;
+  /** Each item needs hours, as in a goal's checklist (FR-8.2). */
+  timed?: boolean;
+  /** FR-12.7: the day the checklist was marked complete. Items are added again once it is reopened. */
+  completedOn?: ISODate;
 }
 
-/** FR-12.2, FR-12.3, FR-12.6: a list's items, to add (with a description), tick, open and delete. */
-export function TodoItems({ listId, path }: Props) {
+/**
+ * FR-12.2, FR-12.3, FR-12.6, FR-12.7: a list's items, to add (with a description), tick, open and
+ * delete, and marking the whole list complete.
+ */
+export function TodoItems({ listId, path, timed = false, completedOn }: Props) {
   const items = useLiveQuery(() => repos.todos.listItems(listId), [listId]);
   const [text, setText] = useState('');
+  const [hours, setHours] = useState('');
   /** The new item's description, as the editor's HTML. */
   const [description, setDescription] = useState('');
   /** Changed to empty the description box after an item is added. */
@@ -32,6 +41,8 @@ export function TodoItems({ listId, path }: Props) {
   const addInput = useRef<HTMLInputElement>(null);
 
   if (!items) return null;
+
+  const durationMin = parseHours(hours) ?? undefined;
 
   async function act(fn: () => Promise<unknown>) {
     setError(null);
@@ -46,8 +57,9 @@ export function TodoItems({ listId, path }: Props) {
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    if (await act(() => repos.todos.addItem(listId, text, description))) {
+    if (await act(() => repos.todos.addItem(listId, text, description, durationMin))) {
       setText('');
+      setHours('');
       setDescription('');
       setDraft((n) => n + 1);
     }
@@ -80,6 +92,11 @@ export function TodoItems({ listId, path }: Props) {
             <span className="sr-only">Has a description</span>
           </span>
         )}
+        {timed && (
+          <span className={`todo-hours${item.durationMin === undefined ? ' missing' : ''}`}>
+            {item.durationMin === undefined ? 'Set hours' : formatDuration(item.durationMin)}
+          </span>
+        )}
       </Link>
       <button type="button" className="icon-button" aria-label={`Delete “${item.text}”`} onClick={() => askOrRemove([item])}>
         ×
@@ -89,23 +106,46 @@ export function TodoItems({ listId, path }: Props) {
 
   return (
     <>
-      <form className="todo-add" onSubmit={add}>
-        <input
-          ref={addInput}
-          aria-label="New item"
-          maxLength={MAX_TODO_TEXT}
-          placeholder="Add an item"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <button type="submit" className="primary" disabled={!text.trim()}>
-          Add
-        </button>
-      </form>
-      <div className="todo-draft">
-        <LazyBoundary what="the editor" className="rich-text">
-          <DraftDescription key={draft} onChange={setDescription} />
-        </LazyBoundary>
+      {completedOn !== undefined && (
+        <div className="todo-completed">
+          <span>{completedText(completedOn)}</span>
+          <button onClick={() => void act(() => repos.todos.setCompleted(listId, false))}>Reopen checklist</button>
+        </div>
+      )}
+
+      {/* Hidden rather than removed while complete, so a half-typed item is still there on reopening. */}
+      <div hidden={completedOn !== undefined}>
+        <form className="todo-add" onSubmit={add}>
+          <input
+            ref={addInput}
+            aria-label="New item"
+            maxLength={MAX_TODO_TEXT}
+            placeholder="Add an item"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          {timed && (
+            <input
+              className="hours-input"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="any"
+              aria-label="Hours"
+              placeholder="Hours"
+              value={hours}
+              onChange={(e) => setHours(e.target.value)}
+            />
+          )}
+          <button type="submit" className="primary" disabled={!text.trim() || (timed && durationMin === undefined)}>
+            Add
+          </button>
+        </form>
+        <div className="todo-draft">
+          <LazyBoundary what="the editor" className="rich-text">
+            <DraftDescription key={draft} onChange={setDescription} />
+          </LazyBoundary>
+        </div>
       </div>
 
       {error && (
@@ -116,11 +156,18 @@ export function TodoItems({ listId, path }: Props) {
 
       <ul className="todo-items">{open.map(row)}</ul>
 
+      {completedOn === undefined && items.length > 0 && (
+        <button className="block" onClick={() => void act(() => repos.todos.setCompleted(listId, true))}>
+          Complete checklist
+        </button>
+      )}
+
       {done.length > 0 && (
         <>
           <div className="screen-header">
             <h2>Done ({done.length})</h2>
-            <button onClick={() => askOrRemove(done)}>Clear done</button>
+            {/* Not for a goal: its done items are part of its hours (FR-8.2). */}
+            {!timed && <button onClick={() => askOrRemove(done)}>Clear done</button>}
           </div>
           <ul className="todo-items">{done.map(row)}</ul>
         </>

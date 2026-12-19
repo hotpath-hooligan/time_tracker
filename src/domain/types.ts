@@ -31,7 +31,14 @@ export interface DayTask extends Synced {
   endMin: number;
   /** FR-2.6: false for daily activities (lunch, commute) that aren't timed or counted. Absent: tracked. */
   tracked?: boolean;
+  /** FR-2.8: an untracked task that was done, wholly or partly, as it has no timer to show it. Absent: not done. */
+  done?: boolean;
+  /** FR-2.8: how much of it was done, 1 to 99, when not all of it. Read it with donePct. */
+  donePct?: number;
 }
+
+/** FR-2.8: how much of an untracked task was done, 0 to 100. */
+export const donePct = (task: Pick<DayTask, 'done' | 'donePct'>): number => (task.done ? (task.donePct ?? 100) : 0);
 
 /** FR-7.4: the longest a session note can be. */
 export const MAX_NOTE_LENGTH = 200;
@@ -53,9 +60,14 @@ export interface FocusSession extends Synced {
 export interface Goal extends Synced {
   id: string;
   labelId: string;
-  targetMin: number;
+  /** Only on goals from before checklist items had hours: the target until every item has them (FR-8.2). */
+  targetMin?: number;
   startDate: ISODate; // inclusive
   endDate: ISODate; // inclusive
+  /** FR-8.6: the day it was marked complete. Absent while open. */
+  completedOn?: ISODate;
+  /** FR-12.7: the day its checklist was marked complete. Absent while open. */
+  checklistCompletedOn?: ISODate;
 }
 
 export interface TimerSettings {
@@ -109,6 +121,8 @@ export interface ActiveTimer {
 
 export const MAX_TODO_LIST_NAME = 60;
 export const MAX_TODO_TEXT = 300;
+/** FR-8.2: the longest one item of a goal's checklist can be planned for. */
+export const MAX_ITEM_HOURS = 1000;
 /** FR-12.6: characters of text in a description, not counting formatting. */
 export const MAX_DESCRIPTION_LENGTH = 15_000;
 /**
@@ -121,6 +135,8 @@ export interface TodoList extends Synced {
   id: string;
   name: string;
   createdAt: number;
+  /** FR-12.7: the day it was marked complete. Absent while open. */
+  completedOn?: ISODate;
 }
 
 export interface TodoItem extends Synced {
@@ -129,6 +145,8 @@ export interface TodoItem extends Synced {
   text: string;
   /** FR-12.6: formatted text, as the editor's HTML. Absent when empty. Only ever show it through the editor. */
   description?: string;
+  /** FR-8.2: how long it should take, for an item of a goal's checklist. Absent on todo lists, and on older items. */
+  durationMin?: number;
   done: boolean;
   createdAt: number;
   /** When it was ticked, for ordering the done items. null while open. */

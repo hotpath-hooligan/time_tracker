@@ -4,6 +4,8 @@
   margin: 0;
   padding: 0;
   display: grid;
+  /* Never wider than the screen, whatever a row holds. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -146,8 +148,9 @@ button.block-button:active:not(:disabled) {
   color: color-mix(in srgb, var(--c) 60%, var(--fg));
 }
 
-/* Untracked (lunch, commute): there, but faded and only outlined. */
-.block-row.dimmed {
+/* Untracked (lunch, commute): there, but faded and only outlined. Its tick and slider (FR-2.8) aren't faded. */
+.block-row.dimmed :is(.block-time, .block-button),
+.block-row.dimmed .block-card::before {
   opacity: 0.6;
 }
 
@@ -180,6 +183,112 @@ button.block-play {
   width: 20px;
   height: 20px;
   margin-left: 2px; /* a triangle looks centered a little right of center */
+}
+
+/* A row with a control on its meta line: the button is only what's above the line. */
+.block-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.block-main .block-button {
+  width: 100%;
+  min-height: 36px;
+  padding-bottom: 0;
+}
+
+.block-main > .block-sub {
+  padding: 0 10px 5px 24px;
+}
+
+/* How much of an untracked block was done (FR-2.8): like a progress bar, with a thumb to move. */
+input.done-slider {
+  flex: 1;
+  min-width: 40px;
+  max-width: 220px;
+  height: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+  appearance: none;
+  cursor: pointer;
+  --track: linear-gradient(to right, var(--c) var(--pct), color-mix(in srgb, var(--muted) 28%, transparent) var(--pct));
+}
+
+input.done-slider:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.done-slider::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--track);
+}
+
+.done-slider::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--track);
+}
+
+.done-slider::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -5.5px;
+  border: none;
+  border-radius: 50%;
+  background: var(--c);
+  appearance: none;
+}
+
+.done-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+/* Wide enough for 100%, so the slider doesn't change length as it moves. */
+.block-sub > .done-pct {
+  width: 2.7em;
+  text-align: right;
+}
+
+/* Ticks off an untracked block, where a tracked one has its start button (FR-2.8). */
+button.block-done {
+  flex: none;
+  width: 40px;
+  min-height: 40px;
+  margin-right: 10px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+}
+
+.block-done .icon {
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  padding: 2px;
+  border: 2px solid color-mix(in srgb, var(--muted) 60%, transparent);
+  border-radius: 50%;
+  color: transparent;
+  stroke-width: 2.6;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.block-done[aria-pressed='true'] .icon {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--c) 82%, #000) border-box;
+  color: #fff;
 }
 
 /* Free time between two blocks. */

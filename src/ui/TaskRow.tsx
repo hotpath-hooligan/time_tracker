@@ -21,28 +21,57 @@ interface Props {
   meta: ReactNode;
   /** After the meta text on its line, e.g. a progress bar. */
   children?: ReactNode;
+  /** A control of its own on the meta line, e.g. a slider. The line is then no part of the row's button. */
+  control?: ReactNode;
   /** A button of its own at the end of the row, e.g. to start focus. */
   action?: ReactNode;
 }
 
 /** One time block on a timeline: its times in a column on the left, then a card. */
-export function TaskRow({ startMin, endMin, label, onClick, onLongPress, highlight, dimmed, meta, children, action }: Props) {
+export function TaskRow({
+  startMin,
+  endMin,
+  label,
+  onClick,
+  onLongPress,
+  highlight,
+  dimmed,
+  meta,
+  children,
+  control,
+  action,
+}: Props) {
   const longPress = useLongPress(onLongPress);
+  const times = (
+    <span className="sr-only">
+      {formatHHmm(startMin)}–{formatHHmm(endMin)},{' '}
+    </span>
+  );
   const content = (
     <>
       <span className="block-head">
         <span className="block-label">{label?.name ?? 'Unknown label'}</span>
         {highlight && <span className="badge">Now</span>}
       </span>
-      <span className="block-sub">
-        <span className="sr-only">
-          {formatHHmm(startMin)}–{formatHHmm(endMin)},{' '}
+      {control ? (
+        times
+      ) : (
+        <span className="block-sub">
+          {times}
+          <span>{meta}</span>
+          {children}
         </span>
-        <span>{meta}</span>
-        {children}
-      </span>
+      )}
     </>
   );
+  const button =
+    onClick || onLongPress ? (
+      <button type="button" className="block-button" onClick={onClick} {...longPress}>
+        {content}
+      </button>
+    ) : (
+      <div className="block-button">{content}</div>
+    );
 
   return (
     <li
@@ -54,12 +83,16 @@ export function TaskRow({ startMin, endMin, label, onClick, onLongPress, highlig
         <span>{formatHHmm(endMin)}</span>
       </span>
       <div className="block-card">
-        {onClick || onLongPress ? (
-          <button type="button" className="block-button" onClick={onClick} {...longPress}>
-            {content}
-          </button>
+        {control ? (
+          <div className="block-main">
+            {button}
+            <div className="block-sub">
+              <span>{meta}</span>
+              {control}
+            </div>
+          </div>
         ) : (
-          <div className="block-button">{content}</div>
+          button
         )}
         {action}
       </div>

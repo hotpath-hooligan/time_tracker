@@ -31,6 +31,15 @@ export function formatDuration(totalMin: number): string {
   return `${h}h ${m}m`;
 }
 
+/** Hours as typed, in minutes: "1.5" -> 90. null if it isn't a number of hours of at least a minute. */
+export function parseHours(value: string): number | null {
+  const minutes = value.trim() === '' ? NaN : Math.round(Number(value) * 60);
+  return Number.isFinite(minutes) && minutes >= 1 ? minutes : null;
+}
+
+/** The reverse, for a field to edit: 90 -> "1.5". Two decimals are enough to get the same minutes back. */
+export const hoursValue = (minutes: number): string => String(Number((minutes / 60).toFixed(2)));
+
 /** FR-2.1, FR-2.2: same-day range, end after start. */
 export function isValidRange(r: TimeRange): boolean {
   return (

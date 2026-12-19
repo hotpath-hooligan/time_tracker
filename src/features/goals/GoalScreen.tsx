@@ -3,13 +3,13 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
 import { BackLink } from '../../ui/BackLink';
-import { useLabels } from '../../ui/common';
+import { errorMessage, useLabels } from '../../ui/common';
 import { useToday } from '../../ui/useToday';
 import { GoalCard } from '../statistics/GoalCard';
 import { TodoItems } from '../todo/TodoItems';
 import { GoalForm } from './GoalForm';
 
-/** FR-8.4: one goal: its progress, and a checklist of what to get done in that time. */
+/** FR-8.4: one goal: its progress, a checklist of what to get done, and marking it complete (FR-8.6). */
 export function GoalScreen() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
@@ -18,6 +18,7 @@ export function GoalScreen() {
   // null once loaded if the goal doesn't exist (deleted here or on another device).
   const goal = useLiveQuery(async () => (await repos.goals.get(goalId)) ?? null, [goalId]);
   const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (goal === undefined || !labels) return null;
 
@@ -33,24 +34,45 @@ export function GoalScreen() {
   }
 
   const label = labels.byId.get(goal.labelId);
+  const completed = goal.completedOn !== undefined;
+
+  async function toggleCompleted() {
+    setError(null);
+    try {
+      await repos.goals.setCompleted(goalId, !completed);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
 
   return (
     <section>
-      <BackLink to="/goals">Goals</BackLink>
       <header className="screen-header">
-        <h1 className="todo-title">
-          <span className="dot" style={{ background: label?.color ?? '#9ca3af' }} aria-hidden />
-          {label?.name ?? 'Unknown label'}
-        </h1>
-        <button onClick={() => setEditing(true)}>Edit</button>
+        <BackLink to="/goals">Goals</BackLink>
+        <div className="header-actions">
+          <button onClick={() => setEditing(true)}>Edit</button>
+          <button className={completed ? undefined : 'primary'} onClick={() => void toggleCompleted()}>
+            {completed ? 'Reopen' : 'Complete'}
+          </button>
+        </div>
       </header>
+      <h1 className="todo-title">
+        <span className="dot" style={{ background: label?.color ?? '#9ca3af' }} aria-hidden />
+        {label?.name ?? 'Unknown label'}
+      </h1>
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
 
       <div className="cards">
         <GoalCard goal={goal} label={label} today={today} named={false} />
       </div>
 
       <h2>Checklist</h2>
-      <TodoItems listId={goal.id} path={`/goals/${goal.id}`} />
+      <TodoItems listId={goal.id} path={`/goals/${goal.id}`} timed completedOn={goal.checklistCompletedOn} />
 
       {editing && (
         <GoalForm

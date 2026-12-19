@@ -1,5 +1,5 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns';
-import type { DayTask, FocusSession, Goal, ISODate } from './types';
+import type { DayTask, FocusSession, Goal, ISODate, TodoItem } from './types';
 
 export interface GoalStats {
   doneMin: number;
@@ -12,22 +12,36 @@ export interface GoalStats {
 }
 
 /**
- * FR-9. `dayTasks` and `sessions` must already be filtered to the goal's label and date range
- * (the [labelId+date] index query does this). `nowMin` is the time of day, in minutes since
- * midnight: a block of today counts toward "expected" only once it has ended (FR-9.5).
+ * FR-8.2: a goal's target is the total of its checklist, ticked or not. A goal from before items
+ * had hours keeps its own target until every item has them. 0 when there is nothing to go by.
+ */
+export function goalTargetMin(goal: Pick<Goal, 'targetMin'>, items: readonly Pick<TodoItem, 'durationMin'>[]): number {
+  const total = items.reduce((sum, i) => sum + (i.durationMin ?? 0), 0);
+  const allSet = items.length > 0 && items.every((i) => i.durationMin !== undefined);
+  return allSet ? total : (goal.targetMin ?? total);
+}
+
+/**
+ * FR-9. `targetMin` comes from goalTargetMin. `dayTasks` and `sessions` must already be filtered
+ * to the goal's label and date range (the [labelId+date] index query does this). `nowMin` is the
+ * time of day, in minutes since midnight: a block of today counts toward "expected" only once it
+ * has ended (FR-9.5).
+ * A completed goal stops counting after the day it was completed (FR-8.6).
  */
 export function computeGoalStats(
-  goal: Goal,
+  goal: Pick<Goal, 'startDate' | 'endDate' | 'completedOn'>,
+  targetMin: number,
   dayTasks: readonly Pick<DayTask, 'date' | 'startMin' | 'endMin'>[],
   sessions: readonly Pick<FocusSession, 'date' | 'focusSec'>[],
   today: ISODate,
   nowMin: number,
 ): GoalStats {
   const inRange = (d: ISODate) => d >= goal.startDate && d <= goal.endDate;
+  const lastDay = goal.completedOn !== undefined && goal.completedOn < today ? goal.completedOn : today;
 
   let doneMin = 0;
   for (const s of sessions) {
-    if (inRange(s.date) && s.date <= today) doneMin += s.focusSec / 60;
+    if (inRange(s.date) && s.date <= lastDay) doneMin += s.focusSec / 60;
   }
 
   let scheduledToDateMin = 0;
@@ -41,12 +55,12 @@ export function computeGoalStats(
 
   const nothingScheduled = scheduledTotalMin === 0;
   const expectedMin = nothingScheduled
-    ? goal.targetMin * calendarFraction(goal, today)
-    : (goal.targetMin * scheduledToDateMin) / scheduledTotalMin;
+    ? targetMin * calendarFraction(goal, today)
+    : (targetMin * scheduledToDateMin) / scheduledTotalMin;
 
   return {
     doneMin,
-    targetMin: goal.targetMin,
+    targetMin,
     scheduledToDateMin,
     scheduledTotalMin,
     expectedMin,
@@ -56,7 +70,7 @@ export function computeGoalStats(
 }
 
 /** Share of the goal's range that has passed, in full days: today counts only once it is over (FR-9.4). 0..1. */
-function calendarFraction(goal: Goal, today: ISODate): number {
+function calendarFraction(goal: Pick<Goal, 'startDate' | 'endDate'>, today: ISODate): number {
   const start = parseISO(goal.startDate);
   const totalDays = differenceInCalendarDays(parseISO(goal.endDate), start) + 1;
   const elapsed = differenceInCalendarDays(parseISO(today), start);

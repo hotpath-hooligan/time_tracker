@@ -51,6 +51,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 - FR-2.5 Labels cannot be renamed or deleted in v1. (Label IDs are derived from the name, 6.3.)
 - FR-2.6 Each task has a **Track time** checkbox, on by default. It is turned off for daily activities such as lunch or commute: untracked tasks appear on the day greyed out, cannot be timed, and are left out of all progress, goal and statistics totals. Both parts of a task that runs past midnight get it. A task with focus time recorded, or a running timer, can't be turned off. Labels have no tracking setting.
 - FR-2.7 (Removed: labels also had a Track time setting, which tasks without their own followed. When the app opens and after each sync, an untracked label's setting is copied onto its tasks that had none, except tasks with focus recorded, and removed from the label.)
+- FR-2.8 **Marking untracked tasks done.** On Today, an untracked task has a slider where a tracked one has its progress bar, for how much of it was done, from 0 to 100% in steps of 5, saved on letting go. At the end of its row, where a tracked one has its start button, a round tick sets it to 100% in one tap, or back to 0%. Both show on today and past days, not on days to come. An untracked task added once its time is over, such as filled-in unknown time (FR-13.4), starts at 100%. Turning **Track time** on clears it. Only one done at least in part counts in the day split, for its whole slot (FR-9.11); no other totals change.
 
 ### FR-3 Applying the routine to days
 
@@ -109,20 +110,21 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 
 ### FR-8 Goals
 
-- FR-8.1 A Goals screen lets the user create, edit, and delete goals.
-- FR-8.2 A goal has a label, a target duration, a start date, and an end date. Goals do not repeat.
-- FR-8.3 A label cannot have two goals with overlapping date ranges.
-- FR-8.4 **Checklist.** Tapping a goal opens its page: its progress, and a checklist of what to get done. Items work as in a todo list, with descriptions (FR-12.2, FR-12.3, FR-12.6), but appear only under their goal, not in the Todo tab. The Goals screen shows how many are done ("3 of 8 done"). Ticking items does not change the goal's pace, which is based on time only.
+- FR-8.1 A Goals screen lets the user create, edit, complete (FR-8.6), and delete goals.
+- FR-8.2 A goal has a label, a start date, and an end date. Its target duration isn't entered: it is the total of the hours on its checklist (FR-8.4), done or not. Every item needs hours (decimals allowed, at least a minute, up to 1000), given when it is added and editable on its page. Goals do not repeat. After creating a goal, its page opens to fill in the checklist; until it has one, it shows "No checklist yet" and no pace. A goal from before items had hours keeps the target it was given until every item has hours; items without them show **Set hours**.
+- FR-8.3 A label cannot have two goals with overlapping date ranges. Completed goals don't count.
+- FR-8.4 **Checklist.** Tapping a goal opens its page: its progress, and a checklist of what to get done. Items work as in a todo list, with descriptions (FR-12.2, FR-12.3, FR-12.6), but appear only under their goal, not in the Todo tab. The Goals screen shows how many are done ("3 of 8 done"). Ticking items does not change the goal's pace, which is based on time only. There is no **Clear done**, because done items are part of the goal's target.
 - FR-8.5 Deleting a goal deletes its checklist, and asks for confirmation if there is one.
+- FR-8.6 **Completing.** **Complete** on a goal's page marks it complete as of that day, whatever its progress, and **Reopen** undoes it (unless the label has another goal for those dates by then). A completed goal moves to its own section at the end of the Goals screen, shows "Completed 19 Dec" in place of its pace, counts focus time up to and including the day it was completed, and is no longer active in Statistics.
 
 ### FR-9 Statistics
 
-For each active goal:
+For each active goal (today is in its range, and it isn't completed):
 
 | Metric | Definition |
 |---|---|
-| **Done** | Sum of focus session minutes on day tasks with the goal's label, dated within the goal range, up to today. |
-| **Target** | The goal's target duration. |
+| **Done** | Sum of focus session minutes on day tasks with the goal's label, dated within the goal range, up to today (or the day the goal was completed, FR-8.6). |
+| **Target** | The total hours of the goal's checklist (FR-8.2). |
 | **Scheduled to date** | Scheduled minutes of day tasks with this label from the goal's start date up to now: earlier days in full, and today's tasks that have ended (FR-9.5). |
 | **Scheduled total** | Scheduled minutes of day tasks with this label across the whole goal range. |
 | **Expected by today** | `target × scheduled to date / scheduled total`. The goal is spread over the days that actually have this label scheduled, so days off don't count against the user. |
@@ -140,13 +142,13 @@ Rules for "expected by today":
 
 Also:
 
-- FR-9.1 **The day so far**, at the top of Today: a thin bar of the day's split (FR-9.11), counting every task, tracked or not, and unknown time (striped), with the rest of today left empty, and under it the split as a list, always shown. Focus against a task's time shows on the task itself (FR-7.2).
+- FR-9.1 **The day so far**, at the top of Today: a thin bar of the day's split (FR-9.11), counting every task that was done, tracked or not, and unknown time (striped), with the rest of today left empty, and under it the split as a list, always shown, also on a day with no tasks once it has started. Focus against a task's time shows on the task itself (FR-7.2).
 - FR-9.2 **Time by label:** focus vs scheduled minutes of tracked tasks for every label, with or without a goal, over the last 7 days, the last 30 days, or all time. Shown as a table with a total row, most-focused label first; under each label a bar shows its focus against what was scheduled.
 - FR-9.3 (Removed: a warning when the plan falls short of the target, with the extra time a day to close the gap. "Ahead / behind" says enough.)
 - FR-9.8 **Labels without a goal:** a card for each label that has no active goal and had a tracked task or focus time in the last 14 days. It shows today and yesterday, this week (Monday to today) and last week (Monday to Sunday), the average a day over the 7 days before today, and a 14-day bar sparkline. Cards are ordered by this week's time. These are open-ended goals: time spent, with no target or pace.
 - FR-9.9 **Daily focus:** focus time per day across all labels, as a bar chart with a 7-day average trend line, over the last 14, 30 or 90 days, with the period's total and daily average.
 - FR-9.10 **Label page:** every goal card, label card, and label in the Time by label table opens the label's page. It shows the label's goal card (if it has an active goal), the FR-9.8 figures, and the FR-9.9 chart for that label alone.
-- FR-9.11 **Day split:** where one day's time went, on Today (FR-9.1) for the day shown. Each minute that has passed counts once: a task's time is its label's (tracked or not, so sleep and time added from unknown time count), and the rest is unknown (FR-13.1). Apps are never a part of their own: they explain unknown time on the Unknown time screen (FR-14.3). The list: each part's swatch, name and time, longest first, at most 6 named and the rest as Other, then Unknown, which opens the Unknown time screen (FR-13.3). Today fills in as it goes.
+- FR-9.11 **Day split:** where one day's time went, on Today (FR-9.1) for the day shown. Each minute that has passed counts once: a task's time is its label's (tracked or not, so sleep and time added from unknown time count), and the rest is unknown (FR-13.1). A task counts only if it was done, and then for its whole slot: a tracked one has focus time, from the timer or added by hand, or the timer is on it now; an untracked one is marked done, at least in part (FR-2.8). Apps are never a part of their own: they explain unknown time on the Unknown time screen (FR-14.3). The list: each part's swatch, name and time, longest first, at most 6 named and the rest as Other, then Unknown, which opens the Unknown time screen (FR-13.3). Today fills in as it goes.
 
 ### FR-10 Accounts and sign-in
 
@@ -179,18 +181,19 @@ Todo lists are separate from the plan: they have nothing to do with tasks, label
 - FR-12.4 Lists and items sync like every other record (FR-11).
 - FR-12.5 Todo lists are the **Checklist** tab in the bottom bar, which reads Today, Stats, Checklist, Goals (Routine was removed, FR-1). Settings moved out of the bar to a gear button on the Today screen.
 - FR-12.6 **Descriptions.** Tapping an item opens its page, where its text can be edited and a description added: up to 15,000 characters, with bold, italic, strikethrough, headings, bullet and numbered lists, links, and code blocks. Both save as they are typed. A description can also be written while adding an item, in a box under **Add an item**; it is saved with the item. While typing on a touch screen, the formatting toolbar sits above the keyboard in place of the tab bar. Items with a description show an icon in their list. Images are not supported, because a synced record can be at most 64 KB (6.12).
+- FR-12.7 **Completing a checklist.** **Complete checklist**, under the open items, marks the whole list complete as of that day, whatever is still unticked; its items stay as they are. It then shows "Completed 19 Dec" in place of the add form, and **Reopen checklist** undoes it. Completed lists move to their own section at the end of the Checklist tab. A goal's checklist (FR-8.4) works the same way: the Goals screen then shows "checklist done" in place of its counts. It is separate from completing the goal (FR-8.6), and changes neither the goal's target nor its pace.
 
 ### FR-13 Unknown time
 
 The aim is to account for the whole day: what happened in the time no task covers. Filling it in adds untracked tasks, so it never changes progress, goals or statistics.
 
-- FR-13.1 **Unknown time** is time that has passed with no task on it: on a past day, the whole day; today, up to now; a future day has none. Stretches under 15 minutes are changeovers between tasks and don't count.
+- FR-13.1 **Unknown time** is time that has passed with no task on it, or only a task that wasn't done (FR-9.11): on a past day, the whole day; today, up to now; a future day has none. Stretches under 15 minutes are changeovers between tasks and don't count.
 - FR-13.2 Today's timeline covers the whole day, 00:00 to 24:00: time with no task that has passed is shown before the first task and after the last as well as between tasks, as its length on a dashed line ("2h"); today, the stretch the current time falls in is split there. Time with no task still to come isn't shown: the tasks' times already say what's free. Tapping unknown time opens the form to add time, with its times and **Track time** off. Nothing else marks it out: no icons or prompts on the timeline.
-- FR-13.3 **Unknown time screen.** Opened from Unknown in the day split on Today (FR-9.1). The screen shows the day's unknown total and the day up to now: its tasks (tap to edit) and each stretch of unknown time as a striped card with its length (tap to fill it in, as in FR-13.2). Tasks still to come today are left out. The word "unknown" is kept to the screen's title and the split: gaps and cards say only how long they are.
+- FR-13.3 **Unknown time screen.** Opened from Unknown in the day split on Today (FR-9.1). The screen shows the day's unknown total and the day up to now: its tasks (tap to edit; one that wasn't done says "0m of 1h", and its time is in the total) and each stretch with no task as a striped card with its length (tap to fill it in, as in FR-13.2). Tasks still to come today are left out. The word "unknown" is kept to the screen's title and the split: gaps and cards say only how long they are.
 - FR-13.4 Filled-in time is saved as an untracked task (FR-2.6), with any label. A filled-in stretch that runs past midnight is split like any task (FR-4.4).
 - FR-13.5 **Sleep (Android).** With **Track sleep** on (FR-14.2), the Unknown time screen suggests the sleep of the night that ended on that day, as a card: "Sleep 23:40–06:55 · 7h 15m". **Add** saves it at once as an untracked task with the label **Sleep** (created the first time), split at midnight. Tapping the card opens it in the task form to change first. The sleep is the longest stretch the phone wasn't used that is 3 hours or more and starts between 18:00 the evening before and 12:00:
   - The phone is in use while its screen is on and unlocked. A screen lit over the lock screen, by a notification or an alarm, isn't use. On a phone with no lock screen, the screen being on is use.
-  - Uses less than 10 minutes apart count as one. A use of 10 minutes or less, with an hour or more unused either side, doesn't break the stretch (checking the time in the night).
+  - Uses less than 10 minutes apart count as one. A use of 10 minutes or less, with an hour or more unused either side, doesn't break the stretch (checking the time in the night). Nor do several uses within an hour that come to 10 minutes or less in all, with an hour and a half or more unused either side.
   - A stretch still going (the phone not used since) doesn't count.
   - The times round to 5 minutes. Any part a task already covers, on either day, is left out, keeping the longest part left; under an hour left means no suggestion. So once the night is filled in, the card goes.
 - FR-13.6 Reading when the phone was locked needs **Usage access**, a permission the user turns on in Android settings. Until then, the card says "Needs Usage access." with **Allow**, which opens that setting; the screen checks again when the user comes back. The lock times are read on the device when the screen opens and are never stored or synced; only a saved task is. The web and iOS apps show no sleep card.
@@ -313,6 +316,8 @@ interface DayTask {
   startMin: number;
   endMin: number;
   tracked?: boolean;       // FR-2.6; missing means tracked
+  done?: boolean;          // FR-2.8: an untracked task done, wholly or partly; absent when not
+  donePct?: number;        // FR-2.8: 1 to 99, how much was done; absent when all or none
   updatedAt: number;
 }
 
@@ -331,9 +336,11 @@ interface FocusSession {
 interface Goal {
   id: string;
   labelId: string;
-  targetMin: number;
+  targetMin?: number;      // only on goals from before items had hours (FR-8.2)
   startDate: string;       // inclusive
   endDate: string;         // inclusive
+  completedOn?: string;    // FR-8.6: the day it was marked complete; absent while open
+  checklistCompletedOn?: string; // FR-12.7: the day its checklist was marked complete; absent while open
   updatedAt: number;
 }
 
@@ -341,6 +348,7 @@ interface TodoList {       // FR-12
   id: string;              // UUID
   name: string;
   createdAt: number;       // epoch ms; lists are shown oldest first
+  completedOn?: string;    // FR-12.7: the day it was marked complete; absent while open
   updatedAt: number;
 }
 
@@ -349,6 +357,7 @@ interface TodoItem {       // FR-12
   listId: string;          // a TodoList's id, or a Goal's id for its checklist (FR-8.4)
   text: string;
   description?: string;    // FR-12.6: the editor's HTML; absent when empty
+  durationMin?: number;    // FR-8.2: on every item of a goal's checklist; absent on todo lists
   done: boolean;
   createdAt: number;       // epoch ms
   doneAt: number | null;   // when ticked, for ordering done items
@@ -479,6 +488,7 @@ So nothing changes when a phase ends: the break end alert set at focus start sta
 **Goal stats (FR-9):** for each goal, query `focusSessions` and `dayTasks` by `[labelId+date]` between `[labelId, startDate]` and `[labelId, endDate]`:
 
 ```ts
+targetMin        = Σ durationMin     over the goal's checklist   // FR-8.2
 len(t)           = t.endMin - t.startMin
 done             = Σ focusSec / 60   over sessions  with date <= today
 scheduledToDate  = Σ len(t)          over day tasks with date <= today
@@ -497,14 +507,14 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 
 | Screen | Purpose |
 |---|---|
-| **Today** (home) | The day so far as a split bar with the split as a list under it (FR-9.1), then its tasks as a timeline: start and end times beside each task, free time between tasks, and a progress bar on each task with focus; untracked tasks greyed out. The task scheduled now is outlined and has a start button (FR-4.1). Tap a task to open the timer on it; hold a task to edit or delete it (FR-4.1). The timeline covers the whole day: free time that has passed shows as its length on a dashed line and can be tapped to add a task there, and Unknown in the split list opens the Unknown time screen (FR-13). Swipe left or right, or use the arrows, to view other days; the date in the heading opens a date picker, and **Today** returns to today. The day follows the finger, with the next day beside it, and slides into place on release (or springs back after a short drag); the arrows slide the same way, and a jump further through the date picker fades the day in. On a past day, tapping a task opens its time log (FR-7.3). **Add** adds time to the shown day (FR-4.1). |
+| **Today** (home) | The day so far as a split bar with the split as a list under it (FR-9.1), then its tasks as a timeline: start and end times beside each task, free time between tasks, and a progress bar on each task with focus; untracked tasks greyed out, with a slider and a tick for how much was done (FR-2.8). The task scheduled now is outlined and has a start button (FR-4.1). Tap a task to open the timer on it; hold a task to edit or delete it (FR-4.1). The timeline covers the whole day: free time that has passed shows as its length on a dashed line and can be tapped to add a task there, and Unknown in the split list opens the Unknown time screen (FR-13). Swipe left or right, or use the arrows, to view other days; the date in the heading opens a date picker, and **Today** returns to today. The day follows the finger, with the next day beside it, and slides into place on release (or springs back after a short drag); the arrows slide the same way, and a jump further through the date picker fades the day in. On a past day, tapping a task opens its time log (FR-7.3). **Add** adds time to the shown day (FR-4.1). |
 | **Unknown time** | Opened from Today for today or a past day. The day's unknown total, on Android the night's sleep to add, and the day so far: tasks (tap to edit), and unknown time as cards to fill in, or as an app's stretch to add (FR-13.3, FR-13.5, FR-14.3). |
 | **Timer** | A full-screen focus mode without the tab bar: the task as the title (tap it to pick another tracked task), countdown, phase, focus so far against the task's time, **Adjust time**, one main button (start, pause, resume or skip break) and **Stop**. A small timer bar, with a pause button and a line showing the phase's progress, stays visible on other screens while a timer is active. |
-| **Goals** | Goals with their progress and checklist counts; create goals. One goal: its progress, checklist, and **Edit** (FR-8.4). |
+| **Goals** | Goals with their progress and checklist counts; create goals. One goal: its progress, its checklist with each item's hours, **Edit**, and **Complete** or **Reopen** (FR-8.4, FR-8.6). |
 | **Statistics** | Goal cards, cards for labels without a goal, daily focus chart with trend, and time by label (7 days, 30 days, all time). |
 | **Label** | One label: its goal card, today / yesterday / this week / last week / 7-day average, and daily history with trend (FR-9.10). |
 | **Sign in** | Shown until the user signs in. App name and a **Sign in with Google** button. |
-| **Checklist** | Named todo lists with done counts; one list's items to add, tick, open and delete; one item's text and description (FR-12). Renaming and deleting a list, and deleting an item, are in a ⋯ menu. |
+| **Checklist** | Named todo lists with done counts; one list's items to add, tick, open and delete, and **Complete checklist** (FR-12.7); one item's text and description (FR-12). Renaming and deleting a list, and deleting an item, are in a ⋯ menu. |
 | **Settings** | Opened from the gear on the Today screen. Timer durations (− and + buttons, saved as they change), the end-of-phase sound (a switch), on Android what the phone tracks (FR-14.2), account (email, sign out, delete account), sync status and **Sync now**. |
 
 ### 6.9 Project structure
@@ -673,8 +683,9 @@ The alarm clock was considered as the source and rejected: `AlarmManager.getNext
 | `0 <= startMin < endMin <= 1440` (a day task ending after midnight is split first, FR-4.4) | Day task form |
 | No overlapping tasks within one day | Day task form |
 | Timer settings: focus 1 to 120 min, breaks 1 to 60 min, long-break interval 1 to 10 | Settings |
-| `targetMin > 0`, `startDate <= endDate` | Goal form |
-| No two goals for one label with overlapping ranges | Goal form |
+| `startDate <= endDate` | Goal form |
+| Hours on every item of a goal's checklist: 1 minute to 1000 hours | Goal page, item page |
+| No two goals for one label with overlapping ranges, not counting completed ones | Goal form, **Reopen** |
 | Label name not empty and unique | Label picker |
 | Timer can only start on a day task dated today, before its slot ends; a focus stops at the slot's end | Timer |
 | Timer only for tracked tasks | Timer |
@@ -683,7 +694,7 @@ The alarm clock was considered as the source and rejected: `AlarmManager.getNext
 
 ## 8. Testing
 
-- **Unit (`domain/`):** unknown time and the whole-day timeline; the day's split (app time during a task, today up to now, several days, nothing known); sleep from screen events (lock screen or none, a look at the phone in the night, a longer use, no stretch long enough, tasks covering part of the night); app sessions (moves between an app's screens, another app in front, on screen at either end of the range), minutes per app and day, app stretches (joined, rounded, too short, overlapping) and splitting unknown time around them; timer remaining-time maths, pause/resume, reconciliation when the app was closed during focus, during break, and across both; long-break counting; goal stats edge cases (goal not started, ended, last day, over-completion, nothing scheduled in range, days with no plan in the middle of the range, scheduled time added or removed after the goal was created).
+- **Unit (`domain/`):** unknown time and the whole-day timeline; the day's split (a tracked task never timed, an untracked one not ticked, today up to now, several days, nothing known); sleep from screen events (lock screen or none, a look at the phone in the night, several looks, a longer use, no stretch long enough, tasks covering part of the night); app sessions (moves between an app's screens, another app in front, on screen at either end of the range), minutes per app and day, app stretches (joined, rounded, too short, overlapping) and splitting unknown time around them; timer remaining-time maths, pause/resume, reconciliation when the app was closed during focus, during break, and across both; long-break counting; goal stats edge cases (goal not started, ended, last day, over-completion, nothing scheduled in range, days with no plan in the middle of the range, scheduled time added or removed after the goal was created).
 - **Sync (`src/sync`):** pending changes recorded in the same transaction as writes; push removes only unchanged pending changes; pull applies newer remote changes, ignores older ones, respects local tombstones and newer pending changes; two simulated devices converge after editing the same records offline.
 - **Server (`server/`, in the Workers runtime with a local D1):** ID token checks (bad signature, wrong `aud`, wrong `iss`, expired) using a test key set; session expiry and logout; push last-write-wins and future-timestamp clamping; pull paging by rev; one user cannot read or write another user's records; account deletion removes everything; CORS allows only configured origins.
 - **Component:** timer controls, task switch confirmation, day task form overlap errors.
@@ -711,6 +722,7 @@ The alarm clock was considered as the source and rejected: `AlarmManager.getNext
 | Expected pace | Based on scheduled hours for the label, with a calendar-day fallback when nothing is scheduled (FR-9, FR-9.4). |
 | Timer across midnight | Credited in full to the day the session started (FR-5.12). |
 | Backup and moving data between devices | Cloud sync replaces the planned JSON export/import (FR-11). |
+| Goal target | Worked out from the checklist when shown, not stored, so devices that add items offline always agree on it (FR-8.2). |
 | Goal checklists | An item points straight at its goal, with no list record between them, so two offline devices can't create two lists for one goal, and older app versions don't show checklists in the Todo tab (FR-8.4). |
 | Description format | Stored as HTML. It is only ever shown by loading it into the editor, which drops anything outside its own formatting (scripts, styles, event handlers), so a stored description can't run code (FR-12.6). |
 | Filled-in time | Saved as untracked tasks, not a new kind of record: it reuses the timeline, sync and midnight splitting, and changes no totals (FR-13.4). |

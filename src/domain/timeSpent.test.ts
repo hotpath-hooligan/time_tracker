@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitRows, timeSpent, UNKNOWN_COLOR } from './timeSpent';
+import { splitRows, timeSpent, UNKNOWN_COLOR, wasDone } from './timeSpent';
 
 const DAY = '2026-12-18';
 const m = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3));
@@ -54,6 +54,35 @@ describe('timeSpent', () => {
 
   it('is all unknown with nothing to go on', () => {
     expect(timeSpent([{ date: DAY, elapsedMin: 1440, tasks: [] }])).toMatchObject({ unknownMin: 1440, totalMin: 1440 });
+  });
+});
+
+describe('wasDone', () => {
+  it('is false for a tracked task with no focus time', () => {
+    expect(wasDone({ id: 'a' }, {})).toBe(false);
+    expect(wasDone({ id: 'a', tracked: true }, { a: 0, b: 1500 }, 'b')).toBe(false);
+  });
+
+  it('is true once the task has focus time, or while the timer is on it', () => {
+    expect(wasDone({ id: 'a' }, { a: 60 })).toBe(true);
+    expect(wasDone({ id: 'a' }, {}, 'a')).toBe(true);
+  });
+
+  it('goes by the tick for an untracked task, which has no timer (FR-2.8)', () => {
+    expect(wasDone({ id: 'a', tracked: false, done: true }, {})).toBe(true);
+    expect(wasDone({ id: 'a', tracked: false }, {})).toBe(false);
+  });
+
+  it('leaves the time of tasks not done unknown', () => {
+    const day = [
+      { ...task('sleep', '00:00', '07:00'), id: 's', tracked: false, done: true },
+      { ...task('coding', '07:00', '09:00'), id: 'c' },
+      { ...task('reading', '09:00', '10:00'), id: 'r' },
+      { ...task('lunch', '10:00', '11:00'), id: 'l', tracked: false },
+    ];
+    const spent = timeSpent([{ date: DAY, elapsedMin: m('12:00'), tasks: day.filter((t) => wasDone(t, { c: 1500 })) }]);
+    expect(spent.labels).toEqual(new Map([['sleep', 420], ['coding', 120]]));
+    expect(spent.unknown).toEqual([{ date: DAY, startMin: m('09:00'), endMin: m('12:00') }]);
   });
 });
 

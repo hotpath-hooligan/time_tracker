@@ -26,6 +26,12 @@ const SAME_USE_MIN = 10;
 /** A look at the phone this short, with an hour or more unused either side, doesn't end the night. */
 const GLANCE_MIN = 10;
 const GLANCE_SIDE_MIN = 60;
+/**
+ * Nor do several looks within an hour, as short as that in all. They need longer unused either
+ * side, so that checking the phone now and then in the evening or morning isn't taken for sleep.
+ */
+const GLANCES_WITHIN_MIN = 60;
+const GLANCES_SIDE_MIN = 90;
 /** Sleep times round to this many minutes. */
 const ROUND_MIN = 5;
 /** Less than this left once tasks are taken out isn't worth suggesting. */
@@ -68,8 +74,8 @@ export function spansInUse(events: readonly ScreenEvent[], from: number, to: num
 }
 
 /**
- * The stretches between uses of the phone. Uses close together count as one, and a short look
- * with an hour or more unused either side doesn't break a stretch (checking the time at 3am).
+ * The stretches between uses of the phone. Uses close together count as one, and a short look or
+ * a few, with long enough unused either side, don't break a stretch (checking the time at 3am).
  */
 export function unusedStretches(spans: readonly Span[]): Span[] {
   const uses: Span[] = [];
@@ -79,18 +85,30 @@ export function unusedStretches(spans: readonly Span[]): Span[] {
     else uses.push([s, e]);
   }
 
+  // gaps[i] is the time between uses[i] and uses[i + 1].
+  const gaps = uses.slice(1).map((use, i): Span => [uses[i][1], use[0]]);
+
+  /** The gap where `stretch`, which ends with gaps[i], carries on after a look or a few. */
+  const carriesOnAt = (stretch: Span, i: number): number | null => {
+    let used = 0;
+    for (let j = i + 1; j < gaps.length; j++) {
+      used += length(uses[j]);
+      const awake = uses[j][1] - uses[i + 1][0];
+      if (used > GLANCE_MIN * MIN_MS || awake > GLANCES_WITHIN_MIN * MIN_MS) return null;
+      const side = (j === i + 1 ? GLANCE_SIDE_MIN : GLANCES_SIDE_MIN) * MIN_MS;
+      if (length(stretch) >= side && length(gaps[j]) >= side) return j;
+    }
+    return null;
+  };
+
   const stretches: Span[] = [];
-  for (let i = 1; i < uses.length; i++) {
-    const before = uses[i - 1];
-    const stretch: Span = [before[1], uses[i][0]];
-    const prev = stretches.at(-1);
-    const glance =
-      prev &&
-      length(before) <= GLANCE_MIN * MIN_MS &&
-      length(prev) >= GLANCE_SIDE_MIN * MIN_MS &&
-      length(stretch) >= GLANCE_SIDE_MIN * MIN_MS;
-    if (glance) prev[1] = stretch[1];
-    else stretches.push(stretch);
+  for (let i = 0; i < gaps.length; i++) {
+    const stretch: Span = [...gaps[i]];
+    for (let next = carriesOnAt(stretch, i); next !== null; next = carriesOnAt(stretch, i)) {
+      stretch[1] = gaps[next][1];
+      i = next;
+    }
+    stretches.push(stretch);
   }
   return stretches;
 }

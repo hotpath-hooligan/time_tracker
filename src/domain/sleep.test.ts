@@ -68,6 +68,27 @@ describe('findSleep', () => {
     expect(sleepOf(events)).toEqual(['23:40', '06:55']);
   });
 
+  it('carries on through a few short looks within an hour', () => {
+    const night = [...use(EVE, '23:30', '23:59'), ...use(DAY, '00:05', '01:00'), ...use(DAY, '06:55', '07:10')];
+    expect(sleepOf([...night, ...use(DAY, '03:30', '03:32'), ...use(DAY, '04:10', '04:12')])).toEqual(['01:00', '06:55']);
+    const looks = [...use(DAY, '03:00', '03:02'), ...use(DAY, '03:20', '03:21'), ...use(DAY, '03:40', '03:42')];
+    expect(sleepOf([...use(EVE, '21:00', '23:40'), ...looks, ...use(DAY, '06:55', '07:10')])).toEqual(['23:40', '06:55']);
+  });
+
+  it('is broken by looks that add up to more than a short one, or go on past an hour', () => {
+    const eve = use(EVE, '21:00', '23:40');
+    const morning = use(DAY, '06:55', '07:10');
+    expect(sleepOf([...eve, ...use(DAY, '03:00', '03:06'), ...use(DAY, '03:30', '03:36'), ...morning])).toEqual(['23:40', '03:00']);
+    const looks = ['03:00', '03:35', '04:10'].flatMap((t) => use(DAY, t, `${t.slice(0, 4)}${Number(t[4]) + 1}`));
+    expect(sleepOf([...eve, ...looks, ...morning])).toEqual(['23:40', '03:00']);
+  });
+
+  it("doesn't take looks now and then in the evening or morning for sleep", () => {
+    const evening = [...use(EVE, '19:00', '20:00'), ...use(EVE, '21:25', '21:27'), ...use(EVE, '22:00', '22:02')];
+    const morning = [...use(DAY, '06:55', '06:57'), ...use(DAY, '07:30', '07:32'), ...use(DAY, '08:55', '09:30')];
+    expect(sleepOf([...evening, ...morning])).toEqual(['22:02', '06:55']);
+  });
+
   it('takes the longer part when the night was broken by a longer use', () => {
     const events = [...use(EVE, '21:00', '23:40'), ...use(DAY, '02:00', '02:40'), ...use(DAY, '06:55', '07:10')];
     expect(sleepOf(events)).toEqual(['02:40', '06:55']);

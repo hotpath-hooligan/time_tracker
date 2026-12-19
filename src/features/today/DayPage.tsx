@@ -22,6 +22,7 @@ interface Props {
   onTaskClick?: (task: DayTask) => void;
   onTaskLongPress: (task: DayTask) => void;
   onStart?: (task: DayTask) => void;
+  onSetDone?: (task: DayTask, pct: number) => void;
   onAddTask: () => void;
   /** FR-13.2: fills in a gap that has passed. */
   onGapClick: (gap: Gap) => void;
@@ -40,6 +41,7 @@ export function DayPage({
   onTaskClick,
   onTaskLongPress,
   onStart,
+  onSetDone,
   onAddTask,
   onGapClick,
   onOpenUnknown,
@@ -58,6 +60,7 @@ export function DayPage({
     // The days either side are only there to be seen while sliding: not focusable or read out.
     <div className={className} inert={side} aria-hidden={side || undefined}>
       <DayView
+        date={date}
         tasks={tasks}
         totals={totals}
         labels={labels}
@@ -67,6 +70,7 @@ export function DayPage({
         onTaskClick={onTaskClick}
         onTaskLongPress={onTaskLongPress}
         onStart={onStart}
+        onSetDone={onSetDone}
         onGapClick={onGapClick}
         onOpenUnknown={elapsedMin > 0 ? onOpenUnknown : undefined}
       />

@@ -1,0 +1,48 @@
+import { useState, type CSSProperties } from 'react';
+import { useAutosave } from '../../ui/useAutosave';
+
+interface Props {
+  /** For screen readers, such as "lunch done". */
+  name: string;
+  /** 0 to 100. */
+  pct: number;
+  onSave: (pct: number) => void;
+}
+
+/** FR-2.8: how much of an untracked task was done. Moves freely, and saves on letting go. */
+export function DoneSlider({ name, pct, onSave }: Props) {
+  const [value, setValue] = useState(pct);
+  // A change from elsewhere (the tick, another device) shows up here.
+  const [seen, setSeen] = useState(pct);
+  if (pct !== seen) {
+    setSeen(pct);
+    setValue(pct);
+  }
+  const autosave = useAutosave(async (next: number) => onSave(next));
+
+  return (
+    <>
+      <input
+        type="range"
+        className="done-slider"
+        min={0}
+        max={100}
+        step={5}
+        aria-label={name}
+        aria-valuetext={`${value}%`}
+        style={{ '--pct': `${value}%` } as CSSProperties}
+        value={value}
+        onChange={(e) => {
+          setValue(e.target.valueAsNumber);
+          autosave.change(e.target.valueAsNumber);
+        }}
+        onPointerUp={autosave.flush}
+        onKeyUp={autosave.flush}
+        onBlur={autosave.flush}
+      />
+      <span className="done-pct" aria-hidden>
+        {value}%
+      </span>
+    </>
+  );
+}
