@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { formatDuration, MINUTES_PER_DAY } from '../../domain/time';
 import type { Gap } from '../../domain/timeline';
 import { isSystemLabel } from '../../domain/systemLabels';
+import { taskName } from '../../domain/taskNames';
 import { splitRows, timeSpent, wasDone, type SplitRow } from '../../domain/timeSpent';
 import { donePct, isTracked, type DayTask, type ISODate } from '../../domain/types';
 import type { Labels } from '../../ui/common';
@@ -107,7 +108,7 @@ export function DayView({
           const now = isToday && elapsedMin >= t.startMin && elapsedMin < t.endMin;
           const lengthMin = t.endMin - t.startMin;
           const onLongPress = onTaskLongPress ? () => onTaskLongPress(t) : undefined;
-          const row = { startMin: t.startMin, endMin: t.endMin, label, highlight: now, onLongPress };
+          const row = { startMin: t.startMin, endMin: t.endMin, name: t.name, label, highlight: now, onLongPress };
           const length = formatDuration(lengthMin);
           // FR-2.6: everyday time is only there: nothing to start, tick or complete.
           if (isSystemLabel(t.labelId)) return <TaskRow key={t.id} {...row} dimmed meta={length} />;
@@ -116,7 +117,7 @@ export function DayView({
           const doneMin = (totals[t.id] ?? 0) / 60;
           const pct = tracked ? Math.round((doneMin / lengthMin) * 100) : donePct(t);
           const timed = timedTaskId === t.id;
-          const name = label?.name ?? 'This';
+          const name = taskName(t, label) ?? 'This';
           const canStart = tracked && now && onStart && !timed && pct < 100;
           // FR-2.8: while the timer is on it, the timer says how much is done.
           if (!onSetDone || timed) {

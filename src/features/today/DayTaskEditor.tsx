@@ -58,6 +58,7 @@ export function DayTaskEditor({ date, task, prefill, title = 'Add', onClose }: P
   return (
     <TaskForm
       title={task ? 'Edit' : title}
+      date={date}
       initial={task ?? prefill}
       allowOvernight
       onSave={(v) => repos.days.saveTask({ ...v, date, id: task?.id }, { filled: !task && prefill !== undefined })}

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { cancelTimerAlerts, initTimer } from '../app/timerService';
 import { currentDb, deleteUserDb, openUserDb } from '../db/current';
+import { linkTasksToGoals } from '../db/linkTasksToGoals';
 import { moveTrackingToTasks } from '../db/moveTrackingToTasks';
 import { api, ApiError, AuthExpiredError, NetworkError } from '../sync/api';
 import { startSync, stopSync, syncNow } from '../sync/service';
@@ -52,6 +53,7 @@ export async function signIn(): Promise<void> {
 async function enter(session: StoredSession): Promise<void> {
   const db = openUserDb(session.user.id);
   await moveTrackingToTasks(db);
+  await linkTasksToGoals(db);
   initTimer();
   if (!session.expired) {
     startSync({ db, token: session.token, onAuthExpired: () => void expire() });

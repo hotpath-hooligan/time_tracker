@@ -5,7 +5,7 @@ Date: 2026-12-18
 
 ## 1. Overview
 
-A time-blocking app, similar to TimeTune, with a built-in Pomodoro timer. The user plans each day as time blocks and tracks progress on each task only by running a Pomodoro timer on it. Goals set a target number of focus hours for one or more labels, and a Statistics screen shows whether the user is ahead or behind.
+A time-blocking app, similar to TimeTune, with a built-in Pomodoro timer. The user plans each day as time blocks and tracks progress on each task only by running a Pomodoro timer on it. Goals set a target number of focus hours, each task says which goal it is for, and the goal shows whether the user is ahead or behind.
 
 The app also tries to account for the whole day. Time that has passed with no task on it is **unknown**, and the user fills it in afterwards. On Android, the night's sleep is suggested from when the phone was locked (FR-13).
 
@@ -24,13 +24,13 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 
 | Term | Meaning |
 |---|---|
-| **Task** | A time block on a specific date: start time, end time, and a label. Also called a day task. |
-| **Label** | A category such as `learn_french`. Goals and stats are grouped by label. |
+| **Task** | A time block on a specific date: start time, end time, a label, and if the user likes a name and a goal. Also called a day task. |
+| **Label** | A category such as `learn_french`. Stats are grouped by label. |
 | **Everyday label** | One of the six that are built in: Sleep, Eat, Chill, Clean, Travel and Workout (FR-2.6). A task with any other label is **tracked**. |
 | **Unknown time** | Time that has passed with no task on it (FR-13.1). |
 | **Focus session** | A recorded period of focus time on one day task, from the timer or set by hand (FR-2.8, FR-7.3). The only source of progress. |
 | **Active timer** | The single Pomodoro timer currently running, paused, or on a break. |
-| **Goal** | A named target focus duration for one or more labels within a date range, e.g. Pass French B1: `learn_french` and `reading`, 10 hours, 1 to 31 Dec. |
+| **Goal** | A named target focus duration within a date range, e.g. Pass French B1: 10 hours, 1 to 31 Dec. Tasks are put towards it one by one (FR-8.3). |
 | **Account** | A user identified by their Google account (the ID token's `sub` claim). |
 | **Session token** | A random token the Worker issues after sign-in. The app sends it with every API request. |
 | **Synced record** | Any stored item that syncs: label, day task, focus session, goal, timer settings, todo list, todo item. |
@@ -45,7 +45,7 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 
 ### FR-2 Tasks and labels
 
-- FR-2.1 A task has `start` and `end` times (HH:mm, local time) and exactly one label.
+- FR-2.1 A task has `start` and `end` times (HH:mm, local time) and exactly one label. It can have a name (up to 60 characters) and a goal (FR-8.3). Without a name it goes by its label's; a name that is the same as its label's isn't kept as one. On the day, a name is followed by the label's.
 - FR-2.2 `end` must be after `start` on the same day. Tasks crossing midnight are not supported in v1.
 - FR-2.3 Tasks within one day must not overlap.
 - FR-2.4 The user picks an existing label, one of the everyday ones, which are always there (FR-2.6), or creates one inline. A label has a unique name (case-insensitive) and a color.
@@ -60,10 +60,11 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 
 ### FR-4 Editing a single day
 
-- FR-4.1 The user can add, edit (times, label), and delete day tasks on one date. On Today, holding a task (long-press, or right-click with a mouse) opens it for editing; tapping still opens the timer or the time log. The task scheduled now has a start button that starts focus on it in one tap.
+- FR-4.1 The user can add, edit (name, times, label, goal), and delete day tasks on one date. On Today, holding a task (long-press, or right-click with a mouse) opens it for editing; tapping still opens the timer or the time log. The task scheduled now has a start button that starts focus on it in one tap.
 - FR-4.2 Deleting a day task that has focus sessions asks for confirmation and deletes those sessions.
-- FR-4.3 Changing a day task's label moves its focus time to the new label in goal stats.
-- FR-4.4 A day task whose end time is before its start time runs past midnight. It is saved as two day tasks with the same label: the start time to 24:00 on that date, and 00:00 to the end time on the next date. Both are saved or neither is (for example, when the part after midnight overlaps a task). An end time of 00:00 means midnight.
+- FR-4.3 Changing a day task's label or goal moves its focus time to the new one.
+- FR-4.4 A day task whose end time is before its start time runs past midnight. It is saved as two day tasks with the same name, label and goal: the start time to 24:00 on that date, and 00:00 to the end time on the next date. Both are saved or neither is (for example, when the part after midnight overlaps a task). An end time of 00:00 means midnight.
+- FR-4.5 **Names used before.** The form starts with the name, which suggests up to 5 earlier ones as it is typed, those that start with the text first, and before that the latest ones. A task without a name is suggested by its label's. Picking one fills in the label, and with it whether it is tracked (FR-2.6), and the goal of the latest task with that name; the goal only if it can still be used that day (FR-8.3). Typing the whole name does the same, unless the label or goal was already chosen. Times aren't filled in. The names come from the latest 1000 tasks.
 
 ### FR-5 Pomodoro timer
 
@@ -113,11 +114,11 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 ### FR-8 Goals
 
 - FR-8.1 A Goals screen lets the user create, edit, complete (FR-8.6), and delete goals. Each goal has an edit button there, and **Edit** on its page.
-- FR-8.2 A goal has a name (1 to 60 characters), one or more labels (existing ones, or new ones created inline, FR-2.4; never everyday ones, FR-2.6), a start date, and an end date, all of which can be edited. Time on any of its labels counts towards it. The first label chosen gives the goal its color. A goal from before goals had names goes by its label's name until it is given one. Its target duration isn't entered: it is the total of the hours on its checklist (FR-8.4), done or not. Every item needs hours (decimals allowed, at least a minute, up to 1000), given when it is added and editable on its page. Goals do not repeat. After creating a goal, its page opens to fill in the checklist; until it has one, it shows "No checklist yet" and no pace. A goal from before items had hours keeps the target it was given until every item has hours; items without them show **Set hours**.
-- FR-8.3 A label cannot be in two goals with overlapping date ranges. Completed goals don't count.
+- FR-8.2 A goal has a name (1 to 60 characters), one or more labels (existing ones, or new ones created inline, FR-2.4; never everyday ones, FR-2.6), a start date, and an end date, all of which can be edited. Its labels only describe it, so any number of goals can share one, at the same time too. The first label chosen gives the goal its color. A goal from before goals had names goes by its label's name until it is given one. Its target duration isn't entered: it is the total of the hours on its checklist (FR-8.4), done or not. Every item needs hours (decimals allowed, at least a minute, up to 1000), given when it is added and editable on its page. Goals do not repeat. After creating a goal, its page opens to fill in the checklist; until it has one, it shows "No checklist yet" and no pace. A goal from before items had hours keeps the target it was given until every item has hours; items without them show **Set hours**.
+- FR-8.3 **Which tasks count.** Each task says which goal it is for, if any, whatever its label. The task form offers the goals that are open and run on the task's day, and keeps the one a task has if that is over; with no goals to offer, or an everyday label (FR-2.6), it doesn't ask. Deleting a goal leaves its tasks, which are then for none. Before this, a goal counted all the time on its labels between its dates, and goals couldn't share a label at the same time; the tasks each goal counted are given its id once, when the app updates.
 - FR-8.4 **Checklist.** Tapping a goal opens its page: its progress, and a checklist of what to get done. Items work as in a todo list, with descriptions (FR-12.2, FR-12.3, FR-12.6), but appear only under their goal, not in the Todo tab. The Goals screen shows how many are done ("3 of 8 done"). Ticking items does not change the goal's pace, which is based on time only. There is no **Clear done**, because done items are part of the goal's target.
 - FR-8.5 Deleting a goal deletes its checklist, and asks for confirmation if there is one.
-- FR-8.6 **Completing.** **Complete** on a goal's page marks it complete as of that day, whatever its progress, and **Reopen** undoes it (unless one of its labels is in another goal for those dates by then). A completed goal moves to its own section at the end of the Goals screen, shows "Completed 19 Dec" in place of its pace, counts focus time up to and including the day it was completed, and no longer shows on its labels' pages.
+- FR-8.6 **Completing.** **Complete** on a goal's page marks it complete as of that day, whatever its progress, and **Reopen** undoes it. A completed goal moves to its own section at the end of the Goals screen, shows "Completed 19 Dec" in place of its pace, counts focus time up to and including the day it was completed, and no longer shows on its labels' pages.
 - FR-8.7 **Finishing.** On completing a goal (FR-8.6) or a checklist (FR-12.7), a ring closes around a tick in the middle of the screen in the label's color (for a goal, its first label's), pulses and fades, in 1.5 seconds. It plays only for the user's own tap, not when a completed goal is opened or synced, nor on reopening, and nothing waits for it. With the system's reduced motion setting on, it isn't shown.
 
 ### FR-9 Statistics
@@ -126,11 +127,11 @@ For each active goal (today is in its range, and it isn't completed):
 
 | Metric | Definition |
 |---|---|
-| **Done** | Sum of focus session minutes on day tasks with any of the goal's labels, dated within the goal range, up to today (or the day the goal was completed, FR-8.6). |
+| **Done** | Sum of focus session minutes on the goal's day tasks (FR-8.3), dated within the goal range, up to today (or the day the goal was completed, FR-8.6). |
 | **Target** | The total hours of the goal's checklist (FR-8.2). |
-| **Scheduled to date** | Scheduled minutes of day tasks with these labels from the goal's start date up to now: earlier days in full, and today's tasks that have ended (FR-9.5). |
-| **Scheduled total** | Scheduled minutes of day tasks with these labels across the whole goal range. |
-| **Expected by today** | `target × scheduled to date / scheduled total`. The goal is spread over the days that actually have these labels scheduled, so days off don't count against the user. |
+| **Scheduled to date** | Scheduled minutes of its day tasks from the goal's start date up to now: earlier days in full, and today's tasks that have ended (FR-9.5). |
+| **Scheduled total** | Scheduled minutes of its day tasks across the whole goal range. |
+| **Expected by today** | `target × scheduled to date / scheduled total`. The goal is spread over the days that actually have tasks for it, so days off don't count against the user. |
 | **Ahead / behind** | `done − expected by today`. Positive is ahead. |
 
 The goal card shows only **Done** of **Target** with a percentage and **Ahead / behind** ("2h behind", "On track"). The other values are used to work these out and are not shown. The app keeps its text short: no warnings or explanations of how pace is worked out.
@@ -139,7 +140,7 @@ Example: goal 10h, 1 to 10 Dec. French is scheduled 2h on 6 of those days (12h t
 
 Rules for "expected by today":
 
-- FR-9.4 If **scheduled total is 0** (nothing planned for this label in the range), expected falls back to an even spread over calendar days: `target × days elapsed / total days`. Only full days count as elapsed: today isn't expected until it is over, so a new goal never says "behind" on its first day.
+- FR-9.4 If **scheduled total is 0** (no tasks for this goal in the range), expected falls back to an even spread over calendar days: `target × days elapsed / total days`. Only full days count as elapsed: today isn't expected until it is over, so a new goal never says "behind" on its first day.
 - FR-9.5 A task of today counts toward "scheduled to date" only once its end time has passed. Before then it isn't expected yet, so the card never says "behind" for a block that is still to come. If the user skips the block, they are behind from its end time.
 - FR-9.6 The value is recalculated whenever a day is edited, a focus session is saved, and as the time of day passes the end of a task. Adding or removing scheduled time changes the expected value for the whole goal.
 
@@ -153,9 +154,9 @@ Also:
   - A table, which is also the map's key: each label's total, its average a day, and how far that is from the period before's, longest first, then Unknown. The first 8 labels show, with **Show all** for the rest.
   - Averages are over the days that are over, so today doesn't pull them down. A period still going is compared with the same days of the one before; a finished one with all of it. There is no change to show until the period before was recorded in full. Changes are plain figures, with no color for better or worse.
 - FR-9.9 **Focus:** for the period, focus time against what tracked tasks had planned up to now, the average a day and its change (as in FR-9.8), a bar for each day (or each month of a year), and each label's focus against its plan. Under it, focus by hour of the day, naming the busiest 3 hours; time added by hand has no time of day, so it's left out there. Pointing at a bar, or tapping it, shows its time. Not shown when nothing tracked was planned or done.
-- FR-9.10 **Label page:** every label in the table (FR-9.8), and each label on a goal's page, opens the label's page. It shows the card of the active goal the label is in, which opens the goal, or its next milestone (FR-9.13) if it has no active goal, then for the chosen period (FR-9.2) the label's total, average and change, its map, and its focus (FR-9.9). A label whose time isn't tracked has bars of its time instead of focus.
+- FR-9.10 **Label page:** every label in the table (FR-9.8), and each label on a goal's page, opens the label's page. It shows the card of each active goal with the label, which opens the goal, or its next milestone (FR-9.13) if there is none, then for the chosen period (FR-9.2) the label's total, average and change, its map, and its focus (FR-9.9). A label whose time isn't tracked has bars of its time instead of focus.
 - FR-9.11 **Day split:** where one day's time went, on Today (FR-9.1) for the day shown. Each minute that has passed counts once: a task's time is its label's, and the rest is unknown (FR-13.1). A task counts only if it was done, and then for its whole slot: it has focus time, from the timer or set by hand (FR-2.8), or the timer is on it now; one with an everyday label always was (FR-2.6). Apps are never a part of their own: they explain unknown time on the Unknown time screen (FR-14.3). The list: each part's swatch, name and time, longest first, at most 6 named and the rest as Other, then Unknown, which opens the Unknown time screen (FR-13.3). Today fills in as it goes.
-- FR-9.12 **Streaks.** A label's streak is the number of days in a row it was done (as in FR-9.11), of the days it was planned. A day with nothing planned for the label doesn't break it, so a rest day costs nothing, nor does it add to it; a past day where it was planned and none of it was done ends it. Today adds to it once any of it is done, and can't end it until it's over. It shows as a flame and "12 days", from 2 days, never for an everyday label (FR-2.6), on active goals (the Goals screen and the goal's card), where the goal's labels count together as one, on the label's page, and under the label's name in Statistics' table when the period includes today. Nothing is said when a streak ends or is about to.
+- FR-9.12 **Streaks.** A label's streak is the number of days in a row it was done (as in FR-9.11), of the days it was planned. A day with nothing planned for the label doesn't break it, so a rest day costs nothing, nor does it add to it; a past day where it was planned and none of it was done ends it. Today adds to it once any of it is done, and can't end it until it's over. It shows as a flame and "12 days", from 2 days, never for an everyday label (FR-2.6), on active goals (the Goals screen and the goal's card), where the goal's tasks count together, whatever their labels, on the label's page, and under the label's name in Statistics' table when the period includes today. Nothing is said when a streak ends or is about to.
 - FR-9.13 **Hour milestones.** On its page, a label with no active goal shows all that was done of it so far against the next milestone, with a bar: "47h / 50h". Milestones are 10h, 25h and 50h, then 100h, 250h, 500h, and so on. What was done is its focus (FR-2.8), as for a goal, not the whole of its tasks' slots. A goal has its own target, so its card shows instead.
 - FR-9.14 **Best week.** The week (from Monday) with the most done of a label is marked "Best week" when that week is shown: after its name in Statistics' focus by label, and by its focus on its page. A week earns it by beating one before it, so a label's first week never has it, and this week has it as soon as it goes past the record.
 
@@ -328,7 +329,9 @@ interface Label {
 interface DayTask {
   id: string;              // UUID (tasks once copied from a routine: date + ":" + routine task id)
   date: string;
+  name?: string;           // absent when it goes by its label's (FR-2.1)
   labelId: string;
+  goalId?: string;         // FR-8.3: the goal it's for, which may have been deleted since
   startMin: number;
   endMin: number;
   tracked?: boolean;       // false with an everyday label (FR-2.6), and on old untracked tasks (FR-2.7)
@@ -354,6 +357,7 @@ interface Goal {
   name?: string;           // absent on goals from before they had names (FR-8.2)
   labelId: string;         // the first label, which gives the color
   otherLabelIds?: string[]; // the rest; apart, so an app from before there could be several still reads the first
+  tasksLinked?: boolean;   // its tasks have its id (FR-8.3); absent until the app has done that for a goal from before
   targetMin?: number;      // only on goals from before items had hours (FR-8.2)
   startDate: string;       // inclusive
   endDate: string;         // inclusive
@@ -423,7 +427,7 @@ interface ActiveTimer {
 | Store | Key | Indexes |
 |---|---|---|
 | `labels` | `id` | `name` |
-| `dayTasks` | `id` | `date`, `[labelId+date]` |
+| `dayTasks` | `id` | `date`, `[labelId+date]`, `[goalId+date]` |
 | `focusSessions` | `id` | `dayTaskId`, `[labelId+date]` |
 | `goals` | `id` | `labelId` |
 | `settings` | key | |
@@ -503,7 +507,7 @@ So nothing changes when a phase ends: the break end alert set at focus start sta
 
 ### 6.7 Key flows
 
-**Goal stats (FR-9):** for each goal, query `focusSessions` and `dayTasks` by `[labelId+date]` between `[labelId, startDate]` and `[labelId, endDate]`, for each of its labels:
+**Goal stats (FR-9):** for each goal, query `dayTasks` by `[goalId+date]` between `[goalId, startDate]` and `[goalId, endDate]`, then `focusSessions` by `dayTaskId` for those tasks:
 
 ```ts
 targetMin        = Σ durationMin     over the goal's checklist   // FR-8.2
@@ -714,7 +718,7 @@ The alarm clock was considered as the source and rejected: `AlarmManager.getNext
 | `startDate <= endDate` | Goal form |
 | Hours on every item of a goal's checklist: 1 minute to 1000 hours | Goal page, item page |
 | Goal name 1 to 60 characters, and at least one label | Goal form |
-| No label in two goals with overlapping ranges, not counting completed ones | Goal form, **Reopen** |
+| Task name up to 60 characters | Day task form |
 | Label name not empty and unique | Label picker |
 | Timer can only start on a day task dated today, before its slot ends; a focus stops at the slot's end | Timer |
 | Timer only for tracked tasks | Timer |
@@ -748,10 +752,11 @@ The alarm clock was considered as the source and rejected: `AlarmManager.getNext
 |---|---|
 | iOS silent mode | Vibrate-only is accepted for v1. AlarmKit is deferred (FR-6.2, section 9). |
 | Break auto-start | The break starts automatically when focus ends. The next focus waits for the user to tap start (FR-5.7). |
-| Expected pace | Based on scheduled hours for the label, with a calendar-day fallback when nothing is scheduled (FR-9, FR-9.4). |
+| Expected pace | Based on scheduled hours for the goal, with a calendar-day fallback when nothing is scheduled (FR-9, FR-9.4). |
 | Timer across midnight | Credited in full to the day the session started (FR-5.12). |
 | Backup and moving data between devices | Cloud sync replaces the planned JSON export/import (FR-11). |
 | Goal target | Worked out from the checklist when shown, not stored, so devices that add items offline always agree on it (FR-8.2). |
+| What counts towards a goal | Each task names its goal. Counting by label meant two goals couldn't share one, and all the time on it counted whether or not it was for the goal (FR-8.3). Suggested names fill the goal in, so it isn't picked every time (FR-4.5). |
 | Goal checklists | An item points straight at its goal, with no list record between them, so two offline devices can't create two lists for one goal, and older app versions don't show checklists in the Todo tab (FR-8.4). |
 | Description format | Stored as HTML. It is only ever shown by loading it into the editor, which drops anything outside its own formatting (scripts, styles, event handlers), so a stored description can't run code (FR-12.6). |
 | Filled-in time | Saved as tasks, not a new kind of record: it reuses the timeline, sync and midnight splitting (FR-13.4). |

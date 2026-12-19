@@ -1,4 +1,5 @@
 import { RECORD_KINDS, type PendingChange, type RecordKind, type SyncState } from '../domain/types';
+import { linkTasksToGoals } from '../db/linkTasksToGoals';
 import { moveTrackingToTasks } from '../db/moveTrackingToTasks';
 import { SINGLETON_KEY, type TimeTrackerDB } from '../db/schema';
 import { syncedTable } from '../db/tracking';
@@ -55,8 +56,9 @@ export async function syncOnce(db: TimeTrackerDB, api: SyncApi, onCleared?: () =
   const pushed = (await getSyncState(db)).clearedRev !== undefined && (await pushUnlessCleared(db, api, result));
   await pullRemote(db, api, result, onCleared);
   if (!pushed) await pushPending(db, api, result);
-  // What it changes is pushed on the next run, which the new pending changes start.
+  // What these change is pushed on the next run, which the new pending changes start.
   await moveTrackingToTasks(db);
+  await linkTasksToGoals(db);
   await patchSyncState(db, { lastSyncedAt: Date.now(), lastError: null });
   return result;
 }

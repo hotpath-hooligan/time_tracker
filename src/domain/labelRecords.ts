@@ -80,7 +80,7 @@ export function labelRecords({ tasks, sessions, today, timedTaskId }: Input): Ma
   return new Map([...records].filter(([labelId]) => focused.has(labelId)));
 }
 
-/** FR-9.12: a goal's streak: that of its labels' tasks taken together, as if they had one label. */
+/** FR-9.12: a goal's streak: that of its tasks taken together, whatever their labels. */
 export function combinedStreakDays(input: Input): number {
   const tasks = input.tasks.filter((t) => !isSystemLabel(t.labelId)).map((t) => ({ ...t, labelId: 'goal' }));
   return labelRecords({ ...input, tasks }).get('goal')?.streakDays ?? 0;

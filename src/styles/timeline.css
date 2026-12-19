@@ -114,6 +114,22 @@ button.block-button:active:not(:disabled) {
   white-space: nowrap;
 }
 
+/* The label, after a name of the task's own, on the same line of text. */
+.block-label,
+.block-tag {
+  align-self: baseline;
+}
+
+.block-tag {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .block-sub {
   display: flex;
   align-items: center;

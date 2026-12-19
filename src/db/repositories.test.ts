@@ -85,15 +85,71 @@ describe('repositories', () => {
     expect((await repos.settings.getTimer()).focusMin).toBe(50);
   });
 
-  it('rejects overlapping goals for the same label (FR-8.3)', async () => {
-    const label = await repos.labels.create('fr', '#000000');
-    await repos.goals.save({ labelId: label.id, startDate: '2026-12-01', endDate: '2026-12-10' });
-    await expect(
-      repos.goals.save({ labelId: label.id, startDate: '2026-12-10', endDate: '2026-12-20' }),
-    ).rejects.toBeInstanceOf(ValidationError);
-    await expect(
-      repos.goals.save({ labelId: label.id, startDate: '2026-12-11', endDate: '2026-12-20' }),
-    ).resolves.toBeDefined();
+  it('lets any number of goals share a label and dates (FR-8.2)', async () => {
+    const [fr, books] = await Promise.all(['fr', 'books'].map((n) => repos.labels.create(n, '#000000')));
+    const dates = { startDate: '2026-12-01', endDate: '2026-12-10' };
+    await repos.goals.save({ name: 'A', labelId: fr.id, otherLabelIds: [books.id], ...dates });
+    await repos.goals.save({ name: 'B', labelId: fr.id, otherLabelIds: [books.id], ...dates });
+    expect(await repos.goals.list()).toHaveLength(2);
+  });
+
+  it('counts a task towards the goal it names, whatever the labels (FR-8.3)', async () => {
+    const [fr, books] = await Promise.all(['fr', 'books'].map((n) => repos.labels.create(n, '#000000')));
+    const dates = { startDate: '2026-12-01', endDate: '2026-12-10' };
+    const a = await repos.goals.save({ name: 'A', labelId: fr.id, ...dates });
+    const b = await repos.goals.save({ name: 'B', labelId: fr.id, ...dates });
+    const save = (startMin: number, rest: { labelId: string; goalId?: string; id?: string }) =>
+      repos.days.saveTask({ date: '2026-12-10', startMin, endMin: startMin + 60, ...rest });
+    const forA = await save(0, { labelId: fr.id, goalId: a.id });
+    const otherLabel = await save(60, { labelId: books.id, goalId: a.id });
+    const none = await save(120, { labelId: fr.id });
+    // A set: tasks of one day come in no set order.
+    const tasksOf = async (id: string) =>
+      new Set((await repos.goals.listDayTasks(id, '2026-12-01', '2026-12-10')).map((t) => t.id));
+    expect(await tasksOf(a.id)).toEqual(new Set([forA.id, otherLabel.id]));
+    expect(await tasksOf(b.id)).toEqual(new Set());
+    expect(none).not.toHaveProperty('goalId');
+
+    await save(0, { id: forA.id, labelId: fr.id, goalId: b.id });
+    expect(await tasksOf(a.id)).toEqual(new Set([otherLabel.id]));
+    expect(await tasksOf(b.id)).toEqual(new Set([forA.id]));
+    await save(0, { id: forA.id, labelId: fr.id });
+    expect(await tasksOf(b.id)).toEqual(new Set());
+  });
+
+  it("keeps a task's own name, but not one that is its label's (FR-2.1)", async () => {
+    const fr = await repos.labels.create('French', '#000000');
+    const slot = { date: '2026-12-10', labelId: fr.id, startMin: 0, endMin: 60 };
+    const task = await repos.days.saveTask({ ...slot, name: '  Chapter   3 ' });
+    expect(task.name).toBe('Chapter 3');
+    await expect(repos.days.saveTask({ ...slot, startMin: 30 })).rejects.toThrow('Overlaps Chapter 3 00:00–01:00');
+    for (const name of ['', '  ', 'french']) {
+      expect(await repos.days.saveTask({ ...slot, id: task.id, name })).not.toHaveProperty('name');
+    }
+    await expect(repos.days.saveTask({ ...slot, id: task.id, name: 'x'.repeat(61) })).rejects.toThrow('60 characters');
+  });
+
+  it('puts the name and goal on both parts of a task that runs past midnight (FR-4.4)', async () => {
+    const fr = await repos.labels.create('fr', '#000000');
+    await repos.days.saveTask({ date: '2026-12-10', name: 'Essay', labelId: fr.id, goalId: 'g', startMin: 1380, endMin: 60 });
+    const parts = [...(await repos.days.listTasks('2026-12-10')), ...(await repos.days.listTasks('2026-12-11'))];
+    expect(parts).toMatchObject([
+      { name: 'Essay', goalId: 'g', endMin: 1440 },
+      { name: 'Essay', goalId: 'g', endMin: 60 },
+    ]);
+  });
+
+  it('lists the latest tasks first (FR-4.5)', async () => {
+    const fr = await repos.labels.create('fr', '#000000');
+    for (const [date, startMin] of [['2026-12-10', 600], ['2026-12-11', 0], ['2026-12-10', 0], ['2026-12-11', 600]] as const) {
+      await repos.days.saveTask({ date, labelId: fr.id, startMin, endMin: startMin + 60 });
+    }
+    expect((await repos.days.listLatest()).map((t) => `${t.date} ${t.startMin}`)).toEqual([
+      '2026-12-11 600',
+      '2026-12-11 0',
+      '2026-12-10 600',
+      '2026-12-10 0',
+    ]);
   });
 
   it('gives a goal a name and several labels (FR-8.2)', async () => {
@@ -113,18 +169,6 @@ describe('repositories', () => {
     const edited = await repos.goals.save({ id: goal.id, labelId: books.id, ...dates });
     expect(edited).toMatchObject({ name: 'Pass B1', labelId: books.id });
     expect(edited).not.toHaveProperty('otherLabelIds');
-  });
-
-  it('rejects overlapping goals for any of their labels, and says which (FR-8.3)', async () => {
-    const [fr, books, films] = await Promise.all(['fr', 'books', 'films'].map((n) => repos.labels.create(n, '#000000')));
-    const dates = { startDate: '2026-12-01', endDate: '2026-12-10' };
-    const first = await repos.goals.save({ name: 'A', labelId: fr.id, otherLabelIds: [books.id], ...dates });
-    const second = { name: 'B', labelId: films.id, otherLabelIds: [books.id] };
-    await expect(repos.goals.save({ ...second, ...dates })).rejects.toThrow('books already has a goal');
-    await expect(repos.goals.save({ name: 'B', labelId: books.id, ...dates })).rejects.toThrow('books already has a goal');
-    await expect(repos.goals.save({ ...second, startDate: '2026-12-11', endDate: '2026-12-12' })).resolves.toBeDefined();
-    // Its own labels don't clash with it.
-    await expect(repos.goals.save({ ...first, endDate: '2026-12-09' })).resolves.toBeDefined();
   });
 });
 
@@ -189,14 +233,14 @@ const doneSec = async (task: { id: string; date: string }) => (await repos.focus
 describe('everyday labels (FR-2.6)', () => {
   it('take no focus, and are stored once a task has one', async () => {
     expect(await repos.labels.list()).toEqual([]);
-    const task = await repos.days.saveTask({ date: PAST, labelId: SLEEP.id, ...hour });
+    const task = await repos.days.saveTask({ date: PAST, labelId: SLEEP.id, goalId: 'g', ...hour });
     expect(await repos.labels.list()).toMatchObject([SLEEP]);
     expect(await db.pendingChanges.get(['label', SLEEP.id])).toBeDefined();
     expect(isTracked(task)).toBe(false);
     await expect(repos.focus.addManual(task.id, 10, '2026-12-13')).rejects.toThrow('not tracked');
     await repos.days.setDonePct(task.id, 50);
     expect(await repos.days.getTask(task.id)).toEqual(task);
-    expect(await repos.goals.listDayTasksForLabel(SLEEP.id, PAST, PAST)).toEqual([]);
+    expect(task).not.toHaveProperty('goalId');
   });
 
   it("can't be created again, and keep a color they already had", async () => {
@@ -626,15 +670,12 @@ describe('completing goals (FR-8.6)', () => {
     expect(await repos.goals.get(goal.id)).toMatchObject({ completedOn, targetMin: 600, endDate: '2026-12-20' });
   });
 
-  it('lets the label have its next goal, and then not be opened again over it (FR-8.3)', async () => {
+  it('opens again alongside a later goal with the same label', async () => {
     const label = await repos.labels.create('fr', '#000000');
     const first = await repos.goals.save({ labelId: label.id, ...dates });
     await repos.goals.setCompleted(first.id, true);
-    const second = await repos.goals.save({ labelId: label.id, ...dates });
-    await expect(repos.goals.setCompleted(first.id, false)).rejects.toThrow('overlapping dates');
-
-    await repos.goals.delete(second.id);
-    await expect(repos.goals.setCompleted(first.id, false)).resolves.toBeDefined();
+    await repos.goals.save({ labelId: label.id, ...dates });
+    expect(await repos.goals.setCompleted(first.id, false)).not.toHaveProperty('completedOn');
   });
 
   it('refuses a goal that was deleted', async () => {

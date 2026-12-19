@@ -2,6 +2,7 @@ import { format, parseISO } from 'date-fns';
 import { goalLabelIds } from '../domain/goals';
 import { labelIdFor, MAX_LABEL_LENGTH } from '../domain/ids';
 import { isSystemLabel, SYSTEM_LABELS } from '../domain/systemLabels';
+import { taskName } from '../domain/taskNames';
 import type { NewFocusSession } from '../domain/timer';
 import { shiftDate } from '../domain/focusHistory';
 import {
@@ -21,6 +22,7 @@ import {
   MAX_GOAL_NAME,
   MAX_ITEM_HOURS,
   MAX_NOTE_LENGTH,
+  MAX_TASK_NAME,
   MAX_TODO_ITEM_BYTES,
   MAX_TODO_LIST_NAME,
   MAX_TODO_TEXT,
@@ -53,10 +55,13 @@ function assertRange(r: TimeRange) {
 type Input<T> = Omit<T, 'updatedAt'>;
 
 /** What the user sets on a task. The rest follows from its label (FR-2.6) and what was done. */
-type TaskInput = Pick<DayTask, 'date' | 'labelId' | 'startMin' | 'endMin'> & { id?: string };
+type TaskInput = Pick<DayTask, 'date' | 'name' | 'labelId' | 'goalId' | 'startMin' | 'endMin'> & { id?: string };
 
 /** Past this many tasks, reading every session once is quicker than looking up each task's. */
 const MANY_TASKS = 1000;
+
+/** How many of the latest tasks to look through for names to suggest (FR-4.5): some months of them. */
+const LATEST_TASKS = 1000;
 
 const formatDateShort = (date: ISODate) => format(parseISO(date), 'EEE d MMM');
 
@@ -107,6 +112,16 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     listForLabel: (labelId: string, from: ISODate, to: ISODate) =>
       getDb().dayTasks.where('[labelId+date]').between([labelId, from], [labelId, to], true, true).toArray(),
 
+    /** The day tasks put towards a goal (FR-8.3) from `from` to `to`, inclusive, tracked or not. */
+    listForGoal: (goalId: string, from: ISODate, to: ISODate) =>
+      getDb().dayTasks.where('[goalId+date]').between([goalId, from], [goalId, to], true, true).toArray(),
+
+    /** FR-4.5: the latest tasks, by their own time, latest first. */
+    listLatest: async (): Promise<DayTask[]> =>
+      (await getDb().dayTasks.orderBy('date').reverse().limit(LATEST_TASKS).toArray()).sort(
+        (a, b) => b.date.localeCompare(a.date) || b.startMin - a.startMin,
+      ),
+
     /**
      * FR-4.1, FR-4.3: add or edit a task on one day. Label changes move focus time with it.
      * FR-4.4: a task that runs past midnight is saved as two tasks, this day's part and the next
@@ -123,7 +138,8 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
         const task = await putDayTask(db, thisDay, filled, (clash) => `Overlaps ${clash} on this day`);
         if (split?.nextDay) {
           const nextDate = shiftDate(input.date, 1);
-          const nextPart = { date: nextDate, labelId: input.labelId, ...split.nextDay };
+          const { name, labelId, goalId } = input;
+          const nextPart = { date: nextDate, name, labelId, goalId, ...split.nextDay };
           await putDayTask(
             db,
             nextPart,
@@ -209,9 +225,16 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     await deleteTracked(db, 'focusSession', extra.map((s) => s.id));
   }
 
+  /** FR-2.1: '' when it has none of its own. Its label's name isn't one: it goes by that anyway. */
+  function checkTaskName(name = '', labelId: string): string {
+    const clean = name.replace(/\s+/g, ' ').trim();
+    if (clean.length > MAX_TASK_NAME) throw new ValidationError(`Keep the name to ${MAX_TASK_NAME} characters`);
+    return labelIdFor(clean) === labelId ? '' : clean;
+  }
+
   async function putDayTask(
     db: TimeTrackerDB,
-    { id, date, labelId, startMin, endMin }: TaskInput,
+    { id, date, name, labelId, goalId, startMin, endMin }: TaskInput,
     filled: boolean,
     /** Gets the clashing task as "LLD 00:00–02:00", so the user knows what to move. */
     overlapMessage: (clash: string) => string,
@@ -220,8 +243,8 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     const others = (await db.dayTasks.where('date').equals(date).toArray()).filter((t) => t.id !== id);
     const clash = findOverlap(slot, others);
     if (clash) {
-      const name = (await db.labels.get(clash.labelId))?.name ?? 'a task';
-      throw new ValidationError(overlapMessage(`${name} ${formatHHmm(clash.startMin)}–${formatHHmm(clash.endMin)}`));
+      const clashName = taskName(clash, await db.labels.get(clash.labelId)) ?? 'a task';
+      throw new ValidationError(overlapMessage(`${clashName} ${formatHHmm(clash.startMin)}–${formatHHmm(clash.endMin)}`));
     }
     const existing = id ? await db.dayTasks.get(id) : undefined;
     const system = SYSTEM_LABELS.find((l) => l.id === labelId);
@@ -237,7 +260,9 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       : oldUntracked
         ? { tracked: false, ...doneFields(donePct(existing)) }
         : {};
-    const [task] = await putTracked<DayTask>(db, 'dayTask', [{ ...slot, id: id ?? newId(), ...untracked }]);
+    const ownName = checkTaskName(name, labelId);
+    const details = { ...(ownName && { name: ownName }), ...(goalId && !system && { goalId }) };
+    const [task] = await putTracked<DayTask>(db, 'dayTask', [{ ...slot, ...details, id: id ?? newId(), ...untracked }]);
     if (existing && existing.labelId !== task.labelId) {
       const sessions = await db.focusSessions.where('dayTaskId').equals(task.id).toArray();
       await putTracked<FocusSession>(db, 'focusSession', sessions.map((s) => ({ ...s, labelId: task.labelId })));
@@ -354,20 +379,6 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
   };
 
   // ---- Goals (FR-8) ----
-  /** FR-8.3, for each of its labels. A completed goal doesn't count, so a label can have its next one right away (FR-8.6). */
-  async function assertNoGoalOverlap(db: TimeTrackerDB, goal: Omit<Goal, 'updatedAt'>) {
-    if (goal.completedOn !== undefined) return;
-    const overlapping = (await db.goals.toArray()).filter(
-      (g) =>
-        g.id !== goal.id && g.completedOn === undefined && g.startDate <= goal.endDate && goal.startDate <= g.endDate,
-    );
-    const taken = new Set(overlapping.flatMap(goalLabelIds));
-    const clash = goalLabelIds(goal).find((id) => taken.has(id));
-    if (clash === undefined) return;
-    const label = await db.labels.get(clash);
-    throw new ValidationError(`${label?.name ?? 'This label'} already has a goal for overlapping dates`);
-  }
-
   const goals = {
     list: () => getDb().goals.toArray(),
 
@@ -382,19 +393,19 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       const otherLabelIds = goalLabelIds(input).slice(1);
       if (startDate > endDate) throw new ValidationError('Start date must be on or before end date');
       const db = getDb();
-      return db.transaction('rw', tracked(db, db.goals, db.labels), async () => {
+      return db.transaction('rw', tracked(db, db.goals), async () => {
         const previous: Partial<Goal> = (input.id !== undefined && (await db.goals.get(input.id))) || {};
         const { otherLabelIds: _old, ...kept } = previous;
         const next = {
           ...kept,
           id: input.id ?? newId(),
+          ...(input.id === undefined && { tasksLinked: true }),
           ...(name !== undefined && { name }),
           labelId,
           ...(otherLabelIds.length > 0 && { otherLabelIds }),
           startDate,
           endDate,
         };
-        await assertNoGoalOverlap(db, next);
         const [goal] = await putTracked<Goal>(db, 'goal', [next]);
         return goal;
       });
@@ -403,19 +414,18 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     /** FR-8.6: marks the goal complete as of today, or opens it again. */
     async setCompleted(id: string, completed: boolean): Promise<Goal> {
       const db = getDb();
-      return db.transaction('rw', tracked(db, db.goals, db.labels), async () => {
+      return db.transaction('rw', tracked(db, db.goals), async () => {
         const goal = await db.goals.get(id);
         if (!goal) throw new ValidationError('This goal no longer exists');
         if ((goal.completedOn !== undefined) === completed) return goal;
         const { completedOn: _old, ...open } = goal;
         const next = completed ? { ...open, completedOn: toISODate(new Date()) } : open;
-        await assertNoGoalOverlap(db, next);
         const [saved] = await putTracked<Goal>(db, 'goal', [next]);
         return saved;
       });
     },
 
-    /** Deletes the goal and its checklist (FR-8.4). */
+    /** Deletes the goal and its checklist (FR-8.4). Its tasks stay; their goalId then means nothing. */
     delete(id: string) {
       const db = getDb();
       return db.transaction('rw', tracked(db, db.goals, db.todoItems), async () => {
@@ -425,9 +435,9 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       });
     },
 
-    /** Untracked tasks (FR-2.6) don't count towards the goal. */
-    listDayTasksForLabel: async (labelId: string, from: ISODate, to: ISODate) =>
-      (await days.listForLabel(labelId, from, to)).filter((t) => isTracked(t)),
+    /** The tasks that count towards the goal: untracked ones (FR-2.7) don't. */
+    listDayTasks: async (goalId: string, from: ISODate, to: ISODate) =>
+      (await days.listForGoal(goalId, from, to)).filter((t) => isTracked(t)),
   };
 
   // ---- Settings (synced) and active timer (device-local) ----

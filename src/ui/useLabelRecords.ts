@@ -1,7 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
 import { repos } from '../db/repositories';
-import { goalLabelIds } from '../domain/goals';
 import { combinedStreakDays, labelRecords, type LabelRecord } from '../domain/labelRecords';
 import type { Goal, ISODate } from '../domain/types';
 import { useTimedTaskId } from './useTimedTaskId';
@@ -26,16 +25,12 @@ export function useLabelRecords(today: ISODate, labelId?: string): Map<string, L
   return useMemo(() => data && labelRecords({ ...data, today, timedTaskId }), [data, today, timedTaskId]);
 }
 
-/** FR-9.12: a goal's live streak, over all its labels. undefined while loading. */
+/** FR-9.12: a goal's live streak, over all its tasks. undefined while loading. */
 export function useGoalStreak(goal: Goal, today: ISODate): number | undefined {
   const timedTaskId = useTimedTaskId();
-  const labelIds = goalLabelIds(goal);
   const data = useLiveQuery(async () => {
-    const [tasks, sessions] = await Promise.all([
-      Promise.all(labelIds.map((id) => repos.days.listForLabel(id, START, today))),
-      Promise.all(labelIds.map((id) => repos.focus.listForLabel(id, START, today))),
-    ]);
-    return { tasks: tasks.flat(), sessions: sessions.flat() };
-  }, [today, labelIds.join('\n')]);
+    const tasks = await repos.days.listForGoal(goal.id, START, today);
+    return { tasks, sessions: await repos.focus.listForTasks(tasks.map((t) => t.id)) };
+  }, [today, goal.id]);
   return useMemo(() => data && combinedStreakDays({ ...data, today, timedTaskId }), [data, today, timedTaskId]);
 }

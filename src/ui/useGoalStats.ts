@@ -2,7 +2,6 @@ import { format, parseISO } from 'date-fns';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
 import { repos } from '../db/repositories';
-import { goalLabelIds } from '../domain/goals';
 import { computeGoalStats, goalTargetMin, type GoalStats } from '../domain/goalStats';
 import { formatDuration } from '../domain/time';
 import type { Goal, ISODate } from '../domain/types';
@@ -15,16 +14,14 @@ import { useNowMin } from './useNowMin';
  */
 export function useGoalStats(goal: Goal, today: ISODate): GoalStats | undefined {
   const nowMin = useNowMin();
-  const labelIds = goalLabelIds(goal);
   const data = useLiveQuery(async () => {
-    const { startDate, endDate } = goal;
-    const [tasks, sessions, items] = await Promise.all([
-      Promise.all(labelIds.map((id) => repos.goals.listDayTasksForLabel(id, startDate, endDate))),
-      Promise.all(labelIds.map((id) => repos.focus.listForLabel(id, startDate, endDate))),
+    const tasks = await repos.goals.listDayTasks(goal.id, goal.startDate, goal.endDate);
+    const [sessions, items] = await Promise.all([
+      repos.focus.listForTasks(tasks.map((t) => t.id)),
       repos.todos.listItems(goal.id),
     ]);
-    return { tasks: tasks.flat(), sessions: sessions.flat(), items };
-  }, [goal.id, labelIds.join('\n'), goal.startDate, goal.endDate]);
+    return { tasks, sessions, items };
+  }, [goal.id, goal.startDate, goal.endDate]);
   return useMemo(
     () =>
       data ? computeGoalStats(goal, goalTargetMin(goal, data.items), data.tasks, data.sessions, today, nowMin) : undefined,

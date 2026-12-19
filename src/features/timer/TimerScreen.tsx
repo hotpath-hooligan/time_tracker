@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { timer } from '../../app/timerService';
 import { repos } from '../../db/repositories';
+import { taskName } from '../../domain/taskNames';
 import { slotEndAt, slotLeftSec } from '../../domain/timer';
 import { formatDuration, formatHHmm } from '../../domain/time';
 import { isTracked, type DayTask } from '../../domain/types';
@@ -170,7 +171,7 @@ export function TimerScreen() {
         <label className="task-switch">
           <span className="dot" aria-hidden />
           <span className="task-switch-text" aria-hidden>
-            <strong>{label?.name ?? 'Unknown label'}</strong>
+            <strong>{taskName(selected, label) ?? 'Unknown label'}</strong>
             <span>
               {formatHHmm(selected.startMin)}–{formatHHmm(selected.endMin)}
             </span>
@@ -179,7 +180,7 @@ export function TimerScreen() {
           <select aria-label="Task" value={selected.id} onChange={(e) => setParams({ task: e.target.value }, { replace: true })}>
             {tasks.map((x) => (
               <option key={x.id} value={x.id}>
-                {formatHHmm(x.startMin)}–{formatHHmm(x.endMin)} {labels.byId.get(x.labelId)?.name}
+                {formatHHmm(x.startMin)}–{formatHHmm(x.endMin)} {taskName(x, labels.byId.get(x.labelId))}
               </option>
             ))}
           </select>
@@ -251,7 +252,7 @@ export function TimerScreen() {
           This task's time slot ended at {formatHHmm(selected.endMin)}.{' '}
           {nextTask ? (
             <button className="link" onClick={() => setParams({ task: nextTask.id }, { replace: true })}>
-              Go to {labels.byId.get(nextTask.labelId)?.name} ({formatHHmm(nextTask.startMin)})
+              Go to {taskName(nextTask, labels.byId.get(nextTask.labelId))} ({formatHHmm(nextTask.startMin)})
             </button>
           ) : (
             'No other task today is still to come.'

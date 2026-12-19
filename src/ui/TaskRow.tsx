@@ -1,5 +1,6 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { formatDuration, formatHHmm, type TimeRange } from '../domain/time';
+import { taskName } from '../domain/taskNames';
 import { timeline, type Gap } from '../domain/timeline';
 import type { Label } from '../domain/types';
 import { PlusIcon } from './icons';
@@ -10,6 +11,8 @@ const NO_LABEL_COLOR = '#9ca3af';
 interface Props {
   startMin: number;
   endMin: number;
+  /** The task's own name, if it has one. */
+  name?: string;
   label: Label | undefined;
   onClick?: () => void;
   /** Hold (or right-click) the row, e.g. to edit the task. */
@@ -31,6 +34,7 @@ interface Props {
 export function TaskRow({
   startMin,
   endMin,
+  name,
   label,
   onClick,
   onLongPress,
@@ -50,7 +54,8 @@ export function TaskRow({
   const content = (
     <>
       <span className="block-head">
-        <span className="block-label">{label?.name ?? 'Unknown label'}</span>
+        <span className="block-label">{taskName({ name }, label) ?? 'Unknown label'}</span>
+        {name !== undefined && label && <span className="block-tag">{label.name}</span>}
         {highlight && <span className="badge">Now</span>}
       </span>
       {control ? (

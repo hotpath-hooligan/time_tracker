@@ -50,4 +50,20 @@ describe('schema upgrades', () => {
     expect((await db.tombstones.toArray()).map((t) => t.id)).toEqual(['d0']);
     db.close();
   });
+
+  it('v5 finds the tasks already there by their goal', async () => {
+    const name = `test-${crypto.randomUUID()}`;
+    const old = new Dexie(name);
+    old.version(4).stores({ dayTasks: 'id, date, [labelId+date]' });
+    await old.table('dayTasks').bulkPut([
+      { id: 'd1', date: '2026-12-10', labelId: 'fr', goalId: 'g', updatedAt: 1 },
+      { id: 'd2', date: '2026-12-10', labelId: 'fr', updatedAt: 1 },
+    ]);
+    old.close();
+
+    const db = new TimeTrackerDB(name);
+    const found = await db.dayTasks.where('[goalId+date]').between(['g', '2026-12-01'], ['g', '2026-12-31']).toArray();
+    expect(found.map((t) => t.id)).toEqual(['d1']);
+    db.close();
+  });
 });

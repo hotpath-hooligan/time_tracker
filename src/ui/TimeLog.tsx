@@ -2,6 +2,7 @@ import { format, parseISO } from 'date-fns';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type FormEvent } from 'react';
 import { repos } from '../db/repositories';
+import { taskName } from '../domain/taskNames';
 import { formatDuration, formatHHmm } from '../domain/time';
 import { MAX_NOTE_LENGTH, type DayTask, type FocusSession, type ISODate, type Label } from '../domain/types';
 import { errorMessage } from './common';
@@ -55,7 +56,7 @@ export function TimeLog({ task, label, today, onClose }: Props) {
     }
   }
 
-  const title = `${label?.name ?? 'Task'} · ${format(parseISO(task.date), 'EEE d MMM')}`;
+  const title = `${taskName(task, label) ?? 'Task'} · ${format(parseISO(task.date), 'EEE d MMM')}`;
 
   return (
     <Modal title={title} onClose={onClose}>

@@ -8,7 +8,7 @@ interface Props {
   /** The title still names the dialog for screen readers; the content heads it instead. */
   hideTitle?: boolean;
   className?: string;
-  /** Opens with the title focused, not the first field, so a phone's keyboard doesn't cover the rest. Needs a shown title. */
+  /** Opens with the title focused, or the dialog without one, not the first field, so a phone's keyboard doesn't cover the rest. */
   quiet?: boolean;
 }
 
@@ -26,14 +26,16 @@ export function Modal({ title, onClose, children, hideTitle = false, className, 
     // showModal focuses what has this attribute, which React doesn't write out.
     heading.current?.toggleAttribute('autofocus', quiet);
     dialog?.showModal();
+    if (quiet && hideTitle) dialog?.focus();
     return () => dialog?.close();
-  }, [quiet]);
+  }, [quiet, hideTitle]);
 
   return (
     <dialog
       ref={ref}
       className={className ? `modal ${className}` : 'modal'}
       aria-label={title}
+      tabIndex={quiet && hideTitle ? -1 : undefined}
       style={{ '--kb': `${keyboard}px` } as CSSProperties}
       onCancel={(e) => {
         e.preventDefault();

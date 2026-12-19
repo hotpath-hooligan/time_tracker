@@ -29,7 +29,11 @@ export const isTracked = (task: Pick<DayTask, 'labelId' | 'tracked'>): boolean =
 export interface DayTask extends Synced {
   id: string; // UUID. Tasks copied from a routine before routines were removed: date + ":" + routine task id
   date: ISODate;
+  /** What it's called. Absent when it goes by its label's name: see taskName. */
+  name?: string;
   labelId: string;
+  /** FR-8.3: the goal its focus counts towards, if any. The goal may have been deleted since. Never with a system label. */
+  goalId?: string;
   startMin: number;
   endMin: number;
   /**
@@ -45,6 +49,8 @@ export interface DayTask extends Synced {
   /** How much of it was done, 1 to 99, when not all of it. Read it with donePct. */
   donePct?: number;
 }
+
+export const MAX_TASK_NAME = 60;
 
 /** FR-2.7: how much of an old untracked task was done, 0 to 100. */
 export const donePct = (task: Pick<DayTask, 'done' | 'donePct'>): number => (task.done ? (task.donePct ?? 100) : 0);
@@ -74,6 +80,11 @@ export interface Goal extends Synced {
   labelId: string;
   /** The rest, if any. Apart from the first so that an app from before there could be several still reads that. */
   otherLabelIds?: string[];
+  /**
+   * Set once the tasks that count towards it have its id (FR-8.3). Absent on goals from when their labels
+   * decided that, until linkTasksToGoals has been over them.
+   */
+  tasksLinked?: boolean;
   /** Only on goals from before checklist items had hours: the target until every item has them (FR-8.2). */
   targetMin?: number;
   startDate: ISODate; // inclusive

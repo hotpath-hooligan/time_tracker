@@ -134,6 +134,7 @@ export function UnknownScreen() {
             key={t.id}
             startMin={t.startMin}
             endMin={t.endMin}
+            name={t.name}
             label={labels.byId.get(t.labelId)}
             dimmed={!isTracked(t)}
             meta={`${isDone(t) ? '' : '0m of '}${formatDuration(t.endMin - t.startMin)}`}

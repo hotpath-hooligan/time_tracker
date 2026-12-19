@@ -1,6 +1,7 @@
 import { App as CapacitorApp } from '@capacitor/app';
 import { hasCurrentDb } from '../db/current';
 import { repos } from '../db/repositories';
+import { taskName } from '../domain/taskNames';
 import * as engine from '../domain/timer';
 import type { ActiveTimer, BreakPhase } from '../domain/types';
 import { getTimerAlerts, isNative } from '../platform';
@@ -44,7 +45,8 @@ async function scheduleAlerts(t: ActiveTimer | null) {
   if (!t) return alerts.replace([]);
 
   const task = await repos.days.getTask(t.dayTaskId);
-  const labelName = (task && (await repos.labels.list()).find((l) => l.id === task.labelId)?.name) ?? 'your task';
+  const label = task && (await repos.labels.list()).find((l) => l.id === task.labelId);
+  const name = (task && taskName(task, label)) ?? 'your task';
   const now = Date.now();
 
   // At a phase end this runs as that phase's alert is due. replace() leaves a due alert alone,
@@ -60,14 +62,14 @@ async function scheduleAlerts(t: ActiveTimer | null) {
               at: a.at,
               title: 'Focus complete',
               body: t.usesUpTask
-                ? `${labelName}'s planned time is done. Time for a ${BREAK_NAME[a.phase]}.`
-                : `Time for a ${BREAK_NAME[a.phase]}. ${labelName} session saved.`,
+                ? `${name}'s planned time is done. Time for a ${BREAK_NAME[a.phase]}.`
+                : `Time for a ${BREAK_NAME[a.phase]}. ${name} session saved.`,
             }
           : {
               id: BREAK_END_ID,
               at: a.at,
               title: 'Break over',
-              body: t.usesUpTask ? 'Time to move on to your next task.' : `Ready for the next ${labelName} session?`,
+              body: t.usesUpTask ? 'Time to move on to your next task.' : `Ready for the next ${name} session?`,
             },
       ),
   );

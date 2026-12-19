@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useLocation } from 'react-router-dom';
 import { timer } from '../../app/timerService';
 import { repos } from '../../db/repositories';
+import { taskName } from '../../domain/taskNames';
 import { getTimerAlerts } from '../../platform';
 import { useLabels } from '../../ui/common';
 import { PauseIcon, PlayIcon } from '../../ui/icons';
@@ -38,7 +39,7 @@ export function TimerBar() {
     <div className="timer-bar" style={{ '--c': label?.color } as CSSProperties}>
       <Link className="timer-bar-link" to={`/timer?task=${task.id}`}>
         <span className="timer-bar-text">
-          <strong>{label?.name}</strong> · {PHASE_LABEL[t.phase]}
+          <strong>{taskName(task, label)}</strong> · {PHASE_LABEL[t.phase]}
           {paused && ' (paused)'}
         </span>
         <span className="countdown-small">{t.phase === 'ready' ? 'Start next' : formatCountdown(view.remainingMs)}</span>

@@ -84,5 +84,7 @@ export class TimeTrackerDB extends Dexie {
         await tx.table('pendingChanges').filter(removed).delete();
         await tx.table('tombstones').filter(removed).delete();
       });
+    // A goal's tasks, found by the goal they're for (FR-8.3).
+    this.version(5).stores({ dayTasks: 'id, date, [labelId+date], [goalId+date]' });
   }
 }
