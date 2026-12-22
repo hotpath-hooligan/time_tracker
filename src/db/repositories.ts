@@ -1,4 +1,5 @@
 import { format, parseISO } from 'date-fns';
+import { groupItems, isChecklistDone } from '../domain/checklist';
 import { goalLabelIds } from '../domain/goals';
 import { labelIdFor, MAX_LABEL_LENGTH } from '../domain/ids';
 import { isSystemLabel, SYSTEM_LABELS } from '../domain/systemLabels';
@@ -566,6 +567,40 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     return saved;
   }
 
+  /**
+   * After a change to a list's items: ticks each objective whose sub-objectives are all ticked and
+   * unticks the rest (FR-8.4), then marks the list complete, or open again, by whether every item is
+   * ticked (FR-12.7). Call inside a transaction over todoLists, goals and todoItems.
+   */
+  async function settle(db: TimeTrackerDB, listId: string): Promise<void> {
+    const items = await db.todoItems.where('listId').equals(listId).toArray();
+    const { subsOf } = groupItems(items);
+    let doneAt = nextStamp(items.map((i) => i.doneAt ?? 0));
+    const changed: TodoItem[] = [];
+    for (const item of items) {
+      const subs = subsOf.get(item.id);
+      if (!subs) continue;
+      const done = subs.every((i) => i.done);
+      if (item.done !== done) changed.push({ ...item, done, doneAt: done ? doneAt++ : null });
+    }
+    if (changed.length > 0) await putTracked<TodoItem>(db, 'todoItem', changed);
+
+    const complete = isChecklistDone(items);
+    const today = toISODate(new Date());
+    const list = await db.todoLists.get(listId);
+    if (list) {
+      const { completedOn, ...open } = list;
+      if ((completedOn !== undefined) === complete) return;
+      await putTracked<TodoList>(db, 'todoList', [complete ? { ...open, completedOn: today } : open]);
+      return;
+    }
+    const goal = await db.goals.get(listId);
+    if (!goal) return;
+    const { checklistCompletedOn, ...open } = goal;
+    if ((checklistCompletedOn !== undefined) === complete) return;
+    await putTracked<Goal>(db, 'goal', [complete ? { ...open, checklistCompletedOn: today } : open]);
+  }
+
   /** `listId` is a todo list's id or, for a goal's checklist, the goal's id. */
   const todos = {
     /** Oldest list first. */
@@ -584,14 +619,22 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       return [...open, ...done];
     },
 
-    /** Done and total item counts per list or goal id. Those with no items are absent. */
+    /**
+     * Done and total item counts per list or goal id, leaving out sub-objectives (FR-8.4). Those with
+     * no items are absent.
+     */
     async counts(): Promise<Record<string, { done: number; total: number }>> {
-      const counts: Record<string, { done: number; total: number }> = {};
+      const byList = new Map<string, TodoItem[]>();
       await getDb().todoItems.each((i) => {
-        const c = (counts[i.listId] ??= { done: 0, total: 0 });
-        c.total++;
-        if (i.done) c.done++;
+        const items = byList.get(i.listId);
+        if (items) items.push(i);
+        else byList.set(i.listId, [i]);
       });
+      const counts: Record<string, { done: number; total: number }> = {};
+      for (const [listId, items] of byList) {
+        const { top } = groupItems(items);
+        counts[listId] = { done: top.filter((i) => i.done).length, total: top.length };
+      }
       return counts;
     },
 
@@ -616,29 +659,6 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       });
     },
 
-    /**
-     * FR-12.7: marks a todo list, or a goal's checklist, complete as of today, or opens it again.
-     * Its items stay as they are.
-     */
-    async setCompleted(listId: string, completed: boolean): Promise<void> {
-      const db = getDb();
-      return db.transaction('rw', tracked(db, db.todoLists, db.goals), async () => {
-        const today = toISODate(new Date());
-        const list = await db.todoLists.get(listId);
-        if (list) {
-          const { completedOn, ...open } = list;
-          if ((completedOn !== undefined) === completed) return;
-          await putTracked<TodoList>(db, 'todoList', [completed ? { ...open, completedOn: today } : open]);
-          return;
-        }
-        const goal = await db.goals.get(listId);
-        if (!goal) throw new ValidationError('This list no longer exists');
-        const { checklistCompletedOn, ...open } = goal;
-        if ((checklistCompletedOn !== undefined) === completed) return;
-        await putTracked<Goal>(db, 'goal', [completed ? { ...open, checklistCompletedOn: today } : open]);
-      });
-    },
-
     /** Deletes the list and every item in it. */
     deleteList(id: string) {
       const db = getDb();
@@ -652,12 +672,14 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
     /**
      * `description` is the editor's HTML (FR-12.6); null or '' adds the item without one.
      * `durationMin` is required for a goal's checklist (FR-8.2), and not kept for a todo list.
+     * `parentId` makes it a sub-objective of that item (FR-8.4), which can't itself be one.
      */
     async addItem(
       listId: string,
       text: string,
       description: string | null = null,
       durationMin?: number,
+      parentId?: string,
     ): Promise<TodoItem> {
       const clean = checkText(text, 'the item', MAX_TODO_TEXT);
       const db = getDb();
@@ -666,9 +688,25 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
         if (!goal && !(await db.todoLists.get(listId))) throw new ValidationError('This list no longer exists');
         const duration = goal ? { durationMin: checkDuration(durationMin) } : {};
         const siblings = await db.todoItems.where('listId').equals(listId).toArray();
+        if (parentId !== undefined) {
+          const parent = siblings.find((i) => i.id === parentId);
+          if (!parent) throw new ValidationError('This item no longer exists');
+          if (parent.parentId !== undefined) throw new ValidationError('A sub-item can’t have its own');
+        }
         const createdAt = nextStamp(siblings.map((i) => i.createdAt));
-        const item = { id: newId(), listId, text: clean, ...duration, done: false, createdAt, doneAt: null };
-        return putItem(db, description ? { ...item, description } : item);
+        const item = {
+          id: newId(),
+          listId,
+          ...(parentId !== undefined && { parentId }),
+          text: clean,
+          ...duration,
+          done: false,
+          createdAt,
+          doneAt: null,
+        };
+        const saved = await putItem(db, description ? { ...item, description } : item);
+        await settle(db, listId);
+        return saved;
       });
     },
 
@@ -701,21 +739,39 @@ export function createRepositories(source: TimeTrackerDB | (() => TimeTrackerDB)
       });
     },
 
+    /**
+     * Ticks or unticks an item, and with an objective all its sub-objectives too (FR-8.4). An
+     * objective is ticked once all its subs are, and the list is complete once every item is (FR-12.7).
+     */
     async setDone(id: string, done: boolean): Promise<TodoItem> {
       const db = getDb();
-      return db.transaction('rw', tracked(db, db.todoItems), async () => {
+      return db.transaction('rw', tracked(db, db.todoLists, db.goals, db.todoItems), async () => {
         const item = await getItem(db, id);
-        if (item.done === done) return item;
-        const siblings = done ? await db.todoItems.where('listId').equals(item.listId).toArray() : [];
-        const doneAt = done ? nextStamp(siblings.map((i) => i.doneAt ?? 0)) : null;
-        const [saved] = await putTracked<TodoItem>(db, 'todoItem', [{ ...item, done, doneAt }]);
-        return saved;
+        const siblings = await db.todoItems.where('listId').equals(item.listId).toArray();
+        const subs = item.parentId === undefined ? siblings.filter((i) => i.parentId === id) : [];
+        let doneAt = nextStamp(siblings.map((i) => i.doneAt ?? 0));
+        const changed = [item, ...subs]
+          .filter((i) => i.done !== done)
+          .map((i) => ({ ...i, done, doneAt: done ? doneAt++ : null }));
+        if (changed.length === 0) return item;
+        await putTracked<TodoItem>(db, 'todoItem', changed);
+        await settle(db, item.listId);
+        return getItem(db, id);
       });
     },
 
+    /** Deletes the items, with their sub-objectives (FR-8.4). */
     deleteItems(ids: string[]) {
       const db = getDb();
-      return db.transaction('rw', tracked(db, db.todoItems), () => deleteTracked(db, 'todoItem', ids));
+      return db.transaction('rw', tracked(db, db.todoLists, db.goals, db.todoItems), async () => {
+        const doomed = (await db.todoItems.bulkGet(ids)).filter((i) => i !== undefined);
+        const listIds = [...new Set(doomed.map((i) => i.listId))];
+        const all = (await Promise.all(listIds.map((l) => db.todoItems.where('listId').equals(l).toArray()))).flat();
+        const gone = new Set(ids);
+        for (const i of all) if (i.parentId !== undefined && gone.has(i.parentId)) gone.add(i.id);
+        await deleteTracked(db, 'todoItem', [...gone]);
+        for (const listId of listIds) await settle(db, listId);
+      });
     },
   };
 

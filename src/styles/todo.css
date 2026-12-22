@@ -35,19 +35,6 @@
   min-width: 0;
 }
 
-/* In place of the add form on a completed checklist (FR-12.7). */
-.todo-completed {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.todo-completed > span {
-  color: var(--success);
-}
-
 /* Hours on an item of a goal's checklist (FR-8.2). */
 .todo-add .hours-input,
 .todo-item-hours .hours-input {
@@ -103,6 +90,28 @@
 
 .todo-items li:last-child {
   border-bottom: none;
+}
+
+/* FR-8.4: a sub-item, indented under its item. */
+.todo-items li.todo-sub {
+  min-height: 40px;
+  margin-left: 32px;
+  font-size: 0.95rem;
+}
+
+.todo-items li.todo-sub .todo-text {
+  min-height: 40px;
+}
+
+.todo-items li.todo-sub .todo-add {
+  flex: 1;
+  min-width: 0;
+  margin: 6px 0;
+}
+
+/* Sub-items on their item's page. */
+.todo-item-subs {
+  margin: 0 0 14px 32px;
 }
 
 .todo-text {

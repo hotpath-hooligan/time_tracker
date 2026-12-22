@@ -82,7 +82,6 @@ export function GoalScreen() {
         listId={goal.id}
         path={`/goals/${goal.id}`}
         timed
-        completedOn={goal.checklistCompletedOn}
         color={label?.color}
       />
 

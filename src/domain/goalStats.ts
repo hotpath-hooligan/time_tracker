@@ -1,4 +1,5 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns';
+import { leafItems } from './checklist';
 import type { DayTask, FocusSession, Goal, ISODate, TodoItem } from './types';
 
 export interface GoalStats {
@@ -12,10 +13,15 @@ export interface GoalStats {
 }
 
 /**
- * FR-8.2: a goal's target is the total of its checklist, ticked or not. A goal from before items
- * had hours keeps its own target until every item has them. 0 when there is nothing to go by.
+ * FR-8.2: a goal's target is the total of its checklist, ticked or not. An objective with
+ * sub-objectives counts as theirs, not its own. A goal from before items had hours keeps its own
+ * target until every item has them. 0 when there is nothing to go by.
  */
-export function goalTargetMin(goal: Pick<Goal, 'targetMin'>, items: readonly Pick<TodoItem, 'durationMin'>[]): number {
+export function goalTargetMin(
+  goal: Pick<Goal, 'targetMin'>,
+  all: readonly (Pick<TodoItem, 'durationMin'> & Partial<Pick<TodoItem, 'id' | 'parentId'>>)[],
+): number {
+  const items = leafItems(all);
   const total = items.reduce((sum, i) => sum + (i.durationMin ?? 0), 0);
   const allSet = items.length > 0 && items.every((i) => i.durationMin !== undefined);
   return allSet ? total : (goal.targetMin ?? total);

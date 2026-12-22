@@ -15,16 +15,21 @@ export function TodoListsScreen() {
 
   if (!lists || !counts) return null;
 
-  const open = lists.filter((l) => l.completedOn === undefined);
+  // Complete once every item is ticked (FR-12.7); the day is kept from when that happened.
+  const isDone = (list: TodoList) => {
+    const c = counts[list.id];
+    return c !== undefined && c.done === c.total;
+  };
+  const open = lists.filter((l) => !isDone(l));
   const completed = lists
-    .filter((l) => l.completedOn !== undefined)
-    .sort((a, b) => b.completedOn!.localeCompare(a.completedOn!) || b.updatedAt - a.updatedAt);
+    .filter(isDone)
+    .sort((a, b) => (b.completedOn ?? '').localeCompare(a.completedOn ?? '') || b.updatedAt - a.updatedAt);
 
   const status = (list: TodoList) => {
-    if (list.completedOn !== undefined) return completedText(list.completedOn);
     const c = counts[list.id];
     if (!c) return 'Empty';
-    return c.done === c.total ? `All ${c.total} done` : `${c.total - c.done} to do · ${c.done} done`;
+    if (c.done === c.total) return list.completedOn !== undefined ? completedText(list.completedOn) : `All ${c.total} done`;
+    return `${c.total - c.done} to do · ${c.done} done`;
   };
   const row = (list: TodoList) => (
     <li key={list.id}>

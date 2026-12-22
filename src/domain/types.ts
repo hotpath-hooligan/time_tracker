@@ -104,7 +104,7 @@ export interface Goal extends Synced {
   endDate: ISODate; // inclusive
   /** FR-8.6: the day it was marked complete. Absent while open. */
   completedOn?: ISODate;
-  /** FR-12.7: the day its checklist was marked complete. Absent while open. */
+  /** FR-12.7: the day every item of its checklist was ticked. Absent while any is open. */
   checklistCompletedOn?: ISODate;
 }
 
@@ -175,13 +175,15 @@ export interface TodoList extends Synced {
   id: string;
   name: string;
   createdAt: number;
-  /** FR-12.7: the day it was marked complete. Absent while open. */
+  /** FR-12.7: the day every item was ticked. Absent while any is open. */
   completedOn?: ISODate;
 }
 
 export interface TodoItem extends Synced {
   id: string;
   listId: string; // the TodoList's id, or the Goal's id for an item of its checklist (FR-8.4)
+  /** FR-8.4: the objective this is a sub-objective of, in the same checklist. Only one level deep. */
+  parentId?: string;
   text: string;
   /** FR-12.6: formatted text, as the editor's HTML. Absent when empty. Only ever show it through the editor. */
   description?: string;

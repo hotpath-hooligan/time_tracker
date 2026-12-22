@@ -63,7 +63,7 @@ export function TodoListScreen() {
         </p>
       )}
 
-      <TodoItems listId={listId} path={`/todo/${listId}`} completedOn={list.completedOn} />
+      <TodoItems listId={listId} path={`/todo/${listId}`} />
 
       {renaming && (
         <ListNameForm initial={list} onSave={(name) => repos.todos.renameList(listId, name)} onClose={() => setRenaming(false)} />

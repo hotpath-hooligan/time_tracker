@@ -113,9 +113,7 @@ function GoalRow({ goal, labels, today, items, onEdit }: RowProps) {
           {showLabels && <GoalLabels goal={goal} labels={labels} />}
           <span className="task-time">
             {formatDateRange(goal)}
-            {goal.checklistCompletedOn !== undefined
-              ? ' · checklist done'
-              : items && ` · ${items.done} of ${items.total} done`}
+            {items && (items.done === items.total ? ' · checklist done' : ` · ${items.done} of ${items.total} done`)}
           </span>
           {progress && (
             <>

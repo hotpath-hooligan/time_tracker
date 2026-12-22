@@ -739,30 +739,33 @@ describe('completing goals (FR-8.6)', () => {
 describe('completing checklists (FR-12.7)', () => {
   const today = expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/);
 
-  it('marks a todo list complete and opens it again, leaving its items alone', async () => {
+  it('completes a todo list once every item is ticked, and opens it again otherwise', async () => {
     const list = await repos.todos.createList('Trip');
     const tent = await repos.todos.addItem(list.id, 'tent');
-    await db.pendingChanges.clear();
+    const stove = await repos.todos.addItem(list.id, 'stove');
+    await repos.todos.setDone(tent.id, true);
+    expect(await repos.todos.getList(list.id)).not.toHaveProperty('completedOn');
 
-    await repos.todos.setCompleted(list.id, true);
-    const completed = await repos.todos.getList(list.id);
-    expect(completed).toMatchObject({ completedOn: today });
-    expect(await repos.todos.getItem(tent.id)).toEqual(tent);
-    expect((await db.pendingChanges.toArray()).map((c) => [c.kind, c.id])).toEqual([['todoList', list.id]]);
-
-    // Completing it twice changes nothing, and renaming keeps it complete.
-    await repos.todos.setCompleted(list.id, true);
-    expect(await repos.todos.getList(list.id)).toEqual(completed);
+    await repos.todos.setDone(stove.id, true);
+    expect(await repos.todos.getList(list.id)).toMatchObject({ completedOn: today });
     expect(await repos.todos.renameList(list.id, 'Camping')).toMatchObject({ completedOn: today });
 
-    await repos.todos.setCompleted(list.id, false);
+    await repos.todos.setDone(stove.id, false);
     expect(await repos.todos.getList(list.id)).not.toHaveProperty('completedOn');
+
+    // Adding an item opens it again; deleting the last open one completes it.
+    await repos.todos.setDone(stove.id, true);
+    const lamp = await repos.todos.addItem(list.id, 'lamp');
+    expect(await repos.todos.getList(list.id)).not.toHaveProperty('completedOn');
+    await repos.todos.deleteItems([lamp.id]);
+    expect(await repos.todos.getList(list.id)).toMatchObject({ completedOn: today });
   });
 
-  it("marks a goal's checklist complete apart from the goal itself", async () => {
+  it("completes a goal's checklist apart from the goal itself", async () => {
     const label = await repos.labels.create('dsa', '#000000');
     const goal = await repos.goals.save({ labelId: label.id, startDate: '2026-12-18', endDate: '2026-12-23' });
-    await repos.todos.setCompleted(goal.id, true);
+    const graphs = await repos.todos.addItem(goal.id, 'graphs', null, 60);
+    await repos.todos.setDone(graphs.id, true);
     expect(await repos.goals.get(goal.id)).toMatchObject({ checklistCompletedOn: today });
     expect(await repos.goals.get(goal.id)).not.toHaveProperty('completedOn');
 
@@ -771,11 +774,65 @@ describe('completing checklists (FR-12.7)', () => {
     await repos.goals.setCompleted(goal.id, true);
     expect(await repos.goals.setCompleted(goal.id, false)).toMatchObject({ checklistCompletedOn: today });
 
-    await repos.todos.setCompleted(goal.id, false);
+    await repos.todos.setDone(graphs.id, false);
     expect(await repos.goals.get(goal.id)).not.toHaveProperty('checklistCompletedOn');
   });
+});
 
-  it('refuses a list that was deleted', async () => {
-    await expect(repos.todos.setCompleted('gone', true)).rejects.toThrow('no longer exists');
+describe('sub-objectives (FR-8.4)', () => {
+  const newGoal = async () => {
+    const label = await repos.labels.create('dsa', '#000000');
+    return repos.goals.save({ labelId: label.id, startDate: '2026-12-18', endDate: '2026-12-23' });
+  };
+
+  it('adds them under an objective, one level deep, and counts only objectives', async () => {
+    const goal = await newGoal();
+    const graphs = await repos.todos.addItem(goal.id, 'graphs', null, 60);
+    const bfs = await repos.todos.addItem(goal.id, 'bfs', null, 30, graphs.id);
+    expect(bfs).toMatchObject({ parentId: graphs.id, listId: goal.id, durationMin: 30 });
+    await expect(repos.todos.addItem(goal.id, 'deeper', null, 30, bfs.id)).rejects.toThrow('can’t have its own');
+    await expect(repos.todos.addItem(goal.id, 'lost', null, 30, 'gone')).rejects.toThrow('no longer exists');
+    expect(await repos.todos.counts()).toEqual({ [goal.id]: { done: 0, total: 1 } });
+  });
+
+  it('ticks an objective once all its subs are ticked, and the other way round', async () => {
+    const goal = await newGoal();
+    const graphs = await repos.todos.addItem(goal.id, 'graphs', null, 60);
+    const bfs = await repos.todos.addItem(goal.id, 'bfs', null, 30, graphs.id);
+    const dfs = await repos.todos.addItem(goal.id, 'dfs', null, 30, graphs.id);
+
+    await repos.todos.setDone(bfs.id, true);
+    expect(await repos.todos.getItem(graphs.id)).toMatchObject({ done: false });
+    await repos.todos.setDone(dfs.id, true);
+    expect(await repos.todos.getItem(graphs.id)).toMatchObject({ done: true });
+    expect(await repos.goals.get(goal.id)).toHaveProperty('checklistCompletedOn');
+
+    // A new sub opens its objective again.
+    const dijkstra = await repos.todos.addItem(goal.id, 'dijkstra', null, 30, graphs.id);
+    expect(await repos.todos.getItem(graphs.id)).toMatchObject({ done: false });
+    expect(await repos.goals.get(goal.id)).not.toHaveProperty('checklistCompletedOn');
+
+    // Ticking the objective ticks its subs; unticking it unticks them.
+    await repos.todos.setDone(graphs.id, true);
+    expect((await repos.todos.listItems(goal.id)).every((i) => i.done)).toBe(true);
+    await repos.todos.setDone(graphs.id, false);
+    expect((await repos.todos.listItems(goal.id)).some((i) => i.done)).toBe(false);
+
+    // Deleting the last open sub ticks the objective.
+    await repos.todos.setDone(bfs.id, true);
+    await repos.todos.setDone(dfs.id, true);
+    await repos.todos.deleteItems([dijkstra.id]);
+    expect(await repos.todos.getItem(graphs.id)).toMatchObject({ done: true });
+  });
+
+  it('deletes the subs with their objective', async () => {
+    const goal = await newGoal();
+    const graphs = await repos.todos.addItem(goal.id, 'graphs', null, 60);
+    const bfs = await repos.todos.addItem(goal.id, 'bfs', null, 30, graphs.id);
+    const heaps = await repos.todos.addItem(goal.id, 'heaps', null, 60);
+    await repos.todos.deleteItems([graphs.id]);
+    expect(await repos.todos.getItem(bfs.id)).toBeUndefined();
+    expect(await db.pendingChanges.get(['todoItem', bfs.id])).toMatchObject({ deleted: true });
+    expect(await repos.todos.getItem(heaps.id)).toBeDefined();
   });
 });

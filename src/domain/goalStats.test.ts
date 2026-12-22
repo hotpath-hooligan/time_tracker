@@ -105,6 +105,16 @@ describe('goalTargetMin (FR-8.2)', () => {
     expect(goalTargetMin(old, [{ durationMin: 90 }, { durationMin: 30 }])).toBe(120);
   });
 
+  it("counts an objective's sub-objectives in place of its own hours", () => {
+    const items = [
+      { id: 'a', durationMin: 600 },
+      { id: 'b', parentId: 'a', durationMin: 90 },
+      { id: 'c', parentId: 'a', durationMin: 30 },
+      { id: 'd', durationMin: 60 },
+    ];
+    expect(goalTargetMin({}, items)).toBe(180);
+  });
+
   it('counts what it can when a new goal has an item without hours', () => {
     expect(goalTargetMin({}, [{ durationMin: 90 }, {}])).toBe(90);
   });

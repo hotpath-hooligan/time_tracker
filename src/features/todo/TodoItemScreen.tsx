@@ -2,8 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { lazy, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { repos } from '../../db/repositories';
+import { groupItems, itemHoursMin } from '../../domain/checklist';
 import { goalName } from '../../domain/goals';
-import { hoursValue, parseHours } from '../../domain/time';
+import { formatDuration, hoursValue, parseHours } from '../../domain/time';
 import { MAX_TODO_TEXT, type TodoItem } from '../../domain/types';
 import { BackLink } from '../../ui/BackLink';
 import { errorMessage, useLabels } from '../../ui/common';
@@ -11,6 +12,7 @@ import { LazyBoundary } from '../../ui/LazyBoundary';
 import { Menu } from '../../ui/Menu';
 import { Modal } from '../../ui/Modal';
 import { useAutosave } from '../../ui/useAutosave';
+import { ItemRow, SubItemForm } from './TodoItems';
 
 // The editor library is large, so it loads only when an item is opened.
 const DescriptionEditor = lazy(() => import('./DescriptionEditor'));
@@ -23,21 +25,28 @@ export function TodoItemScreen() {
   const { listId = '', itemId = '' } = useParams();
   const labels = useLabels();
   const data = useLiveQuery(async () => {
-    const [item, list, goal] = await Promise.all([
-      repos.todos.getItem(itemId),
+    const [items, list, goal] = await Promise.all([
+      repos.todos.listItems(listId),
       repos.todos.getList(listId),
       repos.goals.get(listId),
     ]);
-    return { item: item?.listId === listId ? item : undefined, list, goal };
+    return { items, list, goal };
   }, [listId, itemId]);
 
   if (!data || !labels) return null;
-  const { item, list, goal } = data;
-  const parent = goal
-    ? { path: `/goals/${goal.id}`, name: goalName(goal, labels.byId.get(goal.labelId)) }
-    : list
-      ? { path: `/todo/${list.id}`, name: list.name }
-      : { path: '/todo', name: 'Lists' };
+  const { items, list, goal } = data;
+  const item = items.find((i) => i.id === itemId);
+  const { subsOf } = groupItems(items);
+  // A sub-item goes back to its item (FR-8.4).
+  const above = item?.parentId !== undefined ? items.find((i) => i.id === item.parentId) : undefined;
+  const listPath = goal ? `/goals/${goal.id}` : list ? `/todo/${list.id}` : '/todo';
+  const parent = above
+    ? { path: `${listPath}/${above.id}`, name: above.text }
+    : goal
+      ? { path: listPath, name: goalName(goal, labels.byId.get(goal.labelId)) }
+      : list
+        ? { path: listPath, name: list.name }
+        : { path: listPath, name: 'Lists' };
 
   if (!item) {
     return (
@@ -50,20 +59,35 @@ export function TodoItemScreen() {
     );
   }
   // Keyed by item, so one item's unsaved text can never end up in another.
-  return <ItemPage key={item.id} item={item} parent={parent} timed={goal !== undefined} />;
+  return (
+    <ItemPage
+      key={item.id}
+      item={item}
+      subs={subsOf.get(item.id) ?? []}
+      parent={parent}
+      listPath={listPath}
+      timed={goal !== undefined}
+    />
+  );
 }
 
 interface ItemPageProps {
   item: TodoItem;
+  /** Its sub-items, oldest first (FR-8.4). */
+  subs: TodoItem[];
   parent: { path: string; name: string };
-  /** An item of a goal's checklist, which has hours (FR-8.2). */
+  /** The list's or goal's path, under which every item of it opens. */
+  listPath: string;
+  /** An item of a goal's checklist, which has hours (FR-8.2) and can have sub-items (FR-8.4). */
   timed: boolean;
 }
 
-function ItemPage({ item, parent, timed }: ItemPageProps) {
+function ItemPage({ item, subs, parent, listPath, timed }: ItemPageProps) {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /** A sub-item waiting for a yes before it is deleted with its description. */
+  const [confirmSub, setConfirmSub] = useState<TodoItem | null>(null);
 
   async function act(fn: () => Promise<unknown>) {
     setError(null);
@@ -92,7 +116,34 @@ function ItemPage({ item, parent, timed }: ItemPageProps) {
         />
         <TitleField item={item} onError={setError} />
       </div>
-      {timed && <HoursField item={item} onError={setError} />}
+      {timed &&
+        (subs.length > 0 ? (
+          <p className="todo-item-hours">Hours {formatDuration(itemHoursMin(item, subs) ?? 0)}</p>
+        ) : (
+          <HoursField item={item} onError={setError} />
+        ))}
+
+      {timed && item.parentId === undefined && (
+        <div className="todo-item-subs">
+          {subs.length > 0 && (
+            <ul className="todo-items">
+              {subs.map((sub) => (
+                <ItemRow
+                  key={sub.id}
+                  item={sub}
+                  path={listPath}
+                  hoursMin={sub.durationMin ?? null}
+                  onTick={(done) => void act(() => repos.todos.setDone(sub.id, done))}
+                  onDelete={() =>
+                    sub.description ? setConfirmSub(sub) : void act(() => repos.todos.deleteItems([sub.id]))
+                  }
+                />
+              ))}
+            </ul>
+          )}
+          <SubItemForm parent={item} onError={setError} />
+        </div>
+      )}
 
       {error && (
         <p className="error" role="alert">
@@ -107,7 +158,7 @@ function ItemPage({ item, parent, timed }: ItemPageProps) {
       {confirmDelete && (
         <Modal title="Delete item?" onClose={() => setConfirmDelete(false)}>
           <p>
-            Deletes “{item.text}”{item.description && ' and its description'}.
+            Deletes “{item.text}”{subs.length > 0 ? ' and its sub-items' : item.description && ' and its description'}.
           </p>
           <div className="actions">
             <span className="spacer" />
@@ -120,6 +171,25 @@ function ItemPage({ item, parent, timed }: ItemPageProps) {
               }}
             >
               Delete item
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {confirmSub && (
+        <Modal title="Delete item?" onClose={() => setConfirmSub(null)}>
+          <p>Deletes “{confirmSub.text}” and its description.</p>
+          <div className="actions">
+            <span className="spacer" />
+            <button onClick={() => setConfirmSub(null)}>Cancel</button>
+            <button
+              className="danger"
+              onClick={() => {
+                setConfirmSub(null);
+                void act(() => repos.todos.deleteItems([confirmSub.id]));
+              }}
+            >
+              Delete
             </button>
           </div>
         </Modal>

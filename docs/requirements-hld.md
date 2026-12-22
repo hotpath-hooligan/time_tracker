@@ -114,12 +114,13 @@ The main use case is: start a 25-minute focus session, lock the phone, do the ta
 ### FR-8 Goals
 
 - FR-8.1 A Goals screen lets the user create, edit, complete (FR-8.6), and delete goals. Each goal has an edit button there, and **Edit** on its page.
-- FR-8.2 A goal has a name (1 to 60 characters), one or more labels (existing ones, or new ones created inline, FR-2.4; never everyday ones, FR-2.6), a start date, and an end date, all of which can be edited. Its labels only describe it, so any number of goals can share one, at the same time too. The first label chosen gives the goal its color. A goal from before goals had names goes by its label's name until it is given one. Its target duration isn't entered: it is the total of the hours on its checklist (FR-8.4), done or not. Every item needs hours (decimals allowed, at least a minute, up to 1000), given when it is added and editable on its page. Goals do not repeat. After creating a goal, its page opens to fill in the checklist; until it has one, it shows "No checklist yet" and no pace. A goal from before items had hours keeps the target it was given until every item has hours; items without them show **Set hours**.
+- FR-8.2 A goal has a name (1 to 60 characters), one or more labels (existing ones, or new ones created inline, FR-2.4; never everyday ones, FR-2.6), a start date, and an end date, all of which can be edited. Its labels only describe it, so any number of goals can share one, at the same time too. The first label chosen gives the goal its color. A goal from before goals had names goes by its label's name until it is given one. Its target duration isn't entered: it is the total of the hours on its checklist (FR-8.4), done or not. An item with sub-items counts as their total, in place of its own hours. Every item needs hours (decimals allowed, at least a minute, up to 1000), given when it is added and editable on its page. Goals do not repeat. After creating a goal, its page opens to fill in the checklist; until it has one, it shows "No checklist yet" and no pace. A goal from before items had hours keeps the target it was given until every item has hours; items without them show **Set hours**.
 - FR-8.3 **Which tasks count.** Each task says which goal it is for, if any, whatever its label. The task form offers the goals that are open and run on the task's day, and keeps the one a task has if that is over; with no goals to offer, or an everyday label (FR-2.6), it doesn't ask. Deleting a goal leaves its tasks, which are then for none. Before this, a goal counted all the time on its labels between its dates, and goals couldn't share a label at the same time; the tasks each goal counted are given its id once, when the app updates.
 - FR-8.4 **Checklist.** Tapping a goal opens its page: its progress, and a checklist of what to get done. Items work as in a todo list, with descriptions (FR-12.2, FR-12.3, FR-12.6), but appear only under their goal, not in the Todo tab. The Goals screen shows how many are done ("3 of 8 done"). Ticking items does not change the goal's pace, which is based on time only. There is no **Clear done**, because done items are part of the goal's target.
+  - **Sub-items.** Each item can hold sub-items, one level deep, each with its own hours. They sit indented under their item, added with its **+** button, and are also listed on the item's page, which adds them too. An item with sub-items shows their total hours. Ticking an item ticks all its sub-items, and unticking it unticks them. An item is ticked once all its sub-items are, and unticked when one is unticked or added. Deleting an item deletes its sub-items, and asks first. The Goals screen counts items only, not sub-items. A sub-item's page goes back to its item.
 - FR-8.5 Deleting a goal deletes its checklist, and asks for confirmation if there is one.
 - FR-8.6 **Completing.** **Complete** on a goal's page marks it complete as of that day, whatever its progress, and **Reopen** undoes it. A completed goal moves to its own section at the end of the Goals screen, shows "Completed 19 Dec" in place of its pace, counts focus time up to and including the day it was completed, and no longer shows on its labels' pages.
-- FR-8.7 **Finishing.** On completing a goal (FR-8.6) or a checklist (FR-12.7), a ring closes around a tick in the middle of the screen in the label's color (for a goal, its first label's), pulses and fades, in 1.5 seconds. It plays only for the user's own tap, not when a completed goal is opened or synced, nor on reopening, and nothing waits for it. With the system's reduced motion setting on, it isn't shown.
+- FR-8.7 **Finishing.** On completing a goal (FR-8.6) or ticking the last item of a checklist (FR-12.7), a ring closes around a tick in the middle of the screen in the label's color (for a goal, its first label's), pulses and fades, in 1.5 seconds. It plays only for the user's own tap, not when a completed goal is opened or synced, nor on reopening, and nothing waits for it. With the system's reduced motion setting on, it isn't shown.
 
 ### FR-9 Statistics
 
@@ -192,7 +193,7 @@ Todo lists are separate from the plan: they have nothing to do with tasks, label
 - FR-12.4 Lists and items sync like every other record (FR-11).
 - FR-12.5 Todo lists are the **Checklist** tab in the bottom bar, which reads Today, Stats, Checklist, Goals (Routine was removed, FR-1). Settings moved out of the bar to a gear button on the Today screen.
 - FR-12.6 **Descriptions.** Tapping an item opens its page, where its text can be edited and a description added: up to 15,000 characters, with bold, italic, strikethrough, headings, bullet and numbered lists, links, and code blocks. The toolbar also has undo and redo, for what was typed since the page was opened; a change synced from another device can't be undone. Both save as they are typed. A description can also be written while adding an item, in a box under **Add an item**; it is saved with the item. While typing on a touch screen, the formatting toolbar sits above the keyboard in place of the tab bar. Items with a description show an icon in their list. Images are not supported, because a synced record can be at most 64 KB (6.12).
-- FR-12.7 **Completing a checklist.** **Complete checklist**, under the open items, marks the whole list complete as of that day, whatever is still unticked; its items stay as they are. It then shows "Completed 19 Dec" in place of the add form, and **Reopen checklist** undoes it. Completed lists move to their own section at the end of the Checklist tab. A goal's checklist (FR-8.4) works the same way: the Goals screen then shows "checklist done" in place of its counts. It is separate from completing the goal (FR-8.6), and changes neither the goal's target nor its pace.
+- FR-12.7 **Completing a checklist.** A list is complete once it has items and every one is ticked, as of the day the last was ticked. Unticking or adding an item opens it again. There is no button for it. Completed lists move to their own section at the end of the Checklist tab, with "Completed 19 Dec". A goal's checklist (FR-8.4) works the same way: the Goals screen then shows "checklist done" in place of its counts. It is separate from completing the goal (FR-8.6), and changes neither the goal's target nor its pace. (Before, a **Complete checklist** button marked a list complete whatever was unticked; a list it marked shows as open again until all its items are ticked.)
 
 ### FR-13 Unknown time
 
@@ -363,7 +364,7 @@ interface Goal {
   startDate: string;       // inclusive
   endDate: string;         // inclusive
   completedOn?: string;    // FR-8.6: the day it was marked complete; absent while open
-  checklistCompletedOn?: string; // FR-12.7: the day its checklist was marked complete; absent while open
+  checklistCompletedOn?: string; // FR-12.7: the day its last item was ticked; absent while any is open
   updatedAt: number;
 }
 
@@ -371,13 +372,14 @@ interface TodoList {       // FR-12
   id: string;              // UUID
   name: string;
   createdAt: number;       // epoch ms; lists are shown oldest first
-  completedOn?: string;    // FR-12.7: the day it was marked complete; absent while open
+  completedOn?: string;    // FR-12.7: the day its last item was ticked; absent while any is open
   updatedAt: number;
 }
 
 interface TodoItem {       // FR-12
   id: string;              // UUID
   listId: string;          // a TodoList's id, or a Goal's id for its checklist (FR-8.4)
+  parentId?: string;       // FR-8.4: the item it is a sub-item of, in the same checklist; one level deep
   text: string;
   description?: string;    // FR-12.6: the editor's HTML; absent when empty
   durationMin?: number;    // FR-8.2: on every item of a goal's checklist; absent on todo lists
@@ -537,7 +539,7 @@ Data per user is small (thousands of rows per year), so stats are computed on de
 | **Statistics** | One week, month or year: a map of its days by time of day, a table of time by label, then focus against plan, by day, by label and by hour (FR-9.2, FR-9.8, FR-9.9). |
 | **Label** | One label: its goal card or next milestone, with its streak, and for a week, month or year its time, its map, and its focus (FR-9.10). |
 | **Sign in** | Shown until the user signs in. App name and a **Sign in with Google** button. |
-| **Checklist** | Named todo lists with done counts; one list's items to add, tick, open and delete, and **Complete checklist** (FR-12.7); one item's text and description (FR-12). Renaming and deleting a list, and deleting an item, are in a ⋯ menu. |
+| **Checklist** | Named todo lists with done counts; one list's items to add, tick, open and delete, complete once all are ticked (FR-12.7); one item's text and description (FR-12). Renaming and deleting a list, and deleting an item, are in a ⋯ menu. |
 | **Settings** | Opened from the gear on the Today screen. Timer durations (− and + buttons, saved as they change), the end-of-phase sound (a switch), the accent color (FR-15.1), on Android what the phone tracks (FR-14.2), account (email, sign out, delete account), **Clear data** (FR-10.9), sync status and **Sync now**. |
 
 ### 6.9 Project structure
